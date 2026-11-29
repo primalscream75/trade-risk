@@ -2,6 +2,7 @@
 /* Pre-trade risk budget calculator. No advice, broker margin confirmation or live data. */
 const PretradeCore=(()=>{
  const finitePositive=v=>Number.isFinite(v)&&v>0;
+ const numeric=v=>typeof v==='string'&&v.trim()===''?NaN:Number(v);
  const positiveInt=v=>Number.isSafeInteger(v)&&v>0;
  const time=v=>typeof v==='string'&&Number.isFinite(Date.parse(v))?Date.parse(v):null;
  const within=(x,limit)=>finitePositive(x)&&x<=limit;
@@ -9,8 +10,8 @@ const PretradeCore=(()=>{
   if(!Array.isArray(accounts)||!Array.isArray(positions)||!order)throw Error('口座データが不正です');
   const a=accounts.find(x=>x.id===order.account);
   if(!a)return {status:'unavailable',reasons:['取引口座を選択してください']};
-  const entry=Number(order.entry),stop=Number(order.stop),qty=Number(order.qty);
-  const direction=order.direction,theme=String(order.theme||'').trim(),lotSize=Number(order.lotSize??100),shock=Number(order.shock??10);
+  const entry=numeric(order.entry),stop=numeric(order.stop),qty=numeric(order.qty);
+  const direction=order.direction,theme=String(order.theme||'').trim(),lotSize=numeric(order.lotSize??100),shock=numeric(order.shock??10);
   const reasons=[];
   const validOrder=finitePositive(entry)&&finitePositive(stop)&&positiveInt(qty)&&['long','short','cash'].includes(direction)&&(direction==='short'?stop>entry:stop<entry);
   if(!validOrder)reasons.push('新規注文の価格・株数・撤退方向を確認してください');
