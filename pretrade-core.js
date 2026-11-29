@@ -62,6 +62,18 @@ const PretradeCore=(()=>{
    const newest=credit.reduce((n,p)=>Math.max(n,time(p.updatedAt)||0),0);
    if(!reconciled||reconciled>now+300000||now-reconciled>=86400000||(newest&&reconciled<newest))
     reasons.push('SBIの全信用建玉との照合が24時間以内・登録更新後に確認されていません');
+   // Old checkboxes from previous app versions carry no count/notional proof.
+   // Even a fresh timestamp must not imply the entire SBI position list was checked.
+   const evidence=a.reconciliationEvidence;
+   const sum=credit.reduce((total,p)=>total+numeric(p.entry)*numeric(p.qty),0);
+   const evTime=evidence&&time(evidence.verifiedAt);
+   const marginPrincipal=numeric(a.margin?.principal);
+   if(!evidence||evidence.source!=='manual-comparison'||evTime!==reconciled||
+      evidence.count!==credit.length||!Number.isFinite(sum)||!Number.isFinite(marginPrincipal)||
+      !(marginPrincipal>0)||Math.abs(Number(evidence.principal)-sum)>Math.max(1,sum*0.001)||
+      Math.abs(marginPrincipal-sum)>Math.max(1,sum*0.001)){
+    reasons.push('SBI信用建玉の明細件数・建代金の照合記録が未確認、または現在の登録建玉と不一致です');
+   }
   }
   const orderRisk=validOrder?(direction==='short'?stop-entry:entry-stop)*qty:null;
   const riskPerShare=validOrder?orderRisk/qty:null;
