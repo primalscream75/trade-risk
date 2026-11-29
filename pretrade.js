@@ -7,13 +7,10 @@
  const row=(parent,k,v,warn=false)=>{const e=document.createElement('div');e.className='metric';const l=document.createElement('span'),b=document.createElement('b');l.textContent=k;b.textContent=v;if(warn)b.className='warn';e.append(l,b);parent.append(e);};
  function refreshAccounts(){
   const state=window.TradeRiskPortfolio?.snapshot?.();if(!state)return;
-  const hints=byId('pretradeThemes');if(hints){hints.replaceChildren();
-   const themes=[...new Set(state.positions.map(p=>String(p.theme||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ja'));
-   for(const theme of themes){const option=document.createElement('option');option.value=theme;hints.append(option);}
-  }
   const box=form.elements.namedItem('account'),before=box.value;box.replaceChildren();
   for(const a of state.accounts){const o=document.createElement('option');o.value=a.id;o.textContent=a.name;box.append(o);}
   if(state.accounts.some(a=>a.id===before))box.value=before;
+  refreshThemes(state,box.value);
   // The underlying broker snapshot may have changed: discard prior human confirmation.
   const rate=form.elements.namedItem('sbiDisplayedRate'),confirmed=form.elements.namedItem('sbiConfirmed');
   if(rate)rate.value='';
@@ -77,10 +74,17 @@
   out.append(box);
   const p=document.createElement('p');p.className='note';p.textContent=result.warning||'データを登録してください';out.append(p);
  }
+ function refreshThemes(state,accountId){
+   const hints=byId('pretradeThemes');if(!hints)return;
+   hints.replaceChildren();
+   const themes=[...new Set(state.positions.filter(p=>p.account===accountId).map(p=>String(p.theme||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ja'));
+   for(const theme of themes){const option=document.createElement('option');option.value=theme;hints.append(option);}
+ }
  form.elements.namedItem('account')?.addEventListener('change',()=>{
    const rate=form.elements.namedItem('sbiDisplayedRate'),confirmed=form.elements.namedItem('sbiConfirmed');
    if(rate)rate.value='';
    if(confirmed)confirmed.checked=false;
+   const state=window.TradeRiskPortfolio?.snapshot?.();if(state)refreshThemes(state,form.elements.namedItem('account').value);
    const basis=form.elements.namedItem('sbiRateBasis');if(basis)basis.value='unknown';
    calculate();
  });
