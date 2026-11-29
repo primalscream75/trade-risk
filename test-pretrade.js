@@ -42,5 +42,5 @@ r=P.assess(accounts,positions,{...order,qty:200,lotSize:200});check(r.upperQty==
 r=P.assess(accounts,positions,{...order,qty:100,lotSize:1});check(r.upperQty===400,'single-share size supported');
 r=P.assess(accounts,positions,{...order,theme:''});check(r.status==='invalid','missing theme blocked');
 r=P.assess(accounts,positions,{...order,shock:110});check(r.status==='invalid','unreasonable shock blocked');
-r=P.assess(accounts,[{...positions[0],stop:0},positions[1]],order);check(r.upperQty!==null&&r.status==='exceeded','exceeded must remain apparent even if current risk incomplete');
+r=P.assess(accounts,[{...positions[0],stop:0},positions[1]],order);check(r.upperQty!==null&&r.status==='unverified','missing existing stop must not be labelled safe');
 console.log('PASS '+n+' pretrade risk checks');
