@@ -18,4 +18,13 @@ p=A.reduce({...base,lotSize:1,upperQty:37,accountUpperQty:37,themeUpperQty:40},5
 ok(p.available&&p.qty===37,'odd-lot supported when configured');
 p=A.reduce({...base,upperQty:450},600);
 ok(p.available&&p.qty===400,'round down to board lot');
+const scenario={...base,newRisk:150000,existingRisk:40000,themeRisk:20000,budget:200000,themeBudget:100000};
+let rows=A.scenarios(scenario,1000,{loss:392500});
+ok(rows.map(x=>x.qty).join(',')==='1000,800,500,400,300','rounded alternatives and budget cap');
+ok(rows[0].current&&rows[0].over,'current order exceeds');
+ok(rows.find(x=>x.qty===500).loss===75000,'half size loss');
+ok(rows.find(x=>x.qty===500).theme===95,'theme usage computed');
+ok(rows.find(x=>x.qty===500).gapOver,'gap breach remains visible');
+ok(A.scenarios({...scenario,complete:false},1000,{loss:392500}).length===0,'incomplete prevents comparison');
+ok(A.scenarios(scenario,100,{loss:39250}).length===1,'one lot cannot offer fractional reduction');
 console.log('PASS '+count+' budget-only adjustment checks');
