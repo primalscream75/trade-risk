@@ -31,7 +31,7 @@ const PretradeCore=(()=>{
   for(const p of existing){
    if(p.id&&seenIds.has(p.id))collision=true;
    if(p.id)seenIds.add(p.id);
-   const security=(String(p.code||'').trim()||String(p.name||'').match(/\\[([0-9]{4}|[0-9]{3}[A-Z])\\]/)?.[1]||String(p.name||'').trim()).normalize('NFKC').toUpperCase();
+   const security=(String(p.code||'').trim()||String(p.name||'').match(/\[([0-9]{4}|[0-9]{3}[A-Z])\]/)?.[1]||String(p.name||'').trim()).normalize('NFKC').toUpperCase();
    if(!security)continue;
    const k=[p.account,security,p.kind].join('|'),g=lotGroups.get(k)||{aggregate:0,detail:new Set(),repeated:false};
    const lot=String(p.lotKey||'').trim().normalize('NFKC');
