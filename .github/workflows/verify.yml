@@ -26,3 +26,25 @@ jobs:
           for file in test-sbi-parser.js test-sbi-price.js test-sbi-roi.js test-import.js test-backup.js test-backup-restore.js test-v13.js test-v14.js test-v16.js test-cash.js test-draft.js test-four-accounts.js test-margin-gate.js test-home.js test-pretrade.js test-pretrade-view.js test-pretrade-quick.js test-pretrade-margin.js test-sbi-compare.js test-ocr-freshness.js test-integrity.js; do
             if [ -f "$file" ]; then node "$file"; fi
           done
+
+  mobile_smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated mobile browser test dependencies
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install --with-deps chromium webkit
+      - name: Simulated mobile browser interaction smoke test
+        run: node test-mobile-browser.cjs
+      - name: Upload synthetic mobile screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-ux-screenshots
+          path: mobile-artifacts/*.png
+          if-no-files-found: ignore
