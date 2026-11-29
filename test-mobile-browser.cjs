@@ -88,6 +88,22 @@ async function scenario(engine,name,url,width=390){
   assert.equal(await page.locator('#extraTools').evaluate(x=>x.open),true,'secondary menu stays open');
   await page.locator('[data-tab="pretrade"]').click();
   assert.equal(await page.locator('section#pretrade').isVisible(),true,'can return to primary navigation');
+  // Confirm that a checkbox alone is no longer enough to attest to SBI completeness.
+  const recap=page.locator('#accountsList > .result').first();
+  await recap.locator('details summary').click();
+  const countInput=recap.locator('input[data-sbi-field="count"]');
+  const principalInput=recap.locator('input[data-sbi-field="principal"]');
+  await countInput.fill('2');await principalInput.fill('500000');
+  let mismatchAlert='';
+  page.once('dialog',async dialog=>{mismatchAlert=dialog.message();await dialog.accept();});
+  await recap.getByRole('button',{name:'件数・建代金を照合する'}).click();
+  assert.ok(mismatchAlert.includes('件数'),name+' mismatch blocks reconciliation');
+  await countInput.fill('1');await principalInput.fill('500000');
+  page.once('dialog',async dialog=>{assert.equal(dialog.type(),'confirm');await dialog.accept();});
+  await recap.getByRole('button',{name:'件数・建代金を照合する'}).click();
+  const recorded=await page.evaluate(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).accounts[0].reconciliationEvidence);
+  assert.equal(recorded.count,1,'SBI count evidence recorded only after matching confirmation');
+  assert.equal(recorded.principal,500000,'SBI principal evidence recorded');
   // A manual aggregate duplicate is rejected before saving.
   await page.locator('[data-tab="portfolio"]').click();
   const manual=page.locator('#positionForm');
