@@ -40,14 +40,21 @@ function renderAssignments(){
  if(!state.accountList.length){assignmentBox.textContent='先に「口座・建玉」から口座を登録してください。';return;}
  let title=document.createElement('strong');title.textContent='画像ごとの登録先口座（同一口座の複数画像には同じ口座を選択）';assignmentBox.append(title);
  let prior=state.assignments;
- state.assignments=chosen.map((f,i)=>({name:f.name,account:prior[i]?.name===f.name?prior[i].account:($('importAccount').value||state.accountList[0].id)}));
+ state.assignments=chosen.map((f,i)=>({name:f.name,account:prior[i]?.name===f.name?prior[i].account:($('importAccount').value||state.accountList[0].id),view:prior[i]?.name===f.name?prior[i].view||'auto':'auto'}));
  chosen.forEach((f,i)=>{
   let label=document.createElement('label');label.textContent=`${i+1}. ${f.name} → `;
   const selectEl=document.createElement('select');selectEl.setAttribute('aria-label',f.name+'の登録先口座');
   for(const a of state.accountList){let opt=document.createElement('option');opt.value=a.id;opt.textContent=a.name;selectEl.append(opt);}
   selectEl.value=state.assignments[i].account;
   selectEl.onchange=()=>state.assignments[i].account=selectEl.value;
-  label.append(selectEl);assignmentBox.append(label);
+  label.append(selectEl);
+  const view=document.createElement('select');view.setAttribute('aria-label',f.name+'の画面種類');
+  for(const [value,title] of [['auto','画面の種類：自動判定'],['cash','現物保有画面'],['credit','信用建玉画面']]){
+   const option=document.createElement('option');option.value=value;option.textContent=title;view.append(option);
+  }
+  view.value=state.assignments[i].view;
+  view.onchange=()=>state.assignments[i].view=view.value;
+  label.append(view);assignmentBox.append(label);
  });
 }
 files.addEventListener('change',renderAssignments);
@@ -80,7 +87,7 @@ async function recognize(){
    let f=selected[i];if(!f.type.startsWith('image/')){warnings.push(f.name+'：画像以外のため除外');continue;}
    p(`${i+1}/${selected.length}枚目：SBIの表を行・列に分けて読み取り中`);
    try{
-    let record=await SbiImageOcr.parseFile(f,worker,msg=>p(msg));
+    let record=await SbiImageOcr.parseFile(f,worker,msg=>p(msg),state.assignments[i]?.view||'auto');
     record.account=state.assignments[i]?.account;results.push(record);
    }catch(e){warnings.push(`${f.name}：${e.message}`);}
   }
