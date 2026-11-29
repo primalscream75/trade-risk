@@ -1,0 +1,39 @@
+'use strict';
+(()=>{
+ const byId=id=>document.getElementById(id);
+ const form=byId('pretradeForm'),out=byId('pretradeResult');
+ if(!form||!out)return;
+ const money=x=>Number.isFinite(x)?Math.round(x).toLocaleString('ja-JP')+'円':'未判定';
+ const row=(parent,k,v,warn=false)=>{const e=document.createElement('div');e.className='metric';const l=document.createElement('span'),b=document.createElement('b');l.textContent=k;b.textContent=v;if(warn)b.className='warn';e.append(l,b);parent.append(e);};
+ function refreshAccounts(){
+  const state=window.TradeRiskPortfolio?.snapshot?.();if(!state)return;
+  const box=form.elements.namedItem('account'),before=box.value;box.replaceChildren();
+  for(const a of state.accounts){const o=document.createElement('option');o.value=a.id;o.textContent=a.name;box.append(o);}
+  if(state.accounts.some(a=>a.id===before))box.value=before;
+  calculate();
+ }
+ function calculate(){
+  const state=window.TradeRiskPortfolio?.snapshot?.();if(!state)return;
+  out.replaceChildren();
+  const data=Object.fromEntries(new FormData(form));
+  const result=PretradeCore.assess(state.accounts,state.positions,{
+   account:data.account,entry:data.entry,stop:data.stop,qty:data.qty,direction:data.direction,theme:data.theme
+  });
+  const status=document.createElement('h3');status.textContent=({
+    invalid:'入力を確認',unavailable:'口座未登録',unverified:'未判定（確認が必要）',
+    exceeded:'損失予算を超過', 'within-budget':'登録データ上は予算内'
+  })[result.status]||'未判定';if(result.status!=='within-budget')status.className='warn';out.append(status);
+  if(result.newRisk!==undefined)row(out,'今回の撤退時追加損失',money(result.newRisk));
+  if(result.existingRisk!==undefined)row(out,'既存建玉の撤退リスク（計算可能分）',money(result.existingRisk));
+  if(result.total!==undefined)row(out,'合算撤退リスク',result.complete?money(result.total):money(result.total)+'（不完全）',!result.complete||result.exceeds);
+  if(result.budget!==undefined)row(out,'口座損失予算',money(result.budget),result.exceeds);
+  if(result.upperQty!==undefined)row(out,'口座損失予算だけで計算した残余許容株数',result.complete&&result.upperQty!==null?result.upperQty.toLocaleString('ja-JP')+'株':'未判定');
+  if(result.themeBudget!==undefined&&result.themeBudget!==null)row(out,'同テーマの合算リスク／上限',money(result.themeRisk+result.newRisk)+' ／ '+money(result.themeBudget),result.themeExceeds);
+  for(const text of result.reasons||[]){const p=document.createElement('p');p.className='note warn';p.textContent='要確認：'+text;out.append(p);}
+  const p=document.createElement('p');p.className='note';p.textContent=result.warning||'データを登録してください';out.append(p);
+ }
+ form.addEventListener('input',calculate);
+ form.addEventListener('change',calculate);
+ document.addEventListener('trade-risk-portfolio-change',refreshAccounts);
+ refreshAccounts();
+})();
