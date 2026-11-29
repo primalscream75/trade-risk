@@ -18,10 +18,10 @@ const portfolio={accounts:[{id:'husband',name:'本人',equity:10000000,limit:2,t
  {id:'w1',account:'wife',code:'7011',name:'銘柄B',kind:'long',entry:2000,current:2200,qty:100,stop:2100,theme:'防衛',updatedAt:now}
 ]};
 let errors=[];
-async function scenario(engine,name,url){
+async function scenario(engine,name,url,width=390){
  const browser=await engine.launch({headless:true});
  try{
-  const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true});
+  const context=await browser.newContext({viewport:{width,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true});
   await context.addInitScript(data=>{
    localStorage.setItem('trade-risk-portfolio-v1',JSON.stringify(data));
   },portfolio);
@@ -33,6 +33,9 @@ async function scenario(engine,name,url){
   assert.equal(await page.locator('section#home').isVisible(),false,'hidden tabs stay hidden');
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
   assert.ok(overflow<=2,name+' horizontal overflow '+overflow);
+  for(const locator of [page.locator('[data-stop-percent="3"]'),page.locator('[data-tab="pretrade"]')]){
+   const box=await locator.boundingBox();assert.ok(box&&box.height>=44,name+' critical touch target should be >=44px');
+  }
   await page.locator('#pretradeForm input[name="theme"]').fill('半導体');
   await page.locator('#pretradeForm input[name="entry"]').fill('5000');
   await page.locator('#pretradeForm input[name="qty"]').fill('100');
@@ -58,8 +61,28 @@ async function scenario(engine,name,url){
   assert.equal(await page.locator('section#home').isVisible(),true,'navigation to home works');
   await page.locator('[data-tab="pretrade"]').click();
   assert.equal(await page.locator('section#pretrade').isVisible(),true,'navigation back works');
-  console.log('PASS '+name+' 390px touch-screen browser scenario');
+  // On-device data may already be corrupted by previous imports. Verify
+  // the headline never reports a clean safe result for duplicate lots.
+  await page.evaluate(()=>{
+   const data=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1'));
+   const x=data.positions.find(p=>p.account==='husband');
+   data.positions.push({...x,id:'badDuplicate',lotKey:'2026-A'});
+   localStorage.setItem('trade-risk-portfolio-v1',JSON.stringify(data));
+  });
+  await page.reload({waitUntil:'load'});
+  await page.locator('#pretradeForm input[name="theme"]').fill('半導体');
+  await page.locator('#pretradeForm input[name="entry"]').fill('5000');
+  await page.locator('#pretradeForm input[name="qty"]').fill('100');
+  await page.locator('[data-stop-percent="3"]').click();
+  const verdict=await page.locator('#pretradeResult h3').innerText();
+  assert.ok(!verdict.includes('入力上は損失予算内'),name+' corrupted holdings cannot show clean budget within');
+  assert.ok((await page.locator('#pretradeResult').innerText()).includes('重複'),name+' duplicate holdings warning');
+  assert.equal(await page.getByRole('button',{name:'建玉・口座データを確認'}).isVisible(),true,'actionable warning shortcut visible');
+  await page.getByRole('button',{name:'建玉・口座データを確認'}).click();
+  assert.equal(await page.locator('section#portfolio').isVisible(),true,'warning shortcut goes to holdings');
+  await page.screenshot({path:path.join(screenshotDir,name+'-duplicate-warning.png'),fullPage:true});
+  console.log('PASS '+name+' '+width+'px touch-screen browser scenario');
   await context.close();
  }finally{await browser.close();}
 }
-(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';try{await scenario(chromium,'chromium-mobile',url);await scenario(webkit,'webkit-mobile',url);assert.deepEqual(errors,[],'no unhandled JS page errors');console.log('PASS mobile smoke verification');}finally{server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';try{await scenario(chromium,'chromium-390',url,390);await scenario(webkit,'webkit-390',url,390);await scenario(chromium,'chromium-320',url,320);await scenario(webkit,'webkit-320',url,320);assert.deepEqual(errors,[],'no unhandled JS page errors');console.log('PASS mobile smoke verification');}finally{server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
