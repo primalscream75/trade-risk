@@ -17,7 +17,7 @@
   out.replaceChildren();
   const data=Object.fromEntries(new FormData(form));
   const result=PretradeCore.assess(state.accounts,state.positions,{
-   account:data.account,entry:data.entry,stop:data.stop,qty:data.qty,direction:data.direction,theme:data.theme
+   account:data.account,entry:data.entry,stop:data.stop,qty:data.qty,direction:data.direction,theme:data.theme,lotSize:data.lotSize,shock:data.shock
   });
   const status=document.createElement('h3');status.textContent=({
     invalid:'入力を確認',unavailable:'口座未登録',unverified:'未判定（確認が必要）',
@@ -27,8 +27,9 @@
   if(result.existingRisk!==undefined)row(out,'既存建玉の撤退リスク（計算可能分）',money(result.existingRisk));
   if(result.total!==undefined)row(out,'合算撤退リスク',result.complete?money(result.total):money(result.total)+'（不完全）',!result.complete||result.exceeds);
   if(result.budget!==undefined)row(out,'口座損失予算',money(result.budget),result.exceeds);
-  if(result.upperQty!==undefined)row(out,'口座損失予算だけで計算した残余許容株数',result.complete&&result.upperQty!==null?result.upperQty.toLocaleString('ja-JP')+'株':'未判定');
-  if(result.themeBudget!==undefined&&result.themeBudget!==null)row(out,'同テーマの合算リスク／上限',money(result.themeRisk+result.newRisk)+' ／ '+money(result.themeBudget),result.themeExceeds);
+  if(result.upperQty!==undefined)row(out,'口座・テーマ双方の予算で算出した株数上限',result.complete&&result.upperQty!==null?result.upperQty.toLocaleString('ja-JP')+'株':'未判定');
+  if(result.newShock!==undefined)row(out,'今回の注文だけが'+result.shock+'%逆行した場合の損失',money(result.newShock));
+  if(result.themeBudget!==undefined&&result.themeBudget!==null)row(out,'同テーマの合算リスク／上限',money(result.newRisk===null?null:result.themeRisk+result.newRisk)+' ／ '+money(result.themeBudget),result.themeExceeds);
   for(const text of result.reasons||[]){const p=document.createElement('p');p.className='note warn';p.textContent='要確認：'+text;out.append(p);}
   const p=document.createElement('p');p.className='note';p.textContent=result.warning||'データを登録してください';out.append(p);
  }
