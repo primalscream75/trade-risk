@@ -22,7 +22,7 @@ const SbiParser=(()=>{
    let raw=content.join('\n'),vals=numbers(raw),result={code,sourceView:view,kind:/売建/.test(raw)?'short':/現物|NISA/.test(raw)?'cash':'long',name:above};
    // Explicit labels win. We never infer a value from an unlabeled number if several candidates compete.
    const labeled=(label,unit)=>{
-    let re=new RegExp(label+'\\s*[:：]?\\s*(-?[\\d,]+(?:\\.\\d+)?)\\s*'+(unit||''),'i'),m=raw.match(re);
+    let re=new RegExp('(?:'+label+')'+'\\s*[:：]?\\s*(-?[\\d,]+(?:\\.\\d+)?)\\s*'+(unit||''),'i'),m=raw.match(re);
     return m?Number(m[1].replace(/,/g,'')):null;
    };
    if(view==='quantity'||view==='unknown'){

@@ -91,12 +91,12 @@ const SbiImageOcr=(()=>{
    }
    let rows=[];for(let idx=0;idx<8;idx++){
     let left=await read(worker,im,SbiRoi.region('left',idx,type));
-    if(idx>0&&!left.trim())break;
-    if(!left.trim()){if(idx===0)continue;break;}
+    if(idx>0&&!left.trim())continue;
+    if(!left.trim())continue;
     if(progress)progress(`${file.name}: ${idx+1}行目を確認中`);
     let mid=type==='price'?await readPriceLines(worker,im,SbiRoi.region('middle',idx,type)):await readNumericCell(worker,im,SbiRoi.region('middle',idx,type),1);
     let right=type==='price'?await readPnlLine(worker,im,SbiRoi.region('right',idx,type)):(idx===0&&type==='quantity'&&right0)?right0:await readNumericCell(worker,im,SbiRoi.region('right',idx,type),1);
-    rows.push({left:SbiRoi.cleanCell(left),middle:SbiRoi.cleanCell(mid),right:SbiRoi.cleanCell(right)});
+    rows.push({left:SbiRoi.cleanCell(left),middle:type==='price'?String(mid).replace(/\r/g,''):SbiRoi.cleanCell(mid),right:SbiRoi.cleanCell(right)});
    }
    return {name:file.name,view:type,rows,header:head};
  }

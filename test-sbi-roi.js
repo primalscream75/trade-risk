@@ -23,4 +23,8 @@ for(const code of ['6857','8035','6920','6146','6526','5801','5802','7012','6501
  A.equal(S.identify(code+' 買建/特定').code,code);
  A.equal(S.identify(code+' 売建/特定').kind,'short');
 }
-A.equal(S.identify('9999 買建/特定'),null);
+A.equal(S.identify('9999 買建/特定').evidence,'unverified-code');
+A.equal(S.identify('9999 8888 買建/特定'),null);
+A.equal(S.identify('9999円 買建/特定'),null);
+A.equal(S.parseCell('price','9999 買建/特定','\n1000','').entry,1000);
+A.equal(S.parseCell('price','9999 買建/特定','\n1000','').current,undefined);

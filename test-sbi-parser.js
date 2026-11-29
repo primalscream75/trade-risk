@@ -37,3 +37,6 @@ assert.equal(rows[1].qty,2000);assert.equal(rows[1].entry,2700);assert.equal(row
 assert.equal(S.mergeImages([{text:'何もない'}]).positions.length,0);
 let conflict=S.mergeImages([{text:quantity},{text:quantity.replace('1,000株','1,500株')}]).positions[0];assert.ok(conflict.conflicts.includes('qty'));
 console.log('SBI parser: 13 checks passed');
+
+assert.equal(S.parseRows('銘柄\n5803 買建/特定\n建株数:100株','quantity')[0].qty,100);
+assert.equal(S.parseRows('銘柄\n5803 買建/特定\n平均建単価:3000円','price')[0].entry,3000);

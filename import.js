@@ -26,10 +26,10 @@ function parseAll(texts){
   for(const merged of sources){
    for(const warning of merged.warnings||[])state.parseWarnings.push((state.accountList.find(a=>a.id===account)?.name||account)+'：'+warning);
    for(const r of merged.positions){
-   if(!catalog[r.code]){state.parseWarnings.push('未対応コード '+r.code+'：手動確認・追加が必要');continue;}
+   if(!/^(\d{4}|\d{3}[A-Z])$/.test(r.code))continue;
    const d=makeDraft(r.code,(r.sources||[]).join(', '),account);
    for(const k of ['kind','qty','entry','current','marketValue','pnl','lotKey'])if(r[k]!==undefined)d[k]=r[k];
-   d.conflicts=r.conflicts||[];d.warnings=r.warnings||[];
+   d.conflicts=r.conflicts||[];d.warnings=[...(r.warnings||[]),...(!catalog[r.code]?['未登録コード：名称・テーマ・コードを原画像で確認']:[])];if(!catalog[r.code])d.needsIdentity=true;
    if(!index.has(r.code+'|'+r.kind))index.set(r.code+'|'+r.kind,[]);
    index.get(r.code+'|'+r.kind).push(d);
   }
@@ -65,7 +65,7 @@ function renderAssignments(){
  });
 }
 files.addEventListener('change',()=>{state.assignments=[];state.draft=[];state.marginByAccount={};state.images=[];state.parseWarnings=[];$('ocrText').value='';show();renderAssignments();});
-function show(){rows.replaceChildren();$('importCount').textContent=state.draft.length+'件（未確定）';state.draft.forEach((d,i)=>{let box=document.createElement('div');box.className='result importrow';let h=document.createElement('strong');h.textContent='未確定候補 '+(i+1)+'：'+(d.code||'コード未判定');box.append(h);let grid=document.createElement('div');grid.className='pair';let fields={};fields.account=select(grid,'登録先口座',state.accountList.map(a=>[a.id,a.name]),d.account||$('importAccount').value);fields.code=cell(grid,'コード',d.code);fields.name=cell(grid,'名称',d.name);fields.theme=cell(grid,'テーマ',d.theme);fields.lotKey=cell(grid,'建日・明細ID（複数建玉のとき任意）',d.lotKey);fields.kind=select(grid,'区分',[['long','信用買い'],['short','信用売り'],['cash','現物']],d.kind);fields.qty=cell(grid,'株数',d.qty,'number');fields.entry=cell(grid,'建単価',d.entry,'number');fields.current=cell(grid,'現在値',d.current,'number');fields.marketValue=cell(grid,'評価額（照合用・任意）',d.marketValue,'number');fields.pnl=cell(grid,'評価損益（照合用・任意）',d.pnl,'number');box.append(grid);for(const key of ['qty','entry','current']){if(fields[key].value===''||!(Number(fields[key].value)>0)){fields[key].style.border='2px solid #ca6a29';fields[key].setAttribute('aria-label',fields[key].dataset.key+'（要入力）');fields[key].placeholder='要確認・入力';}}let issues=document.createElement('p');issues.className='note';box.append(issues);function updated(){Object.keys(fields).forEach(k=>d[k]=fields[k].value);let errs=ImportCore.validatePosition(d);let checks=errs.length?[]:ImportCore.reconcile(d);issues.textContent=[(errs.length?'不足する必須項目だけ入力してください。評価損益は空欄でも登録可能です。':'必要項目は揃っています。'),d.warnings?.length?'OCR注意：'+d.warnings.join('・'):'',d.conflicts?.length?'OCR不一致：'+d.conflicts.join('・')+'（値を確認・修正してください）':'',errs.length?'必須確認：'+errs.join('・'):'必須値OK',...checks].filter(Boolean).join(' / ');issues.className='note '+(errs.length||checks.length||d.conflicts?.length?'warn':'');}Object.entries(fields).forEach(([key,f])=>f.addEventListener('input',()=>{DraftCore.resolve(d,key);updated();}));updated();let del=document.createElement('button');del.type='button';del.textContent='候補を除外';del.onclick=()=>{state.draft.splice(i,1);show();};box.append(del);rows.append(box);});
+function show(){rows.replaceChildren();$('importCount').textContent=state.draft.length+'件（未確定）';state.draft.forEach((d,i)=>{let box=document.createElement('div');box.className='result importrow';let h=document.createElement('strong');h.textContent='未確定候補 '+(i+1)+'：'+(d.code||'コード未判定');box.append(h);let grid=document.createElement('div');grid.className='pair';let fields={};fields.account=select(grid,'登録先口座',state.accountList.map(a=>[a.id,a.name]),d.account||$('importAccount').value);fields.code=cell(grid,'コード',d.code);fields.name=cell(grid,'名称',d.name);fields.theme=cell(grid,'テーマ',d.theme);fields.lotKey=cell(grid,'建日・明細ID（複数建玉のとき任意）',d.lotKey);fields.kind=select(grid,'区分',[['long','信用買い'],['short','信用売り'],['cash','現物']],d.kind);fields.qty=cell(grid,'株数',d.qty,'number');fields.entry=cell(grid,'建単価',d.entry,'number');fields.current=cell(grid,'現在値',d.current,'number');fields.marketValue=cell(grid,'評価額（照合用・任意）',d.marketValue,'number');fields.pnl=cell(grid,'評価損益（照合用・任意）',d.pnl,'number');box.append(grid);if(d.needsIdentity){const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=!!d.identityConfirmed;check.onchange=()=>d.identityConfirmed=check.checked;label.append(check,document.createTextNode('原画像でコード・名称・売買区分を確認した'));box.append(label);for(const key of ['code','name','kind'])fields[key].addEventListener('input',()=>{d.identityConfirmed=false;check.checked=false;});}for(const key of ['qty','entry','current']){if(fields[key].value===''||!(Number(fields[key].value)>0)){fields[key].style.border='2px solid #ca6a29';fields[key].setAttribute('aria-label',fields[key].dataset.key+'（要入力）');fields[key].placeholder='要確認・入力';}}let issues=document.createElement('p');issues.className='note';box.append(issues);function updated(){Object.keys(fields).forEach(k=>d[k]=fields[k].value);let errs=ImportCore.validatePosition(d);let checks=errs.length?[]:ImportCore.reconcile(d);issues.textContent=[(errs.length?'不足する必須項目だけ入力してください。評価損益は空欄でも登録可能です。':'必要項目は揃っています。'),d.warnings?.length?'OCR注意：'+d.warnings.join('・'):'',d.conflicts?.length?'OCR不一致：'+d.conflicts.join('・')+'（値を確認・修正してください）':'',errs.length?'必須確認：'+errs.join('・'):'必須値OK',...checks].filter(Boolean).join(' / ');issues.className='note '+(errs.length||checks.length||d.conflicts?.length?'warn':'');}Object.entries(fields).forEach(([key,f])=>f.addEventListener('input',()=>{DraftCore.resolve(d,key);updated();}));updated();let del=document.createElement('button');del.type='button';del.textContent='候補を除外';del.onclick=()=>{state.draft.splice(i,1);show();};box.append(del);rows.append(box);});
 marginBox.replaceChildren();
 for(const [accountId,m] of Object.entries(state.marginByAccount)){
  if(!m)continue;
@@ -102,7 +102,7 @@ async function recognize(){
     record.account=assignments[i]?.account;results.push(record);
    }catch(e){warnings.push(`${f.name}：${e.message}`);}
   }
-  state.images=results;state.draft=parseAll(results);
+  state.images=results;state.draft=parseAll(results);state.parseWarnings.push(...warnings);
   // Margin screen uses separate labeled text extraction; no speculative positions.
   state.marginByAccount={};
   for(const accountId of state.accountList.map(a=>a.id)){
@@ -125,11 +125,12 @@ $('importSave').onclick=()=>{
  if(!state.draft.length){p('登録候補がありません。');return;}
  const valid=state.accountList.map(a=>a.id);
  const errors=[...BatchCore.checkDrafts(state.draft,valid),...state.draft.flatMap((x,i)=>[
-  ...(catalog[x.code] || x.source==='手動追加' ? [] : ['未検証の銘柄コード（手動確認してください）']),
+  ...(x.needsIdentity&&(!x.identityConfirmed||!String(x.name||'').trim()||x.theme==='未分類')?['未登録銘柄の名称・テーマ・原画像照合が必要']:[]),
   ...ImportCore.validatePosition(x),...(x.conflicts?.length?['OCR照合不一致（確認して修正）']:[])
  ].map(e=>`${i+1}行目 ${e}`))];
  const mismatches=state.draft.flatMap((x,i)=>ImportCore.reconcile(x).map(e=>`${i+1}行目 ${e}`));
  if(errors.length){p('保存できません：'+errors.slice(0,6).join(' / '));return;}
+ if(state.parseWarnings.length&&!confirm('未認識行等の警告があります。全件照合ではなく候補だけ登録しますか？\n'+state.parseWarnings.join(' / ')))return;
  if(mismatches.length&&!confirm('整合性の注意：'+mismatches.join(' / ')+'。確認済みとして続けますか？'))return;
  const accountCounts=new Map();for(const x of state.draft)accountCounts.set(x.account,(accountCounts.get(x.account)||0)+1);
  const detail=[...accountCounts].map(([id,count])=>`${state.accountList.find(a=>a.id===id)?.name||'?'} ${count}件`).join(' / ');

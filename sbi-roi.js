@@ -11,6 +11,8 @@ const SbiRoi=(()=>{
   if(/フジクラ|フジク[ラフ]/.test(t))return {code:'5803',evidence:'name-correction',kind:/売建/.test(left)?'short':'long'};
   // GO is short; require additional position marker or an attempted matching symbol code.
   if(/(?:^|[^A-Z])GO(?:$|[^A-Z])/.test(t)&&(/買建|売建/.test(t)))return {code:'581A',evidence:'name-correction',kind:/売建/.test(left)?'short':'long'};
+  const unique=[...new Set(c)];
+  if(unique.length===1&&!/円|株|年|月|日/.test(left)&&/買建|売建|現物|NISA/.test(left))return {code:unique[0],evidence:'unverified-code',kind:/売建/.test(left)?'short':/現物|NISA/.test(left)?'cash':'long'};
   return null;
  }
  function parseCell(view,left,middle,right){let anchor=identify(left);if(!anchor)return null;let r={...anchor};let mid=tokens(middle),rightNums=tokens(right);
@@ -56,7 +58,7 @@ const SbiRoi=(()=>{
  }
  function cleanCell(text){return String(text||'').replace(/[　\r]/g,' ').trim();}
  function mergeStructured(images){const grouped=new Map();let warnings=[];for(const im of images){for(const row of im.rows||[]){let c=parseCell(im.view,row.left,row.middle,row.right);if(!c){if(row.left.trim())warnings.push(`${im.name||'画像'}: 識別できない銘柄行がありました`);continue;}
-    let key=c.code+'|'+c.kind;if(!grouped.has(key))grouped.set(key,{code:c.code,kind:c.kind,sources:[],conflicts:[],warnings:[]});let p=grouped.get(key);p.sources.push(im.name||'画像');if(c.evidence==='name-correction')p.warnings.push('銘柄名からコードを補正（要確認）');if(c.warnings?.length)p.warnings.push(...c.warnings);
+    let key=c.code+'|'+c.kind;if(!grouped.has(key))grouped.set(key,{code:c.code,kind:c.kind,sources:[],conflicts:[],warnings:[]});let p=grouped.get(key);p.sources.push(im.name||'画像');if(c.evidence==='unverified-code')p.warnings.push('未登録コード候補：銘柄名・コード・区分の原画像確認が必須');if(c.evidence==='name-correction')p.warnings.push('銘柄名からコードを補正（要確認）');if(c.warnings?.length)p.warnings.push(...c.warnings);
     for(const k of ['qty','entry','current','marketValue','pnl'])if(c[k]!==undefined){if(p[k]!==undefined&&p[k]!==c[k]){p.conflicts.push(k);delete p[k];}else if(!p.conflicts.includes(k))p[k]=c[k];}
    }}let positions=[...grouped.values()].map(p=>{
   // A displayed market value and exact share count determine the marked price.

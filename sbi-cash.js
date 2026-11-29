@@ -13,7 +13,7 @@ const SbiCash=(()=>{
   let hits=[];for(let i=0;i<lines.length;i++){
    const line=lines[i].normalize('NFKC').toUpperCase();
    if(!/^[\s\d]/.test(line)&&!/買付|特定|一般|NISA|保有/.test(line))continue;
-   let codes=[...line.matchAll(/(?<![0-9A-Z])([0-9]{4}|[0-9]{3}[A-Z])(?![0-9A-Z])/g)].map(m=>m[1]).filter(c=>known.has(c));
+   let codes=[...line.matchAll(/(?<![0-9A-Z])([0-9]{4}|[0-9]{3}[A-Z])(?![0-9A-Z])/g)].map(m=>m[1]).filter(c=>known.has(c)||(/特定|一般|NISA|現物|買付/.test(line)&&!/円|株|年|月|日/.test(line)));
    if(codes.length===1)hits.push({i,code:codes[0]});
   }return hits;
  }
@@ -34,7 +34,7 @@ const SbiCash=(()=>{
    const current=labeled(body,'現在値|現在価格|現値');
    const marketValue=labeled(body,'評価額|時価評価額');
    const missing=[['qty',qty],['entry',entry],['current',current]].filter(([,v])=>v===null).map(([k])=>k);
-   positions.push({code:hit.code,kind:'cash',...(qty!==null?{qty}:{}),...(entry!==null?{entry}:{}),...(current!==null?{current}:{}),...(marketValue!==null?{marketValue}:{}),warnings:[...missing.map(k=>k+'はラベル付きOCRから取得できず、画像照合が必要')]});
+   positions.push({code:hit.code,kind:'cash',...(qty!==null?{qty}:{}),...(entry!==null?{entry}:{}),...(current!==null?{current}:{}),...(marketValue!==null?{marketValue}:{}),warnings:[...(!known.has(hit.code)?['未登録コード候補：原画像照合が必須']:[]),...missing.map(k=>k+'はラベル付きOCRから取得できず、画像照合が必要')]});
   }
   if(!hits.length)warnings.push('対応する既知銘柄コードを安全に識別できませんでした（未登録銘柄は手動追加）');
   return {positions,warnings};
