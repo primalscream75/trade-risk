@@ -44,12 +44,12 @@ const PretradeView=(()=>{
   const gapTheme=g&&Number.isFinite(r.themeRisk)?gauge(r.themeRisk+g.loss,r.themeBudget,r.complete):null;
   const issues=[];
   if(direction!=='cash'&&m?.valid&&m.belowThreshold)issues.push({kind:'danger',title:'信用維持率の仮定値が基準以下',next:'SBIの保証金・追証状況を確認'});
-  if(r.exceeds||r.themeExceeds)issues.push({kind:'danger',title:'損失予算超過：'+[r.exceeds?'口座':null,r.themeExceeds?'テーマ':null].filter(Boolean).join('・'),next:'株数・既存建玉を見直す'});
+  if(r.exceeds||r.themeExceeds||account.kind==='danger'||theme.kind==='danger')issues.push({kind:'danger',title:'損失予算超過：'+[r.exceeds||account.kind==='danger'?'口座':null,r.themeExceeds||theme.kind==='danger'?'テーマ':null].filter(Boolean).join('・'),next:'株数・既存建玉を見直す'});
   if(gapAccount?.kind==='danger'||gapTheme?.kind==='danger')issues.push({kind:'danger',title:'急落時の仮定損失で予算超過',next:'急落を考慮した株数・持越し条件を見直す'});
-  if(!r.complete)issues.push({kind:'unknown',title:'建玉データ未確認',next:'価格・撤退価格・照合記録を更新'});
+  if(!r.complete||account.kind==='unknown'||theme.kind==='unknown')issues.push({kind:'unknown',title:'建玉データ未確認',next:'価格・撤退価格・照合記録を更新'});
   if(direction!=='cash'&&!m?.valid)issues.push({kind:'unknown',title:'信用条件は未判定',next:'SBIで保証金・信用建余力を確認'});
   else if(direction!=='cash'&&m?.warningLevel==='new-order-recheck')issues.push({kind:'caution',title:'参考維持率が31%以下',next:'SBIで新規建条件を確認'});
-  if(!g)issues.push({kind:'unknown',title:'急落条件は未判定',next:'追加逆行率を確認'});
+  if(!g||gapAccount?.percent==null||gapTheme?.percent==null)issues.push({kind:'unknown',title:'急落条件は未判定',next:'追加逆行率を確認'});
   if(account.kind==='caution'||theme.kind==='caution')issues.push({kind:'caution',title:'損失予算の残りが少ない',next:'追加建玉の余地を確認'});
   return {account,theme,gapAccount,gapTheme,issues,top:issues[0]||{kind:'neutral',title:'登録条件による参考試算',next:'証券会社の注文条件を確認'}};
  }
