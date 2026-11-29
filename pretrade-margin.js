@@ -32,10 +32,11 @@ const PretradeMargin=(()=>{
   const modeledPrincipal=Number(m.principal)+entry*qty;
   const modeledEffective=Number(m.effective)-existingCreditStress-newPositionStress-collateralLoss;
   const after=modeledEffective/modeledPrincipal*100;
-  return {valid:true,before,after,modeledPrincipal,modeledEffective,existingCreditStress,newPositionStress,collateralLoss,
+  const warningLevel=after<Number(m.threshold)?'below-maintenance':after<=31?'new-order-recheck':'hypothetical-only';
+  return {valid:true,before,after,modeledPrincipal,modeledEffective,existingCreditStress,newPositionStress,collateralLoss,warningLevel,
    belowThreshold:after<=Number(m.threshold),threshold:Number(m.threshold),
    modeledGap:Math.max(0,modeledPrincipal*Number(m.threshold)/100-modeledEffective),
-   note:'独自の単純仮定：新規建代金を分母に加算、信用建玉と担保の下落を保証金から控除。新規必要保証金・入出金・受渡・制度条件・SBI独自計算を反映しないため追証額の予測ではありません。'};
+   note:'独自の単純仮定：新規建代金を分母に加算、信用建玉と担保の下落を保証金から控除。SBIの「翌営業日基準」、31%超の信用建余力判定、新規必要保証金・入出金・受渡・規制・SBI独自条件は反映していません。追証額や新規建可能額の予測ではありません。'};
  }
  return {calculate};
 })();
