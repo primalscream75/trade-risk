@@ -72,7 +72,7 @@ async function scenario(engine,name,url,width=390){
   assert.equal(await page.locator('#pretradeQtyPicker').inputValue(),'800','comparison updates picker');
   await page.locator('#pretradeQtyPicker').selectOption('600');
   assert.ok((await page.locator('#pretradeResult h3').textContent()).includes('損失予算を超過'),name+' theme cap exceeded');
-  const reduce=page.getByRole('button',{name:/予定株数を500株に変更して再計算/});
+  const reduce=page.getByRole('button',{name:'通常予算の上限 500株で再計算',exact:true});
   assert.equal(await reduce.isVisible(),true,'complete over-budget scenario offers theoretical reduction');
   await reduce.click();
   const afterReduction=await page.locator('#pretradeForm input[name="qty"]').inputValue();
