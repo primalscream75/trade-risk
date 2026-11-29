@@ -1,0 +1,15 @@
+'use strict';
+const assert=require('node:assert/strict'),D=require('./draft-core');let n=0;const t=(v,m)=>{assert.ok(v,m);n++};
+const a=(account,qty,src)=>({account,code:'5803',kind:'cash',qty,entry:5000,current:5100,source:src,conflicts:[],warnings:[]});
+let rows=D.merge([a('wife',200,'pic1'),a('wife',200,'pic2')]);
+t(rows.length===1,'identical same-account images combined');t(rows[0].qty===200,'quantity preserved');t(rows[0].conflicts.length===0,'matching values not conflicted');t(rows[0].source.includes('pic2'),'both sources retained');
+rows=D.merge([a('wife',200,'pic1'),a('wife',300,'pic2')]);t(rows.length===1,'not counted twice');t(rows[0].conflicts.includes('qty'),'quantity discrepancy flagged');t(rows[0].qty==='','quantity unknown');t(rows[0].warnings.some(s=>s.includes('保存不可')),'save blocking warning');
+D.resolve(rows[0],'name');t(rows[0].conflicts.includes('qty'),'editing name not clear critical conflict');
+D.resolve(rows[0],'qty');t(rows[0].conflicts.length===0,'quantity edit clears only quantity conflict');
+rows=D.merge([a('wife',200,'a'),a('husband',300,'b')]);t(rows.length===2,'different accounts must not merge');
+rows=D.merge([a('wife',200,'a'),{...a('wife',200,'b'),kind:'long'}]);t(rows.length===2,'cash and credit remain separate');
+rows=D.merge([{...a('wife',200,'a'),current:''},a('wife',200,'b')]);t(rows[0].current===5100,'missing field complemented');
+rows=D.merge([a('wife',200,'a'),{...a('wife',200,'b'),entry:4900,current:5200}]);t(rows[0].conflicts.includes('entry')&&rows[0].conflicts.includes('current'),'two conflicts');
+D.resolve(rows[0],'entry');t(rows[0].conflicts.includes('current'),'editing one metric preserves other');
+t(D.merge([]).length===0,'empty inputs');
+console.log('PASS '+n+' OCR draft safety assertions');
