@@ -1,0 +1,23 @@
+'use strict';
+const assert=require('node:assert/strict');
+const H=require('./home-core');let count=0;
+function check(v,msg){assert.ok(v,msg);count++;}
+const now=Date.parse('2026-11-29T02:30:00Z'),fresh=new Date(now-60000).toISOString();
+const a=id=>({id,name:id,equity:10000000,limit:2,themeLimit:1});
+const p=(account,opts={})=>({id:'p'+account,account,name:'TEST',code:'5803',kind:'cash',qty:100,entry:5000,current:5500,stop:4900,updatedAt:fresh,...opts});
+let x=H.summarize({accounts:[],positions:[]},now);
+check(x.accountCount===0,'empty account count');
+check(x.status==='口座登録が必要','empty setup instruction');
+check(x.neverLive===true,'never claims live');
+let s={accounts:['a','b','c','d'].map(a),positions:['a','b','c','d'].map(id=>p(id))};
+x=H.summarize(s,now);
+check(x.accountCount===4&&x.positionCount===4,'four accounts');
+check(x.errors===0&&x.warnings===0,'valid fixture');
+check(x.status.includes('実口座は未判定'),'do not claim safe even if checks pass');
+s.positions[1].stop=0;x=H.summarize(s,now);
+check(x.issues.length>0&&x.issues[0].msg.includes('撤退価格'),'missing exit price prioritized');
+check(x.accounts.find(a=>a.id==='b').issues>0,'problem attributed to correct account');
+s.positions[1].stop=4900;s.accounts[2].equity=-1;x=H.summarize(s,now);
+check(x.errors===1,'bad equity error');check(x.issues[0].severity==='error','error first');
+check(H.priority({severity:'warning',msg:'建玉登録0件'})>H.priority({severity:'warning',msg:'追証基準以下'}),'urgent warning ahead of completeness');
+console.log('PASS '+count+' home priority and completeness checks');
