@@ -20,14 +20,14 @@ document.addEventListener('trade-risk-import',event=>{
    if(op.type==='update'){
     const old=state.positions.find(x=>x.id===op.targetId);
     if(!old)continue;
-    Object.assign(old,{...d,stop:old.stop||0,updatedAt:now});updated++;
-   }else{state.positions.push({...d,id:id(),updatedAt:now});inserted++;}
+    Object.assign(old,{...d,stop:old.stop||0,updatedAt:null,importedAt:now});updated++;
+   }else{state.positions.push({...d,id:id(),updatedAt:null,importedAt:now});inserted++;}
    invalidateReconciliation(d.account);
  }
  if(inserted||updated){save();render();}
  const skipped=plan.issues.length+rejected;
  const notes=plan.issues.slice(0,3).map(x=>x.reason).join(' / ');
  alert('取り込み：新規'+inserted+'件、更新'+updated+'件、保留'+skipped+'件。'+
-    (notes?' 保留理由：'+notes+'。':'')+' 旧データの損切り価格を維持。登録後に建玉一覧を確認してください。');
+    (notes?' 保留理由：'+notes+'。':'')+' 旧データの損切り価格を維持。OCRの現在値は実際の価格時点が不明なため更新日時を未確認として保存しました。登録後に価格を確認してください。');
 });
 window.TradeRiskPortfolio={accounts:()=>state.accounts.map(a=>({id:a.id,name:a.name})),snapshot:()=>JSON.parse(JSON.stringify(state))};render();})();
