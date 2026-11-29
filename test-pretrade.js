@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),P=require('./pretrade-core');
 let n=0;function check(v,msg){assert.ok(v,msg);n++;}
 const date=new Date().toISOString();
-const accounts=[{id:'a',name:'本人',equity:10000000,limit:2,themeLimit:1},{id:'b',name:'妻',equity:20000000,limit:2,themeLimit:1}];
+const accounts=[{id:'a',name:'本人',equity:10000000,limit:2,themeLimit:1,reconciledAt:date},{id:'b',name:'妻',equity:20000000,limit:2,themeLimit:1,reconciledAt:date}];
 const positions=[{id:'p',account:'a',kind:'long',current:5100,stop:4900,entry:5000,qty:100,theme:'半導体',updatedAt:date},{id:'q',account:'b',kind:'long',current:4000,stop:3800,entry:3900,qty:1000,theme:'半導体',updatedAt:date}];
 const order={account:'a',direction:'long',entry:5000,stop:4800,qty:500,theme:'半導体'};
 let r=P.assess(accounts,positions,order);
@@ -54,4 +54,10 @@ r=P.assess(accounts,[{...lotBase,id:'a1',lotKey:'2026-A'},{...lotBase,id:'a2',lo
 check(r.status==='unverified'&&r.reasons.some(x=>x.includes('重複')),'duplicate detailed lot ID stops approval');
 r=P.assess(accounts,[{...lotBase,id:'same',lotKey:'2026-A'},{...lotBase,id:'same',lotKey:'2026-B'},positions[1]],{...order,qty:100});
 check(r.status==='unverified','duplicate stored internal IDs stop approval');
+r=P.assess([{...accounts[0],reconciledAt:null},accounts[1]],positions,{...order,qty:100});
+check(r.status==='unverified'&&r.reasons.some(x=>x.includes('全信用建玉')),'unreconciled credit positions must be unverified');
+r=P.assess([{...accounts[0],reconciledAt:new Date(Date.now()-90000000).toISOString()},accounts[1]],positions,{...order,qty:100});
+check(r.status==='unverified','reconciliation older than 24h is not reliable');
+r=P.assess([{...accounts[0],reconciledAt:new Date(Date.parse(date)-1000).toISOString()},accounts[1]],positions,{...order,qty:100});
+check(r.status==='unverified','reconciliation before latest position update is invalid');
 console.log('PASS '+n+' pretrade risk checks');
