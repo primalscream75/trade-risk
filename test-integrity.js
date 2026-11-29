@@ -2,7 +2,7 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path');
 const html=fs.readFileSync('index.html','utf8'),service=fs.readFileSync('sw.js','utf8');
 let total=0;function check(v,m){assert.ok(v,m);total++;}
-check(/1\.18\.0-rc1/.test(html),'version label');
+check(/1\.19\.0-rc1/.test(html),'version label');
 const src=[...html.matchAll(/<script\s+src="([^"]+)"\s*><\/script>/g)].map(m=>m[1]);
 check(src.length>=14,'all app modules included');
 for(const s of src){check(!/^https?:/.test(s),'no remote app module '+s);check(fs.existsSync(path.join(__dirname,s)),'file exists '+s);check(service.includes("'./"+s+"'"),'PWA caches script '+s);}
@@ -11,7 +11,7 @@ for(const file of cached){check(fs.existsSync(path.join(__dirname,file)),'PWA li
 check(src.indexOf('sbi-cash.js')<src.indexOf('sbi-image-ocr.js'),'cash parser loads before OCR');
 check(src.indexOf('portfolio.js')<src.indexOf('import.js'),'portfolio API initialized before import');
 check(html.includes('id="qualityReport"'),'quality report panel exists');
-check(service.includes('trade-risk-v1180rc1'),'fresh PWA cache version');
+check(service.includes('trade-risk-v1190rc1'),'fresh PWA cache version');
 check(html.includes('name="sbiDisplayedRate"'),'manual SBI ratio form');
 check(html.includes('name="sbiRateBasis"'),'rate-type selector exists');
 check(html.includes('id="pretradeDetailsContent"'),'detail panel exists');
