@@ -62,16 +62,16 @@ async function scenario(engine,name,url,width=390){
   assert.ok((await page.locator('#pretradeFocus').innerText()).includes('20.0% → 35.0%'),'theme before-after usage visible');
   assert.equal(await page.locator('#pretradeFocus .risk-existing').count(),2,'existing and incremental gauge segments');
   assert.ok((await page.locator('#pretradeFocus').innerText()).includes('残り 65,000円'),'remaining theme budget visible');
-  const headline=await page.locator('#pretradeResult h3').innerText();
+  const headline=await page.locator('#pretradeResult h3').textContent();
   assert.ok(headline.includes('損失予算内'),name+' budget result '+headline);
-  assert.ok((await page.locator('#pretradeResult').innerText()).includes('15,000円'),'new-order risk correct');
-  assert.ok((await page.locator('#pretradeMiniStatus').innerText()).includes('15,000円'),name+' live risk appears next to entry controls');
+  assert.ok((await page.locator('#pretradeFocus').innerText()).includes('15,000円'),'new-order risk correct');
+  assert.equal(await page.locator('#pretradeMiniStatus').isVisible(),false,'duplicate mini summary hidden');
   await page.locator('#pretradeQtyPicker').selectOption('1000');
   assert.ok(await page.locator('#pretradeFocus .risk-scenarios').isVisible(),'quantity comparison visible');
   await page.getByRole('button',{name:'800株で再計算',exact:true}).click();
   assert.equal(await page.locator('#pretradeQtyPicker').inputValue(),'800','comparison updates picker');
   await page.locator('#pretradeQtyPicker').selectOption('600');
-  assert.ok((await page.locator('#pretradeResult h3').innerText()).includes('損失予算を超過'),name+' theme cap exceeded');
+  assert.ok((await page.locator('#pretradeResult h3').textContent()).includes('損失予算を超過'),name+' theme cap exceeded');
   const reduce=page.getByRole('button',{name:/予定株数を500株に変更して再計算/});
   assert.equal(await reduce.isVisible(),true,'complete over-budget scenario offers theoretical reduction');
   await reduce.click();
@@ -79,10 +79,10 @@ async function scenario(engine,name,url,width=390){
   if(afterReduction!=='500'){
    console.log('DEBUG reduction',name,JSON.stringify({afterReduction,errors,
     inputs:await page.evaluate(()=>[...document.querySelectorAll('#pretradeForm [name="qty"]')].map(x=>({tag:x.tagName,type:x.type,value:x.value}))),
-    headline:await page.locator('#pretradeResult h3').innerText()}));
+    headline:await page.locator('#pretradeResult h3').textContent()}));
   }
   assert.equal(afterReduction,'500','reduce action updates simulated quantity only');
-  assert.ok(!(await page.locator('#pretradeResult h3').innerText()).includes('超過'),'recomputed risk budget now within cap');
+  assert.ok(!(await page.locator('#pretradeResult h3').textContent()).includes('超過'),'recomputed risk budget now within cap');
   await page.locator('#pretradeQtyPicker').selectOption('100');
   const screenshotDir=path.join(root,'mobile-artifacts');fs.mkdirSync(screenshotDir,{recursive:true});
   await page.screenshot({path:path.join(screenshotDir,name+'-pretrade.png'),fullPage:true});
@@ -159,7 +159,7 @@ async function scenario(engine,name,url,width=390){
   await page.locator('#pretradeForm input[name="entry"]').fill('5000');
   await page.locator('#pretradeQtyPicker').selectOption('100');
   await page.locator('[data-stop-percent="3"]').click();
-  const verdict=await page.locator('#pretradeResult h3').innerText();
+  const verdict=await page.locator('#pretradeResult h3').textContent();
   assert.ok(!verdict.includes('入力上は損失予算内'),name+' corrupted holdings cannot show clean budget within');
   const warningText=await page.locator('#pretradeResult').innerText();
   assert.ok(warningText.includes('重複'),name+' duplicate holdings warning: '+warningText.slice(0,750));
