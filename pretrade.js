@@ -47,6 +47,7 @@
   out.replaceChildren();
   const data=Object.fromEntries(new FormData(form));
   syncPickers(data);
+  refreshCandidates(state,data);
   const result=PretradeCore.assess(state.accounts,state.positions,{
    account:data.account,entry:data.entry,stop:data.stop,qty:data.qty,direction:data.direction,theme:data.theme,lotSize:data.lotSize,shock:data.shock
   });
@@ -191,6 +192,14 @@
   }
   const caveat=document.createElement('p');caveat.className='note';caveat.textContent=result.warning||'データを確認してください';details.append(caveat);
  }
+ function refreshCandidates(state,data){
+  const box=byId('pretradeThemeCandidates');if(!box)return;
+  box.replaceChildren();
+  const candidates=PretradeQuick.themeCandidates(data.securityCode,state.positions,data.account);
+  for(const theme of candidates){
+   const b=document.createElement('button');b.type='button';b.dataset.themePick=theme;b.textContent=theme;b.setAttribute('aria-pressed',String(theme===data.theme));box.append(b);
+  }
+ }
  function refreshThemes(state,accountId){
    const hints=byId('pretradeThemes');if(!hints)return;
    hints.replaceChildren();
@@ -271,6 +280,8 @@
  byId('pretradeNewOrder')?.addEventListener('click',newOrder);
  form.addEventListener('input',ev=>{
   if(['pretradeThemePicker','pretradeQtyPicker'].includes(ev.target?.id))return;
+  if(ev.target?.name==='securityCode'){form.elements.namedItem('theme').value='';byId('pretradeThemePicker').value='';}
+  if(ev.target?.name==='sbiDisplayedRate')form.elements.namedItem('sbiConfirmed').checked=false;
   if(PretradeQuick.FOR_NEW_TRADE.includes(ev.target?.name)&&inputStarted===null)inputStarted=stamp();
   calculate();
  });
