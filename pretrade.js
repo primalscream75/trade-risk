@@ -138,6 +138,17 @@
   }else{
     const msg=document.createElement('p');msg.className='note warn';msg.textContent='信用維持率は未判定：'+margin.reason;details.append(msg);
   }
+  const gap=PretradeStress.gap(data,data.gapRate);
+  const gapTitle=document.createElement('h3');gapTitle.textContent='逆指値を飛び越えた場合（参考）';details.append(gapTitle);
+  if(gap){row(details,'仮定約定価格',gap.fill.toLocaleString('ja-JP',{maximumFractionDigits:4})+'円');row(details,'仮定撤退損失',money(gap.loss),true);row(details,'通常の撤退損失からの増加',money(gap.extra),gap.extra>0);}
+  else {const p=document.createElement('p');p.textContent='注文条件・追加逆行率を確認してください';details.append(p);}
+  if(margin.valid){
+   const h=document.createElement('h3');h.textContent='信用建玉の同時逆行シナリオ';details.append(h);
+   row(details,'既存信用買い時価',money(margin.existingLongExposure));
+   row(details,'既存信用売り時価',money(margin.existingShortExposure));
+   const note=document.createElement('p');note.className='note';note.textContent='買いは下落、売りは上昇。全建玉が同時に不利になる独立ストレス仮定。担保下落率は入力値で固定。市場全体の一方向の変動予測ではありません。';details.append(note);
+   for(const x of PretradeStress.ladder(margin))row(details,x.rate+'%逆行時の参考維持率',x.ratio.toFixed(2)+'%',x.below);
+  }
   const caveat=document.createElement('p');caveat.className='note';caveat.textContent=result.warning||'データを確認してください';details.append(caveat);
  }
  function refreshThemes(state,accountId){
