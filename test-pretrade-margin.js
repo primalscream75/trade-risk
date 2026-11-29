@@ -35,4 +35,6 @@ ok(mid.valid&&mid.warningLevel==='new-order-recheck','between 20 and 31% require
 let high=M.calculate({...a,margin:{...a.margin,effective:464000}},[p],order,now);
 ok(high.valid&&high.warningLevel==='hypothetical-only','above 31% still cannot approve order');
 ok(high.note.includes('31%'),'official new-order condition clearly distinguished');
+ok(!M.calculate(a,[p],{...order,shock:''},now).valid,'blank shock is not 0%');
+ok(!M.calculate(a,[p],{...order,collateralShock:' '},now).valid,'blank collateral shock is not 0%');
 console.log('PASS '+n+' guarded margin impact scenario checks');
