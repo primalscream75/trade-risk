@@ -42,6 +42,13 @@
     row(box,'注文追加と逆行後の仮定維持率',margin.after.toFixed(2)+'%',margin.belowThreshold);
     row(box,'計算に用いた信用建代金',money(margin.modeledPrincipal));
     row(box,'仮定上の基準不足額',money(margin.modeledGap),margin.modeledGap>0);
+    const line=document.createElement('p');line.className='note warn';
+    line.textContent=margin.warningLevel==='below-maintenance'
+     ?'注意：仮定値が登録された追証基準を下回っています。実際の追証の有無はSBI翌営業日基準で確認してください。'
+     :margin.warningLevel==='new-order-recheck'
+      ?'注意：仮定値が31%以下。SBIの信用建余力・新規建条件を必ず確認してください。追証基準を上回っても新規建て可能とは限りません。'
+      :'注意：仮定値が31%超でもSBIの信用建余力・規制・受渡条件を確認してください。';
+    box.append(line);
     const msg=document.createElement('p');msg.className='note';msg.textContent=margin.note;box.append(msg);
   }else{
     const msg=document.createElement('p');msg.className='note warn';msg.textContent='未判定：'+margin.reason;box.append(msg);
