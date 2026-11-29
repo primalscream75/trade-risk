@@ -67,34 +67,29 @@
    focus.replaceChildren();
    const valid=Number.isFinite(result.newRisk)&&result.status!=='invalid';
    if(valid){
-    const gapTotal=gap&&Number.isFinite(result.existingRisk)?result.existingRisk+gap.loss:null;
-    const gapTheme=gap&&Number.isFinite(result.themeRisk)?result.themeRisk+gap.loss:null;
-    const gapBreach=gap&&(Number.isFinite(result.budget)&&gapTotal>result.budget||Number.isFinite(result.themeBudget)&&gapTheme>result.themeBudget);
-    const danger=result.exceeds||result.themeExceeds||gapBreach||margin.valid&&margin.belowThreshold;
-    focus.dataset.kind=danger?'danger':!result.complete||!margin.valid&&data.direction!=='cash'||!gap?'unknown':'neutral';
+    const model=PretradeView.focus(result,margin,gap,data.direction);
+    focus.dataset.kind=model.top.kind;
     const h=document.createElement('h3');h.textContent='まずここを確認';focus.append(h);
-    const p=document.createElement('p');p.className='attention';
-    p.textContent=result.exceeds||result.themeExceeds?'通常の損失予算を超過：'+[result.exceeds?'口座':null,result.themeExceeds?'テーマ':null].filter(Boolean).join('・'):
-      margin.valid&&margin.belowThreshold?'信用維持率の仮定値が基準以下':
-      gapBreach?'急落時の仮定損失で予算超過':
-      !result.complete?'建玉データを確認してください':
-      !gap?'急落条件を確認してください':
-      !margin.valid&&data.direction!=='cash'?'信用条件は未判定：SBIで確認':'登録条件での参考試算（発注可否ではありません）';
-    focus.append(p);
-    const next=document.createElement('p');next.className='note';
-    next.textContent=result.exceeds||result.themeExceeds?'次に：株数を減らすか、既存建玉を見直す。':
-      margin.valid&&margin.belowThreshold?'次に：SBIの実際の保証金・追証状況を確認。':
-      gapBreach?'次に：急落時の損失を踏まえ、株数や持越し条件を見直す。':
-      !result.complete?'次に：建玉・価格・照合記録を更新。':
-      !gap?'次に：詳細設定の追加逆行率を確認。':
-      !margin.valid&&data.direction!=='cash'?'次に：SBIで信用建余力・保証金を確認。':'次に：証券会社の注文条件を確認。';
-    focus.append(next);
-    if(!result.complete&&danger){const p=document.createElement('p');p.className='note warn';p.textContent='加えて、建玉データに未確認事項があります。';focus.append(p);}
-    row(focus,'今回の撤退損失',money(result.newRisk));
-    if(gap)row(focus,'撤退価格から'+Number(data.gapRate)+'%逆行時（今回注文）',money(gap.loss),gapBreach);
-    if(Number.isFinite(result.total)&&Number.isFinite(result.budget)&&result.budget>0)row(focus,'口座の損失予算使用率',(result.total/result.budget*100).toFixed(0)+'%'+(!result.complete?'（不完全）':''),result.exceeds);
-    if(Number.isFinite(result.themeRisk)&&Number.isFinite(result.themeBudget)&&result.themeBudget>0)row(focus,'テーマの損失予算使用率',((result.themeRisk+result.newRisk)/result.themeBudget*100).toFixed(0)+'%'+(!result.complete?'（不完全）':''),result.themeExceeds);
+    const p=document.createElement('p');p.className='attention';p.textContent=model.top.title;focus.append(p);
+    const next=document.createElement('p');next.className='note';next.textContent='次に：'+model.top.next;focus.append(next);
+    const losses=document.createElement('div');losses.className='risk-loss-grid';
+    for(const [label,value] of [['今回の撤退損失',result.newRisk],['急落時の仮定損失（今回）',gap?.loss]]){
+     const cell=document.createElement('div'),l=document.createElement('span'),n=document.createElement('strong');
+     l.textContent=label;n.textContent=money(value);cell.append(l,n);losses.append(cell);
+    }focus.append(losses);
+    for(const [label,g] of [['口座の損失予算使用率',model.account],['テーマの損失予算使用率',model.theme]]){
+     const group=document.createElement('div');group.className='risk-gauge';group.dataset.kind=g.kind;
+     row(group,label,g.percent===null?'未判定':g.percent.toFixed(1)+'%'+(g.partial?'（不完全）':''),g.kind==='danger');
+     if(g.percent!==null){
+      const track=document.createElement('div');track.className='risk-track';track.setAttribute('aria-hidden','true');
+      const fill=document.createElement('div');fill.style.width=g.width+'%';track.append(fill);group.append(track);
+      const amount=document.createElement('p');amount.className='note';amount.textContent=money(g.used)+' / '+money(g.budget);group.append(amount);
+     }focus.append(group);
+    }
     if(data.direction!=='cash')row(focus,'信用維持率（参考）',margin.valid?margin.after.toFixed(2)+'%':'未判定',!margin.valid||margin.warningLevel!=='hypothetical-only');
+    for(const issue of model.issues.slice(1)){const item=document.createElement('p');item.className='note';item.dataset.kind=issue.kind;item.textContent='追加確認：'+issue.title;focus.append(item);}
+    const note=document.createElement('p');note.className='note';note.textContent='ゲージ100%は損失予算上限。急落は今回の注文のみ追加逆行、既存建玉は通常撤退損失で計算。発注可否ではありません。';focus.append(note);
+
    }
   }
   for(const b of form.querySelectorAll('[data-direction-pick]'))b.setAttribute('aria-pressed',String(b.dataset.directionPick===data.direction));
