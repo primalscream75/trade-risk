@@ -93,7 +93,13 @@
    card.append(message);
    if(!proposal.allStop){
     const apply=document.createElement('button');apply.type='button';apply.textContent='予定株数を'+proposal.qty.toLocaleString('ja-JP')+'株に変更して再計算';
-    apply.addEventListener('click',()=>{form.elements.namedItem('qty').value=String(proposal.qty);discardBrokerConfirmation();calculate();});
+    apply.addEventListener('click',()=>{
+     const input=form.querySelector('input[name="qty"]');
+     if(!input)return;
+     input.value=String(proposal.qty);
+     discardBrokerConfirmation();
+     calculate();
+    });
     card.append(apply);
    }
    const warning=document.createElement('p');warning.className='note warn';warning.textContent=proposal.disclaimer;card.append(warning);out.append(card);
