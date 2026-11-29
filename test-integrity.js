@@ -11,5 +11,5 @@ for(const file of cached){check(fs.existsSync(path.join(__dirname,file)),'PWA li
 check(src.indexOf('sbi-cash.js')<src.indexOf('sbi-image-ocr.js'),'cash parser loads before OCR');
 check(src.indexOf('portfolio.js')<src.indexOf('import.js'),'portfolio API initialized before import');
 check(html.includes('id="qualityReport"'),'quality report panel exists');
-check(service.includes('trade-risk-v172rc1'),'fresh PWA cache version');
+check(service.includes('trade-risk-v173rc1'),'fresh PWA cache version');
 console.log('PASS '+total+' release/static integrity checks');
