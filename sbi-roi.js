@@ -6,7 +6,7 @@ const SbiRoi=(()=>{
  const toNumeric=s=>String(s||'').replace(/[，]/g,',').replace(/[．]/g,'.').replace(/[－−―]/g,'-').replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248));
  function tokens(text){const t=toNumeric(text);return [...t.matchAll(/(?<![A-Za-z0-9])[-−]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?/g)].map(m=>({value:Number(m[0].replace(/,/g,'')),text:m[0],offset:m.index})).filter(x=>Number.isFinite(x.value));}
  function identify(left){const t=String(left||'').normalize('NFKC').toUpperCase().replace(/[\s　]/g,'');const c=t.match(/(?<![A-Z0-9])(?:\d{4}|\d{3}[A-Z])(?=$|[^A-Z0-9])/g)||[];
-  const direct=c.find(x=>x==='5803'||x==='581A'||x==='285A'||x==='4186'||x==='6777'||x==='6787'||x==='7013'||x==='7011');
+  const direct=c.find(x=>['5803','581A','285A','4186','6777','6787','7013','7011','6857','8035','6920','6146','6526','5801','5802','7012','6501','6503','7203','8306','8316','8411','9984','9432','9433'].includes(x));
   if(direct)return {code:direct,evidence:'code',kind:/売建|売り/.test(left)?'short':/現物|NISA/.test(left)?'cash':'long'};
   if(/フジクラ|フジク[ラフ]/.test(t))return {code:'5803',evidence:'name-correction',kind:/売建/.test(left)?'short':'long'};
   // GO is short; require additional position marker or an attempted matching symbol code.
