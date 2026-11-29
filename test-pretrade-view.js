@@ -33,4 +33,7 @@ c=V.comparison(90000,35000,100000,true);
 ok(c.percent===125&&c.addedWidth===10&&c.over===25000,'excess preserved despite capped gauge');
 ok(V.comparison(50000,20000,100000,false).remaining===null,'incomplete data cannot show remaining budget');
 ok(V.comparison(null,20000,100000,true).percent===null,'missing baseline not zero');
+ok(V.focus({...base,themeRisk:90000,themeBudget:100000},{valid:true,belowThreshold:true},{loss:40000},'long').top.title.includes('信用維持率'),'margin warning takes priority');
+ok(V.focus({...base,themeRisk:90000,themeBudget:100000},{valid:false},{loss:20000},'long').top.title.includes('損失予算超過'),'known gauge breach survives inconsistent flags');
+ok(V.focus({...base,themeRisk:null,themeBudget:100000},{valid:true},{loss:20000},'long').issues.some(x=>x.kind==='unknown'),'missing theme never treated as neutral');
 console.log('PASS '+n+' concise pretrade triage tests');
