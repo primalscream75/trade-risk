@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),P=require('./pretrade-core');
 let n=0;function check(v,msg){assert.ok(v,msg);n++;}
 const date=new Date().toISOString();
-const accounts=[{id:'a',name:'本人',equity:10000000,limit:2,themeLimit:1,reconciledAt:date,margin:{principal:500000},reconciliationEvidence:{source:'manual-comparison',verifiedAt:date,count:1,principal:500000}},{id:'b',name:'妻',equity:20000000,limit:2,themeLimit:1,reconciledAt:date,margin:{principal:3900000},reconciliationEvidence:{source:'manual-comparison',verifiedAt:date,count:1,principal:3900000}}];
+const accounts=[{id:'a',name:'本人',equity:10000000,limit:2,themeLimit:1,reconciledAt:date,marginUpdatedAt:date,margin:{principal:500000},reconciliationEvidence:{source:'manual-comparison',verifiedAt:date,count:1,principal:500000}},{id:'b',name:'妻',equity:20000000,limit:2,themeLimit:1,reconciledAt:date,marginUpdatedAt:date,margin:{principal:3900000},reconciliationEvidence:{source:'manual-comparison',verifiedAt:date,count:1,principal:3900000}}];
 const positions=[{id:'p',account:'a',kind:'long',current:5100,stop:4900,entry:5000,qty:100,theme:'半導体',updatedAt:date},{id:'q',account:'b',kind:'long',current:4000,stop:3800,entry:3900,qty:1000,theme:'半導体',updatedAt:date}];
 const order={account:'a',direction:'long',entry:5000,stop:4800,qty:500,theme:'半導体'};
 let r=P.assess(accounts,positions,order);
@@ -66,4 +66,8 @@ r=P.assess([{...accounts[0],reconciliationEvidence:{...accounts[0].reconciliatio
 check(r.status==='unverified','mismatched count blocked');
 r=P.assess([{...accounts[0],margin:{principal:600000}},accounts[1]],positions,{...order,qty:100});
 check(r.status==='unverified','registered margin principal mismatch blocked');
+r=P.assess([{...accounts[0],marginUpdatedAt:null},accounts[1]],positions,{...order,qty:100});
+check(r.status==='unverified'&&r.reasons.some(x=>x.includes('保証金画面')),'missing margin snapshot time blocks clean budget');
+r=P.assess([{...accounts[0],marginUpdatedAt:new Date(Date.now()-90000000).toISOString()},accounts[1]],positions,{...order,qty:100});
+check(r.status==='unverified','expired margin snapshot blocks budget');
 console.log('PASS '+n+' pretrade risk checks');
