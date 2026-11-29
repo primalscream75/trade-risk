@@ -1,6 +1,6 @@
 'use strict';
 /* Reconcile OCR candidate fragments without silently dropping contradictory evidence.
- * Groups by account, security and direction. Cannot infer distinct lots from images.
+ * Distinct explicit lot IDs stay separate. Cannot infer lots without IDs.
  */
 const DraftCore=(()=>{
  const numeric=['qty','entry','current','marketValue','pnl'];
@@ -9,7 +9,7 @@ const DraftCore=(()=>{
   const grouped=new Map();
   for(const source of rows){
    const d={...source,conflicts:[...(source.conflicts||[])],warnings:[...(source.warnings||[])]};
-   const key=[d.account,String(d.code||'').toUpperCase(),d.kind].join('|');
+   const key=[d.account,String(d.code||'').toUpperCase(),d.kind,String(d.lotKey||'').trim().normalize('NFKC')||'(aggregate)'].join('|');
    if(!grouped.has(key)){grouped.set(key,d);continue;}
    const current=grouped.get(key);
    const conflicts=new Set(current.conflicts);
@@ -27,6 +27,18 @@ const DraftCore=(()=>{
    current.source=[...sources].join(', ');
    if((current.lotKey||'')!==(d.lotKey||''))current.warnings.push('複数建日・明細IDが混在する可能性があるため、建玉明細を確認してください');
    if(current.conflicts.length)current.warnings=[...new Set([...current.warnings,'同銘柄のOCR画像で異なる数値を検出。画像で確認・修正するまで保存不可'])];
+  }
+  // Keep aggregate and explicit lots separate, but mark the entire mixed set
+  // as unsafe: LotCore will block persistence in either order.
+  const baseGroups=new Map();
+  for(const item of grouped.values()){
+   const base=[item.account,String(item.code||'').toUpperCase(),item.kind].join('|');
+   const group=baseGroups.get(base)||[];group.push(item);baseGroups.set(base,group);
+  }
+  for(const group of baseGroups.values()){
+   if(group.some(d=>String(d.lotKey||'').trim())&&group.some(d=>!String(d.lotKey||'').trim())){
+    for(const d of group)d.warnings=[...new Set([...(d.warnings||[]),'集約建玉と建日別明細が混在。二重登録を防ぐため明細の確認が必要'])];
+   }
   }
   return [...grouped.values()];
  }
