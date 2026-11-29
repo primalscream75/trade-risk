@@ -52,7 +52,13 @@ async function scenario(engine,name,url,width=390){
   const reduce=page.getByRole('button',{name:/予定株数を500株に変更して再計算/});
   assert.equal(await reduce.isVisible(),true,'complete over-budget scenario offers theoretical reduction');
   await reduce.click();
-  assert.equal(await page.locator('#pretradeForm input[name="qty"]').inputValue(),'500','reduce action updates simulated quantity only');
+  const afterReduction=await page.locator('#pretradeForm input[name="qty"]').inputValue();
+  if(afterReduction!=='500'){
+   console.log('DEBUG reduction',name,JSON.stringify({afterReduction,errors,
+    inputs:await page.evaluate(()=>[...document.querySelectorAll('#pretradeForm [name="qty"]')].map(x=>({tag:x.tagName,type:x.type,value:x.value}))),
+    headline:await page.locator('#pretradeResult h3').innerText()}));
+  }
+  assert.equal(afterReduction,'500','reduce action updates simulated quantity only');
   assert.ok(!(await page.locator('#pretradeResult h3').innerText()).includes('超過'),'recomputed risk budget now within cap');
   await page.locator('#pretradeForm input[name="qty"]').fill('100');
   const screenshotDir=path.join(root,'mobile-artifacts');fs.mkdirSync(screenshotDir,{recursive:true});
