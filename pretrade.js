@@ -25,54 +25,51 @@
   const result=PretradeCore.assess(state.accounts,state.positions,{
    account:data.account,entry:data.entry,stop:data.stop,qty:data.qty,direction:data.direction,theme:data.theme,lotSize:data.lotSize,shock:data.shock
   });
-  const status=document.createElement('h3');status.textContent=({
-    invalid:'入力を確認',unavailable:'口座未登録',unverified:'未判定（確認が必要）',
-    exceeded:'損失予算を超過', 'within-budget':'登録データ上は予算内'
-  })[result.status]||'未判定';if(result.status!=='within-budget')status.className='warn';out.append(status);
-  if(result.newRisk!==undefined)row(out,'今回の撤退時追加損失',money(result.newRisk));
-  if(result.existingRisk!==undefined)row(out,'既存建玉の撤退リスク（計算可能分）',money(result.existingRisk));
-  if(result.total!==undefined)row(out,'合算撤退リスク',result.complete?money(result.total):money(result.total)+'（不完全）',!result.complete||result.exceeds);
-  if(result.budget!==undefined)row(out,'口座損失予算',money(result.budget),result.exceeds);
-  if(result.upperQty!==undefined)row(out,'口座・テーマ双方の予算で算出した株数上限',result.complete&&result.upperQty!==null?result.upperQty.toLocaleString('ja-JP')+'株':'未判定');
-  if(result.newShock!==undefined)row(out,'今回の注文だけが'+result.shock+'%逆行した場合の損失',money(result.newShock));
-  if(result.themeBudget!==undefined&&result.themeBudget!==null)row(out,'同テーマの合算リスク／上限',money(result.newRisk===null?null:result.themeRisk+result.newRisk)+' ／ '+money(result.themeBudget),result.themeExceeds);
-  for(const text of result.reasons||[]){const p=document.createElement('p');p.className='note warn';p.textContent='要確認：'+text;out.append(p);}
-  const box=document.createElement('div');box.className='result';
-  const title=document.createElement('h3');title.textContent='注文追加後の信用維持率ストレス（実際のSBI判定ではありません）';box.append(title);
   const account=state.accounts.find(a=>a.id===data.account);
   const crosscheck=SbiCompare.check(account,data.sbiDisplayedRate,form.elements.namedItem('sbiConfirmed')?.checked||false,{basis:data.sbiRateBasis});
   const margin=result.status==='invalid'
-   ?{valid:false,reason:'注文条件の入力不正を解消してから試算してください'}
+   ?{valid:false,reason:'注文条件を修正してください'}
    :!crosscheck.matched
-    ?{valid:false,reason:'SBI表示率との手動照合が未完了：'+crosscheck.reason}
+    ?{valid:false,reason:'SBI表示率の手動照合が未完了：'+crosscheck.reason}
     :PretradeMargin.calculate(account,state.positions,{direction:data.direction,entry:data.entry,qty:data.qty,shock:data.shock,collateralShock:data.collateralShock});
-  if(result.status==='within-budget' && data.direction!=='cash'){
-    status.className='warn';
-    status.textContent=!margin.valid?'損失予算内／維持率は未判定':margin.warningLevel==='hypothetical-only'?'損失予算内／維持率は参考値':'損失予算内／維持率リスクを再確認';
-  }
+  const verdict=PretradeView.summarize(result,margin,data.direction);
+  const headline=document.createElement('h3');headline.textContent=verdict.headline;
+  if(verdict.kind!=='budget-only')headline.className='warn';
+  out.append(headline);
+  const explanation=document.createElement('p');explanation.className='note';explanation.textContent=verdict.detail;out.append(explanation);
+  const primary=document.createElement('div');primary.className='risk-primary';
+  for(const metric of PretradeView.metrics(result))row(primary,metric.label,money(metric.value)+(metric.partial?'（不完全）':''),metric.partial||result.exceeds);
+  if(verdict.canShowMax&&Number.isFinite(result.upperQty))row(primary,'損失予算上の株数上限',result.upperQty.toLocaleString('ja-JP')+'株');
+  out.append(primary);
+  const details=byId('pretradeDetailsContent');
+  if(!details)return;
+  details.replaceChildren();
+  if(result.newShock!==undefined)row(details,'今回の注文だけが'+result.shock+'%逆行した場合',money(result.newShock));
+  if(result.themeBudget!==undefined&&result.themeBudget!==null)row(details,'同テーマ合算リスク／上限',money(result.newRisk===null?null:result.themeRisk+result.newRisk)+' ／ '+money(result.themeBudget),result.themeExceeds);
+  for(const issue of result.reasons||[]){const p=document.createElement('p');p.className='note warn';p.textContent='要確認：'+issue;details.append(p);}
+  const title=document.createElement('h3');title.textContent='信用維持率の参考試算';details.append(title);
   if(crosscheck.observed!==undefined){
-    row(box,'入力したSBI表示率',crosscheck.observed.toFixed(2)+'%');
-    row(box,'アプリの登録保証金／建代金',crosscheck.computed.toFixed(2)+'%');
-    row(box,'表示率の差',crosscheck.diff.toFixed(2)+'ポイント',!crosscheck.matched);
+   row(details,'SBI手入力の表示率',crosscheck.observed.toFixed(2)+'%');
+   row(details,'アプリの計算率',crosscheck.computed.toFixed(2)+'%');
+   row(details,'差分',crosscheck.diff.toFixed(2)+'ポイント',!crosscheck.matched);
   }
   if(margin.valid){
-    row(box,'現在の入力値からの維持率',margin.before.toFixed(2)+'%');
-    row(box,'注文追加と逆行後の仮定維持率',margin.after.toFixed(2)+'%',margin.belowThreshold);
-    row(box,'計算に用いた信用建代金',money(margin.modeledPrincipal));
-    row(box,'仮定上の基準不足額',money(margin.modeledGap),margin.modeledGap>0);
-    const line=document.createElement('p');line.className='note warn';
-    line.textContent=margin.warningLevel==='below-maintenance'
-     ?'注意：仮定値が登録された追証基準を下回っています。実際の追証の有無はSBI翌営業日基準で確認してください。'
+    row(details,'現在の参考維持率',margin.before.toFixed(2)+'%');
+    row(details,'注文追加と逆行後の仮定維持率',margin.after.toFixed(2)+'%',margin.belowThreshold);
+    row(details,'計算に用いた信用建代金',money(margin.modeledPrincipal));
+    row(details,'仮定上の基準不足額',money(margin.modeledGap),margin.modeledGap>0);
+    const caution=document.createElement('p');caution.className='note warn';
+    caution.textContent=margin.warningLevel==='below-maintenance'
+     ?'仮定値が登録した追証基準を下回っています。SBIで至急確認してください。'
      :margin.warningLevel==='new-order-recheck'
-      ?'注意：仮定値が31%以下。SBIの信用建余力・新規建条件を必ず確認してください。追証基準を上回っても新規建て可能とは限りません。'
-      :'注意：仮定値が31%超でもSBIの信用建余力・規制・受渡条件を確認してください。';
-    box.append(line);
-    const msg=document.createElement('p');msg.className='note';msg.textContent=margin.note;box.append(msg);
+      ?'仮定値が31%以下。SBIの新規建条件を別途確認してください。'
+      :'仮定値が31%超でもSBIの新規建余力・規制を確認してください。';
+    details.append(caution);
+    const note=document.createElement('p');note.className='note';note.textContent=margin.note;details.append(note);
   }else{
-    const msg=document.createElement('p');msg.className='note warn';msg.textContent='未判定：'+margin.reason;box.append(msg);
+    const msg=document.createElement('p');msg.className='note warn';msg.textContent='信用維持率は未判定：'+margin.reason;details.append(msg);
   }
-  out.append(box);
-  const p=document.createElement('p');p.className='note';p.textContent=result.warning||'データを登録してください';out.append(p);
+  const caveat=document.createElement('p');caveat.className='note';caveat.textContent=result.warning||'データを確認してください';details.append(caveat);
  }
  function refreshThemes(state,accountId){
    const hints=byId('pretradeThemes');if(!hints)return;
