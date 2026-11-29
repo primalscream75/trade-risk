@@ -256,8 +256,8 @@
   for(const [field,id,customId] of [['theme','pretradeThemePicker','pretradeCustomTheme'],['qty','pretradeQtyPicker','pretradeCustomQty']]){
    const picker=byId(id),custom=byId(customId);if(!picker||!custom)continue;
    const value=String(data[field]||'');
-   if(field==='theme'){const tags=ThemeCore.list(value);const summary=byId('pretradeSelectedThemes');summary.replaceChildren();for(const tag of tags){const b=document.createElement('button');b.type='button';b.textContent=tag+' ×';b.setAttribute('aria-label',tag+'を解除');b.onclick=()=>{form.elements.namedItem('theme').value=tags.filter(x=>x!==tag).join('、');calculate();};summary.append(b);}if(tags.length>1){picker.value='';custom.hidden=true;continue;}}
-   if(value){picker.value=[...picker.options].some(o=>o.value===value&&value!=='__custom__')?value:'__custom__';}
+   if(field==='theme'){const tags=ThemeCore.list(value);const summary=byId('pretradeSelectedThemes');summary.replaceChildren();for(const tag of tags){const b=document.createElement('button');b.type='button';b.textContent=tag+' ×';b.setAttribute('aria-label',tag+'を解除');b.onclick=()=>{form.elements.namedItem('theme').value=tags.filter(x=>x!==tag).join('、');calculate();};summary.append(b);}if(tags.length>1&&picker.value!=='__custom__'){picker.value='';custom.hidden=true;continue;}}
+   if(value&&!(field==='theme'&&picker.value==='__custom__'&&!custom.hidden)){picker.value=[...picker.options].some(o=>o.value===value&&value!=='__custom__')?value:'__custom__';}
    else if(picker.value!=='__custom__'||custom.hidden)picker.value='';
    custom.hidden=picker.value!=='__custom__';
   }
@@ -266,12 +266,12 @@
   const picker=byId(id),custom=byId(customId);
   picker?.addEventListener('change',()=>{
    const input=form.elements.namedItem(field),isCustom=picker.value==='__custom__';
-   input.value=isCustom?(field==='theme'?input.value:''):picker.value;custom.hidden=!isCustom;
+   input.value=isCustom?'':picker.value;custom.hidden=!isCustom;
    if(inputStarted===null)inputStarted=stamp();
    calculate();if(isCustom)input.focus();
   });
  }
- byId('pretradeAddTheme').addEventListener('change',()=>{const picker=byId('pretradeAddTheme'),field=form.elements.namedItem('theme');if(picker.value)field.value=ThemeCore.list([field.value,picker.value].filter(Boolean).join('、')).join('、');picker.value='';calculate();});
+ byId('pretradeAddTheme').addEventListener('change',()=>{const picker=byId('pretradeAddTheme'),field=form.elements.namedItem('theme');if(picker.value)field.value=ThemeCore.list([field.value,picker.value].filter(Boolean).join('、')).join('、');byId('pretradeThemePicker').value='';picker.value='';discardBrokerConfirmation();calculate();});
  form.elements.namedItem('lotSize')?.addEventListener('change',()=>{refreshQuantities();calculate();});
  refreshQuantities();
  form.elements.namedItem('account')?.addEventListener('change',()=>{
@@ -314,7 +314,7 @@
  form.elements.namedItem('direction')?.addEventListener('change',()=>{form.elements.namedItem('stop').value='';calculate();});
  byId('pretradeNewOrder')?.addEventListener('click',newOrder);
  form.addEventListener('input',ev=>{
-  if(['pretradeThemePicker','pretradeQtyPicker'].includes(ev.target?.id))return;
+  if(['pretradeThemePicker','pretradeQtyPicker','pretradeAddTheme'].includes(ev.target?.id))return;
   if(ev.target?.name==='securityCode'){for(const name of ['entry','qty','stop','theme'])form.elements.namedItem(name).value='';byId('pretradeThemePicker').value='';discardBrokerConfirmation();comparisonOpen=false;inputStarted=stamp();}
   if(ev.target?.name==='sbiDisplayedRate')form.elements.namedItem('sbiConfirmed').checked=false;
   if(PretradeQuick.FOR_NEW_TRADE.includes(ev.target?.name)&&inputStarted===null)inputStarted=stamp();

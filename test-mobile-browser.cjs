@@ -51,6 +51,12 @@ async function scenario(engine,name,url,width=390){
   await page.locator('#pretradeForm [name="theme"]').fill('独自テーマ');
   await page.locator('#pretradeThemePicker').selectOption('半導体');
   assert.equal(await page.locator('#pretradeCustomTheme').isVisible(),false,'standard theme hides custom input');
+  await page.locator('#pretradeAddTheme').selectOption('光通信');
+  assert.equal(await page.locator('#pretradeForm input[name="theme"]').inputValue(),'半導体、光通信','second theme added');
+  await page.locator('#pretradeAddTheme').selectOption('半導体');
+  assert.equal(await page.locator('#pretradeForm input[name="theme"]').inputValue(),'半導体、光通信','duplicate theme ignored');
+  await page.getByRole('button',{name:'光通信を解除',exact:true}).click();
+  assert.equal(await page.locator('#pretradeForm input[name="theme"]').inputValue(),'半導体','individual theme removed');
   await page.locator('#pretradeForm input[name="entry"]').fill('5000');
   await page.locator('#pretradeQtyPicker').selectOption('100');
   assert.equal(await page.locator('#pretradeForm input[name="qty"]').inputValue(),'100','one tap quantity');
