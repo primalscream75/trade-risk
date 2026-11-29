@@ -10,7 +10,8 @@ const TradeRiskHome=(()=>{
   return 4;
  };
  function summarize(snapshot,now=Date.now()){
-  const audit=TradeRiskQuality.audit(snapshot,now,4);
+  const validator=typeof TradeRiskQuality!=='undefined'?TradeRiskQuality:require('./quality-core');
+  const audit=validator.audit(snapshot,now,4);
   const all=audit.issues.map((x,i)=>({...x,rank:priority(x),index:i})).sort((a,b)=>a.rank-b.rank||a.index-b.index);
   const urgent=all.filter(x=>x.rank<=2);
   const accounts=snapshot.accounts.map(a=>{
