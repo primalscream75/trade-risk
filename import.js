@@ -1,6 +1,6 @@
 'use strict';
 (()=>{
-const $=id=>document.getElementById(id), info=$('importInfo'), files=$('importFiles'), rows=$('importRows'), marginBox=$('importMargin'), assignmentBox=$('importFileAssignments'), state={draft:[],marginByAccount:{},images:[],accountList:[],assignments:[]};
+const $=id=>document.getElementById(id), info=$('importInfo'), files=$('importFiles'), rows=$('importRows'), marginBox=$('importMargin'), assignmentBox=$('importFileAssignments'), state={draft:[],marginByAccount:{},images:[],accountList:[],assignments:[],parseWarnings:[],scanning:false};
 const catalog={"5803":{name:'フジクラ',theme:'AI・データセンター・光通信'},"581A":{name:'GO',theme:'モビリティ'},"285A":{name:'キオクシアHD',theme:'半導体・メモリ'},"4186":{name:'東京応化工業',theme:'半導体材料'},"6777":{name:'santec Holdings',theme:'光通信・データセンター'},"6787":{name:'メイコー',theme:'電子部品・AI'},"7013":{name:'IHI',theme:'防衛・航空宇宙'},"7011":{name:'三菱重工業',theme:'防衛・重工'}};
 Object.assign(catalog,{"5801":{"name":"古河電気工業","theme":"電線"},"5802":{"name":"住友電気工業","theme":"電線"},"6146":{"name":"ディスコ","theme":"半導体"},"6501":{"name":"日立製作所","theme":"その他"},"6503":{"name":"三菱電機","theme":"ロボット・FA"},"6526":{"name":"ソシオネクスト","theme":"半導体"},"6857":{"name":"アドバンテスト","theme":"半導体"},"6920":{"name":"レーザーテック","theme":"半導体"},"7012":{"name":"川崎重工業","theme":"重工"},"7203":{"name":"トヨタ自動車","theme":"自動車"},"8035":{"name":"東京エレクトロン","theme":"半導体"},"8306":{"name":"三菱UFJフィナンシャル・グループ","theme":"銀行"},"8316":{"name":"三井住友フィナンシャルグループ","theme":"銀行"},"8411":{"name":"みずほフィナンシャルグループ","theme":"銀行"},"9432":{"name":"NTT","theme":"通信"},"9433":{"name":"KDDI","theme":"通信"},"9984":{"name":"ソフトバンクグループ","theme":"AI・生成AI"}});
 function p(t){info.textContent=t;}
@@ -10,7 +10,7 @@ function makeDraft(code,source,account=''){let db=catalog[code]||{};return {code
 function parseAll(texts){
  const valid=state.accountList.map(a=>a.id),partition=BatchCore.split(texts,valid);
  if(partition.errors.length)throw Error(partition.errors.join(' / '));
- const all=[];
+ const all=[];state.parseWarnings=[];
  for(const [account,part] of partition.groups){
   const cash=part.filter(x=>x.view==='cash');
   const structured=part.filter(x=>x.view!=='cash'&&Array.isArray(x.rows));
@@ -23,19 +23,23 @@ function parseAll(texts){
    sources.push({positions:result.positions.map(x=>({...x,sources:[record.name]})),warnings:result.warnings});
   }
   const index=new Map();
-  for(const merged of sources)for(const r of merged.positions){
-   if(!catalog[r.code])continue; // only verified local catalog may create OCR candidates
+  for(const merged of sources){
+   for(const warning of merged.warnings||[])state.parseWarnings.push((state.accountList.find(a=>a.id===account)?.name||account)+'：'+warning);
+   for(const r of merged.positions){
+   if(!catalog[r.code]){state.parseWarnings.push('未対応コード '+r.code+'：手動確認・追加が必要');continue;}
    const d=makeDraft(r.code,(r.sources||[]).join(', '),account);
    for(const k of ['kind','qty','entry','current','marketValue','pnl','lotKey'])if(r[k]!==undefined)d[k]=r[k];
    d.conflicts=r.conflicts||[];d.warnings=r.warnings||[];
    if(!index.has(r.code+'|'+r.kind))index.set(r.code+'|'+r.kind,[]);
    index.get(r.code+'|'+r.kind).push(d);
   }
+  }
   for(const group of index.values())all.push(...DraftCore.merge(group));
  }
  return all;
 }
 function renderAssignments(){
+ if(state.scanning)return;
  assignmentBox.replaceChildren();
  let chosen=[...files.files];
  if(!chosen.length){assignmentBox.textContent='画像を選択すると、画像ごとの口座指定が表示されます。';return;}
@@ -59,7 +63,7 @@ function renderAssignments(){
   label.append(view);assignmentBox.append(label);
  });
 }
-files.addEventListener('change',renderAssignments);
+files.addEventListener('change',()=>{state.assignments=[];renderAssignments();});
 function show(){rows.replaceChildren();$('importCount').textContent=state.draft.length+'件（未確定）';state.draft.forEach((d,i)=>{let box=document.createElement('div');box.className='result importrow';let h=document.createElement('strong');h.textContent='未確定候補 '+(i+1)+'：'+(d.code||'コード未判定');box.append(h);let grid=document.createElement('div');grid.className='pair';let fields={};fields.account=select(grid,'登録先口座',state.accountList.map(a=>[a.id,a.name]),d.account||$('importAccount').value);fields.code=cell(grid,'コード',d.code);fields.name=cell(grid,'名称',d.name);fields.theme=cell(grid,'テーマ',d.theme);fields.lotKey=cell(grid,'建日・明細ID（複数建玉のとき任意）',d.lotKey);fields.kind=select(grid,'区分',[['long','信用買い'],['short','信用売り'],['cash','現物']],d.kind);fields.qty=cell(grid,'株数',d.qty,'number');fields.entry=cell(grid,'建単価',d.entry,'number');fields.current=cell(grid,'現在値',d.current,'number');fields.marketValue=cell(grid,'評価額（照合用・任意）',d.marketValue,'number');fields.pnl=cell(grid,'評価損益（照合用・任意）',d.pnl,'number');box.append(grid);for(const key of ['qty','entry','current']){if(fields[key].value===''||!(Number(fields[key].value)>0)){fields[key].style.border='2px solid #ca6a29';fields[key].setAttribute('aria-label',fields[key].dataset.key+'（要入力）');fields[key].placeholder='要確認・入力';}}let issues=document.createElement('p');issues.className='note';box.append(issues);function updated(){Object.keys(fields).forEach(k=>d[k]=fields[k].value);let errs=ImportCore.validatePosition(d);let checks=errs.length?[]:ImportCore.reconcile(d);issues.textContent=[(errs.length?'不足する必須項目だけ入力してください。評価損益は空欄でも登録可能です。':'必要項目は揃っています。'),d.warnings?.length?'OCR注意：'+d.warnings.join('・'):'',d.conflicts?.length?'OCR不一致：'+d.conflicts.join('・')+'（値を確認・修正してください）':'',errs.length?'必須確認：'+errs.join('・'):'必須値OK',...checks].filter(Boolean).join(' / ');issues.className='note '+(errs.length||checks.length||d.conflicts?.length?'warn':'');}Object.entries(fields).forEach(([key,f])=>f.addEventListener('input',()=>{DraftCore.resolve(d,key);updated();}));updated();let del=document.createElement('button');del.type='button';del.textContent='候補を除外';del.onclick=()=>{state.draft.splice(i,1);show();};box.append(del);rows.append(box);});
 marginBox.replaceChildren();
 for(const [accountId,m] of Object.entries(state.marginByAccount)){
@@ -80,11 +84,11 @@ async function recognize(){
  if(selected.length>15){p('一度に15枚までにしてください。');return;}
  if(!state.accountList.length){p('先に口座を登録してください。');return;}
  if(state.assignments.length!==selected.length||state.assignments.some(x=>!state.accountList.some(a=>a.id===x.account))){p('画像ごとの登録先口座を確認してください。');return;}
- const btn=$('importScan');btn.disabled=true;let worker;
+ const btn=$('importScan');if(state.scanning)return;state.scanning=true;btn.disabled=true;let worker;
  const assignments=state.assignments.map(x=>({...x}));
  const locked=[files,$('importAccount'),$('importParse'),$('importSave'),$('importAddRow'),...assignmentBox.querySelectorAll('select')];
  const prior=locked.map(x=>x.disabled);locked.forEach(x=>x.disabled=true);
- state.draft=[];state.images=[];state.marginByAccount={};show();
+ state.draft=[];state.images=[];state.marginByAccount={};state.parseWarnings=[];$('ocrText').value='';show();
  try{
   let T=await loadOCR();p('画像の列別OCRを起動中（初回は日本語辞書を取得します）');
   worker=await T.createWorker('jpn+eng',1,{logger:()=>{}});
@@ -109,12 +113,12 @@ async function recognize(){
   show();
   const missing=state.draft.flatMap(d=>['qty','entry','current'].filter(k=>!(Number(d[k])>0)).map(k=>d.name+'の'+({qty:'株数',entry:'建単価',current:'現在値'}[k])));
   $('ocrText').value=results.map(x=>`===== ${x.name} / ${x.view} =====\n${x.header}\n${x.text||''}\n${x.rows.map(r=>[r.left,r.middle,r.right].join(' | ')).join('\n')}`).join('\n\n');
-  p(`読み取り完了：${results.length}枚、候補${state.draft.length}件。${missing.length?'補完が必要：'+missing.join('、')+'。':'必須入力は揃いました。'} ${warnings.join(' / ')} 評価損益は照合用の任意項目です。元画像と必ず照合してください。`);
+  p(`読み取り完了：${results.length}枚、候補${state.draft.length}件。${missing.length?'補完が必要：'+missing.join('、')+'。':'必須入力は揃いました。'} ${[...warnings,...state.parseWarnings].join(' / ')} 評価損益は照合用の任意項目です。元画像と必ず照合してください。`);
  }catch(e){p('OCR失敗：'+e.message+'。画像は外部送信していません。');}
- finally{if(worker)try{await worker.terminate();}catch(e){}locked.forEach((x,i)=>x.disabled=prior[i]);btn.disabled=false;}
+ finally{if(worker)try{await worker.terminate();}catch(e){}locked.forEach((x,i)=>x.disabled=prior[i]);state.scanning=false;btn.disabled=false;renderAssignments();}
 }
 $('importScan').onclick=recognize;
-$('importParse').onclick=()=>{let raw=$('ocrText').value;state.draft=parseAll([{name:'貼り付けテキスト',text:raw,view:SbiCash.detect(raw)?'cash':SbiParser.classify(raw),account:$('importAccount').value}]);let m=ImportCore.parseMargin(raw);state.marginByAccount={};if(Object.values(m).some(v=>v!==null))state.marginByAccount[$('importAccount').value]=m;show();p(state.draft.length ? '既知銘柄の候補を表示しました。すべて確認してから保存してください。' : '安全に識別できる銘柄がありません。誤ったコードは表示せず、手動追加を利用してください。');};
+$('importParse').onclick=()=>{let raw=$('ocrText').value;state.draft=parseAll([{name:'貼り付けテキスト',text:raw,view:SbiCash.detect(raw)?'cash':SbiParser.classify(raw),account:$('importAccount').value}]);let m=ImportCore.parseMargin(raw);state.marginByAccount={};if(Object.values(m).some(v=>v!==null))state.marginByAccount[$('importAccount').value]=m;show();p(state.draft.length ? '既知銘柄の候補を表示しました。すべて確認してから保存してください。'+state.parseWarnings.join(' / ') : '安全に識別できる銘柄がありません。誤ったコードは表示せず、手動追加を利用してください。');};
 $('importAddRow').onclick=()=>{state.draft.push(makeDraft('','手動追加',$('importAccount').value));show();};
 $('importSave').onclick=()=>{
  if(!state.draft.length){p('登録候補がありません。');return;}
