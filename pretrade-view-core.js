@@ -25,6 +25,28 @@ const PretradeView=(()=>{
   if(Number.isFinite(r.budget))rows.push({label:'口座の損失予算',value:r.budget});
   return rows;
  }
- return {summarize,metrics};
+ function gauge(used,budget,complete){
+  if(!Number.isFinite(used)||used<0||!Number.isFinite(budget)||budget<=0)return {kind:'unknown',percent:null,width:0};
+  const percent=used/budget*100;
+  if(!Number.isFinite(percent))return {kind:'unknown',percent:null,width:0};
+  return {kind:percent>100?'danger':!complete?'unknown':percent>=80?'caution':'neutral',percent,width:Math.min(100,percent),used,budget,partial:!complete};
+ }
+ function focus(r,m,g,direction){
+  const account=gauge(r.total,r.budget,r.complete);
+  const theme=gauge(Number.isFinite(r.themeRisk)&&Number.isFinite(r.newRisk)?r.themeRisk+r.newRisk:null,r.themeBudget,r.complete);
+  const gapAccount=g&&Number.isFinite(r.existingRisk)?gauge(r.existingRisk+g.loss,r.budget,r.complete):null;
+  const gapTheme=g&&Number.isFinite(r.themeRisk)?gauge(r.themeRisk+g.loss,r.themeBudget,r.complete):null;
+  const issues=[];
+  if(direction!=='cash'&&m?.valid&&m.belowThreshold)issues.push({kind:'danger',title:'信用維持率の仮定値が基準以下',next:'SBIの保証金・追証状況を確認'});
+  if(r.exceeds||r.themeExceeds)issues.push({kind:'danger',title:'損失予算超過：'+[r.exceeds?'口座':null,r.themeExceeds?'テーマ':null].filter(Boolean).join('・'),next:'株数・既存建玉を見直す'});
+  if(gapAccount?.kind==='danger'||gapTheme?.kind==='danger')issues.push({kind:'danger',title:'急落時の仮定損失で予算超過',next:'急落を考慮した株数・持越し条件を見直す'});
+  if(!r.complete)issues.push({kind:'unknown',title:'建玉データ未確認',next:'価格・撤退価格・照合記録を更新'});
+  if(direction!=='cash'&&!m?.valid)issues.push({kind:'unknown',title:'信用条件は未判定',next:'SBIで保証金・信用建余力を確認'});
+  else if(direction!=='cash'&&m?.warningLevel==='new-order-recheck')issues.push({kind:'caution',title:'参考維持率が31%以下',next:'SBIで新規建条件を確認'});
+  if(!g)issues.push({kind:'unknown',title:'急落条件は未判定',next:'追加逆行率を確認'});
+  if(account.kind==='caution'||theme.kind==='caution')issues.push({kind:'caution',title:'損失予算の残りが少ない',next:'追加建玉の余地を確認'});
+  return {account,theme,gapAccount,gapTheme,issues,top:issues[0]||{kind:'neutral',title:'登録条件による参考試算',next:'証券会社の注文条件を確認'}};
+ }
+ return {summarize,metrics,gauge,focus};
 })();
 if(typeof module!=='undefined')module.exports=PretradeView;
