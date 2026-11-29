@@ -80,6 +80,24 @@
   }
   if(verdict.kind==='invalid')addAction('注文条件を修正',()=>form.elements.namedItem('entry')?.focus());
   if(actions.childElementCount)out.append(actions);
+  const proposal=PretradeAdjust.reduce(result,data.qty);
+  if(proposal.available){
+   const card=document.createElement('div');card.className='risk-adjust';
+   const title=document.createElement('strong');title.textContent=proposal.allStop
+     ?'損失予算上の追加余地：0株'
+     :'株数を減らした場合の参考試算';card.append(title);
+   const message=document.createElement('p');message.className='note';
+   message.textContent=proposal.allStop
+    ?'既存建玉で予算を使い切っています。新規建玉の株数を減らしても予算上限内には収まりません。'
+    :'現在の'+Number(data.qty).toLocaleString('ja-JP')+'株から'+proposal.qty.toLocaleString('ja-JP')+'株に減らすと、口座・テーマの損失予算内に収まる理論値です（'+proposal.removeQty.toLocaleString('ja-JP')+'株削減）。';
+   card.append(message);
+   if(!proposal.allStop){
+    const apply=document.createElement('button');apply.type='button';apply.textContent='予定株数を'+proposal.qty.toLocaleString('ja-JP')+'株に変更して再計算';
+    apply.addEventListener('click',()=>{form.elements.namedItem('qty').value=String(proposal.qty);discardBrokerConfirmation();calculate();});
+    card.append(apply);
+   }
+   const warning=document.createElement('p');warning.className='note warn';warning.textContent=proposal.disclaimer;card.append(warning);out.append(card);
+  }
   const primary=document.createElement('div');primary.className='risk-primary';
   for(const metric of PretradeView.metrics(result))row(primary,metric.label,money(metric.value)+(metric.partial?'（不完全）':''),metric.partial||result.exceeds);
   if(verdict.canShowMax&&Number.isFinite(result.upperQty))row(primary,'損失予算上の株数上限',result.upperQty.toLocaleString('ja-JP')+'株');
