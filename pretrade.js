@@ -31,6 +31,20 @@
   if(result.newShock!==undefined)row(out,'今回の注文だけが'+result.shock+'%逆行した場合の損失',money(result.newShock));
   if(result.themeBudget!==undefined&&result.themeBudget!==null)row(out,'同テーマの合算リスク／上限',money(result.newRisk===null?null:result.themeRisk+result.newRisk)+' ／ '+money(result.themeBudget),result.themeExceeds);
   for(const text of result.reasons||[]){const p=document.createElement('p');p.className='note warn';p.textContent='要確認：'+text;out.append(p);}
+  const box=document.createElement('div');box.className='result';
+  const title=document.createElement('h3');title.textContent='注文追加後の信用維持率ストレス（実際のSBI判定ではありません）';box.append(title);
+  const account=state.accounts.find(a=>a.id===data.account);
+  const margin=PretradeMargin.calculate(account,state.positions,{direction:data.direction,entry:data.entry,qty:data.qty,shock:data.shock,collateralShock:data.collateralShock});
+  if(margin.valid){
+    row(box,'現在の入力値からの維持率',margin.before.toFixed(2)+'%');
+    row(box,'注文追加と逆行後の仮定維持率',margin.after.toFixed(2)+'%',margin.belowThreshold);
+    row(box,'計算に用いた信用建代金',money(margin.modeledPrincipal));
+    row(box,'仮定上の基準不足額',money(margin.modeledGap),margin.modeledGap>0);
+    const msg=document.createElement('p');msg.className='note';msg.textContent=margin.note;box.append(msg);
+  }else{
+    const msg=document.createElement('p');msg.className='note warn';msg.textContent='未判定：'+margin.reason;box.append(msg);
+  }
+  out.append(box);
   const p=document.createElement('p');p.className='note';p.textContent=result.warning||'データを登録してください';out.append(p);
  }
  form.addEventListener('input',calculate);
