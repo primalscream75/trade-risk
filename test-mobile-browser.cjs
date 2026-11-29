@@ -23,7 +23,7 @@ async function scenario(engine,name,url,width=390){
  try{
   const context=await browser.newContext({viewport:{width,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true});
   await context.addInitScript(data=>{
-   localStorage.setItem('trade-risk-portfolio-v1',JSON.stringify(data));
+   if(!localStorage.getItem('trade-risk-portfolio-v1'))localStorage.setItem('trade-risk-portfolio-v1',JSON.stringify(data));
   },portfolio);
   const page=await context.newPage();
   page.on('pageerror',e=>errors.push(name+': '+e.message));
