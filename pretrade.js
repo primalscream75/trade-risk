@@ -50,8 +50,10 @@
   });
   const account=state.accounts.find(a=>a.id===data.account);
   const crosscheck=SbiCompare.check(account,data.sbiDisplayedRate,form.elements.namedItem('sbiConfirmed')?.checked||false,{basis:data.sbiRateBasis});
-  const margin=result.status==='invalid'
-   ?{valid:false,reason:'注文条件を修正してください'}
+  const margin=!result.complete
+   ?{valid:false,reason:'建玉・口座データに未確認事項があるため、信用維持率を試算しません'}
+   :result.status==='invalid'
+    ?{valid:false,reason:'注文条件を修正してください'}
    :!crosscheck.matched
     ?{valid:false,reason:'SBI表示率の手動照合が未完了：'+crosscheck.reason}
     :PretradeMargin.calculate(account,state.positions,{direction:data.direction,entry:data.entry,qty:data.qty,shock:data.shock,collateralShock:data.collateralShock});
