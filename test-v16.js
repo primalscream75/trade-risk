@@ -1,0 +1,17 @@
+'use strict';
+const assert=require('node:assert/strict'),Q=require('./quality-core');let n=0;function t(v,label){assert.ok(v,label);n++}const now=Date.parse('2026-11-29T01:00:00Z'),ago=new Date(now-3600e3).toISOString(),old=new Date(now-90000e3).toISOString();
+const a=(id)=>({id,name:id,equity:10000000,limit:2,themeLimit:1,margin:null});
+const p=(account,opts={})=>({id:'p'+account,account,name:'銘柄'+account,code:'5803',kind:'cash',qty:100,entry:5000,current:5100,stop:4900,updatedAt:ago,...opts});
+let r=Q.audit({accounts:[],positions:[]},now);t(r.warnings>=1,'missing account warning');
+r=Q.audit({accounts:[a('a'),a('b'),a('c'),a('d')],positions:[p('a'),p('b'),p('c'),p('d')]},now);t(r.errors===0,'valid data no errors');t(r.warnings===0,'valid synthetic data no warnings');t(r.readiness.includes('実口座の安全を意味しません'),'never claims account safe');
+r=Q.audit({accounts:[a('a')],positions:[p('a',{stop:0})]},now);t(r.issues.some(x=>x.msg.includes('撤退価格')),'missing stop flagged');
+r=Q.audit({accounts:[a('a')],positions:[p('a',{current:0})]},now);t(r.errors>0,'bad current flagged');
+r=Q.audit({accounts:[a('a')],positions:[p('a',{updatedAt:old})]},now);t(r.issues.some(x=>x.msg.includes('24時間')),'old data flagged');
+r=Q.audit({accounts:[a('a')],positions:[p('other')]},now);t(r.errors>0,'dangling account flagged');
+const ma=a('a');ma.margin={effective:200000,principal:500000,collateral:0,threshold:20};ma.marginUpdatedAt=ago;ma.reconciledAt=ago;
+r=Q.audit({accounts:[ma],positions:[p('a',{kind:'long',entry:5000})]},now);t(!r.issues.some(x=>x.msg.includes('建代金と登録')),'matching principal accepted');
+ma.margin.principal=600000;r=Q.audit({accounts:[ma],positions:[p('a',{kind:'long'})]},now);t(r.issues.some(x=>x.msg.includes('建代金')),'mismatch flagged');
+ma.margin.principal=500000;ma.margin.effective=90000;r=Q.audit({accounts:[ma],positions:[p('a',{kind:'long'})]},now);t(r.issues.some(x=>x.msg.includes('追証基準')),'threshold flag');
+r=Q.audit({accounts:[a('a')],positions:[p('a',{lotKey:'2026-11-01'}),p('a',{lotKey:'2026-11-01',id:'other'})]},now);t(r.issues.some(x=>x.msg.includes('重複候補')),'duplicate lot warnings');
+const bc=require('./backup-core');t(bc.SETTINGS_KEY==='trade-risk-v01','settings key matches real legacy data');
+console.log('PASS '+n+' v1.6 additional data quality assertions');
