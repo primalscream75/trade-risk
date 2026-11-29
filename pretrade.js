@@ -41,6 +41,10 @@
   const margin=result.status==='invalid'
    ?{valid:false,reason:'注文条件の入力不正を解消してから試算してください'}
    :PretradeMargin.calculate(account,state.positions,{direction:data.direction,entry:data.entry,qty:data.qty,shock:data.shock,collateralShock:data.collateralShock});
+  if(result.status==='within-budget' && data.direction!=='cash'){
+    status.className='warn';
+    status.textContent=!margin.valid?'損失予算内／維持率は未判定':margin.warningLevel==='hypothetical-only'?'損失予算内／維持率は参考値':'損失予算内／維持率リスクを再確認';
+  }
   if(margin.valid){
     row(box,'現在の入力値からの維持率',margin.before.toFixed(2)+'%');
     row(box,'注文追加と逆行後の仮定維持率',margin.after.toFixed(2)+'%',margin.belowThreshold);
