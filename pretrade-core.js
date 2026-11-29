@@ -69,7 +69,7 @@ const PretradeCore=(()=>{
    const evTime=evidence&&time(evidence.verifiedAt);
    const marginPrincipal=numeric(a.margin?.principal);
    if(!evidence||evidence.source!=='manual-comparison'||evTime!==reconciled||
-      evidence.count!==credit.length||!Number.isFinite(sum)||!Number.isFinite(marginPrincipal)||
+      evidence.count!==credit.length||!Number.isFinite(sum)||!Number.isFinite(numeric(evidence.principal))||!Number.isFinite(marginPrincipal)||
       !(marginPrincipal>0)||Math.abs(Number(evidence.principal)-sum)>Math.max(1,sum*0.001)||
       Math.abs(marginPrincipal-sum)>Math.max(1,sum*0.001)){
     reasons.push('SBI信用建玉の明細件数・建代金の照合記録が未確認、または現在の登録建玉と不一致です');
