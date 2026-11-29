@@ -1,48 +1,62 @@
 'use strict';
-/* Pre-trade risk budget calculation. This does NOT compute broker buying power,
- * margin calls, or offer trading approval. Pure, deterministic, no network.
- */
+/* Pre-trade risk budget calculator. No advice, broker margin confirmation or live data. */
 const PretradeCore=(()=>{
- const valid=v=>typeof v==='number'&&Number.isFinite(v)&&v>0;
+ const finitePositive=v=>Number.isFinite(v)&&v>0;
  const positiveInt=v=>Number.isSafeInteger(v)&&v>0;
- function assess(accounts,positions,order){
-  if(!Array.isArray(accounts)||!Array.isArray(positions))throw Error('口座データが不正です');
+ const time=v=>typeof v==='string'&&Number.isFinite(Date.parse(v))?Date.parse(v):null;
+ const within=(x,limit)=>finitePositive(x)&&x<=limit;
+ function assess(accounts,positions,order,now=Date.now()){
+  if(!Array.isArray(accounts)||!Array.isArray(positions)||!order)throw Error('口座データが不正です');
   const a=accounts.find(x=>x.id===order.account);
-  if(!a)return {status:'unavailable',reasons:['口座を選択してください']};
-  const entry=Number(order.entry),stop=Number(order.stop),qty=Number(order.qty),direction=order.direction,theme=String(order.theme||'未分類').trim()||'未分類';
+  if(!a)return {status:'unavailable',reasons:['取引口座を選択してください']};
+  const entry=Number(order.entry),stop=Number(order.stop),qty=Number(order.qty);
+  const direction=order.direction,theme=String(order.theme||'').trim(),lotSize=Number(order.lotSize??100),shock=Number(order.shock??10);
   const reasons=[];
-  if(!valid(entry)||!valid(stop)||!positiveInt(qty)||!['long','short','cash'].includes(direction)||!(direction==='short'?stop>entry:stop<entry))reasons.push('新規注文の価格・株数・撤退方向を確認してください');
+  const validOrder=finitePositive(entry)&&finitePositive(stop)&&positiveInt(qty)&&['long','short','cash'].includes(direction)&&(direction==='short'?stop>entry:stop<entry);
+  if(!validOrder)reasons.push('新規注文の価格・株数・撤退方向を確認してください');
+  if(!theme)reasons.push('銘柄テーマを入力してください');
+  if(!positiveInt(lotSize)||qty%lotSize!==0)reasons.push('株数は売買単位の整数倍にしてください');
+  if(!Number.isFinite(shock)||shock<0||shock>99)reasons.push('逆行率は0〜99%で入力してください');
   const budget=Number(a.equity)*Number(a.limit)/100;
-  if(!valid(Number(a.equity))||!valid(Number(a.limit))||Number(a.limit)>100||!valid(budget))reasons.push('口座の損失予算が未設定です');
+  const themeBudget=Number(a.equity)*Number(a.themeLimit)/100;
+  const accountBudgetValid=finitePositive(Number(a.equity))&&within(Number(a.limit),100)&&finitePositive(budget);
+  const themeBudgetValid=finitePositive(Number(a.equity))&&within(Number(a.themeLimit),100)&&finitePositive(themeBudget);
+  if(!accountBudgetValid)reasons.push('口座の損失予算が未設定・不正です');
+  if(!themeBudgetValid)reasons.push('テーマ別の損失予算が未設定・不正です');
   const existing=positions.filter(p=>p.account===a.id);
-  if(!existing.length)reasons.push('既存建玉が0件です。保有なしとは確認できません');
-  let existingRisk=0,themeRisk=0,missing=0;
+  if(!existing.length)reasons.push('既存建玉が0件です。保有なしと確認できません');
+  let existingRisk=0,themeRisk=0,missing=0,stale=0;
   for(const p of existing){
    const current=Number(p.current),exit=Number(p.stop),n=Number(p.qty);
-   if(!valid(current)||!positiveInt(n)||!['cash','long','short'].includes(p.kind)){missing++;continue;}
-   const d=p.kind==='short'?exit-current:current-exit;
-   if(!valid(exit)||!(d>0)){missing++;continue;}
-   const risk=d*n;existingRisk+=risk;
-   if(String(p.theme||'未分類').trim()===theme)themeRisk+=risk;
+   const updated=time(p.updatedAt);
+   if(!updated||now-updated>=86400000||updated>now+300000)stale++;
+   if(!finitePositive(current)||!positiveInt(n)||!['cash','long','short'].includes(p.kind)){missing++;continue;}
+   const distance=p.kind==='short'?exit-current:current-exit;
+   if(!finitePositive(exit)||!finitePositive(distance)){missing++;continue;}
+   const r=distance*n;
+   existingRisk+=r;
+   if(String(p.theme||'未分類').trim()===theme)themeRisk+=r;
   }
   if(missing)reasons.push('既存建玉の撤退価格が未設定・突破済み・不正：'+missing+'件');
-  const now=Date.now();
-  const stale=existing.filter(p=>!p.updatedAt||!Number.isFinite(Date.parse(p.updatedAt))||now-Date.parse(p.updatedAt)>=86400000||Date.parse(p.updatedAt)>now+300000).length;
-  if(stale)reasons.push('既存建玉の価格更新日時が24時間以内と確認できない：'+stale+'件');
-  const newRisk=valid(entry)&&valid(stop)&&positiveInt(qty)&&(['long','short','cash'].includes(direction))?Math.max(0,(direction==='short'?stop-entry:entry-stop)*qty):null;
-  const total=newRisk===null?null:existingRisk+newRisk;
-  const themeBudget=Number(a.equity)*Number(a.themeLimit)/100;
-  const themeOk=valid(themeBudget)&&Number(a.themeLimit)<=100;
-  if(!themeOk)reasons.push('テーマ別の損失予算が未設定です');
+  if(stale)reasons.push('既存建玉の価格更新が24時間以内と確認できない：'+stale+'件');
+  const orderRisk=validOrder?(direction==='short'?stop-entry:entry-stop)*qty:null;
+  const riskPerShare=validOrder?orderRisk/qty:null;
+  const total=orderRisk===null?null:existingRisk+orderRisk;
+  const remaining=accountBudgetValid?Math.max(0,budget-existingRisk):null;
+  const themeRemaining=themeBudgetValid?Math.max(0,themeBudget-themeRisk):null;
+  const accountUpperQty=validOrder&&accountBudgetValid?Math.floor(remaining/riskPerShare/lotSize)*lotSize:null;
+  const themeUpperQty=validOrder&&themeBudgetValid?Math.floor(themeRemaining/riskPerShare/lotSize)*lotSize:null;
+  const upperQty=accountUpperQty!==null&&themeUpperQty!==null?Math.min(accountUpperQty,themeUpperQty):null;
+  const exceeds=total!==null&&accountBudgetValid&&total>budget;
+  const themeExceeds=orderRisk!==null&&themeBudgetValid&&themeRisk+orderRisk>themeBudget;
+  const newShock=validOrder&&Number.isFinite(shock)&&shock>=0&&shock<=99?entry*qty*shock/100:null;
+  const invalid=reasons.some(x=>/新規注文|銘柄テーマ|売買単位|逆行率/.test(x));
   const complete=reasons.length===0;
-  const exceeds=total!==null&&valid(budget)&&total>budget;
-  const themeExceeds=newRisk!==null&&themeOk&&themeRisk+newRisk>themeBudget;
-  const remaining=Math.max(0,budget-existingRisk);
-  const riskPerShare=newRisk===null||!positiveInt(qty)?null:newRisk/qty;
-  const upperQty=riskPerShare>0&&valid(budget)?Math.floor(remaining/riskPerShare):null;
-  return {status:reasons.some(x=>x.includes('新規注文'))?'invalid':!complete?'unverified':exceeds||themeExceeds?'exceeded':'within-budget',
-   reasons,account:a.name,existingRisk,newRisk,total,budget,remaining,themeRisk,themeBudget:themeOk?themeBudget:null,themeExceeds,exceeds,upperQty,complete,
-   warning:'損失予算だけの試算です。買付余力・信用余力・実際の追証・約定価格を保証しません。'};
+  return {status:invalid?'invalid':exceeds||themeExceeds?'exceeded':!complete?'unverified':'within-budget',
+   reasons,account:a.name,existingRisk,newRisk:orderRisk,total,budget:accountBudgetValid?budget:null,remaining,
+   themeRisk,themeBudget:themeBudgetValid?themeBudget:null,themeRemaining,themeExceeds,exceeds,
+   accountUpperQty,themeUpperQty,upperQty,lotSize,shock,newShock,complete,missing,stale,
+   warning:'損失予算内でも注文の許可ではありません。価格変動、売買余力、信用維持率、追証、約定価格、費用は別途確認してください。'};
  }
  return {assess};
 })();
