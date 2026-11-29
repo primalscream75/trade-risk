@@ -1,4 +1,4 @@
-'use strict';(()=>{const key='trade-risk-portfolio-v1', get=id=>document.getElementById(id), money=x=>Math.round(x).toLocaleString('ja-JP')+'円', percent=x=>x.toFixed(2)+'%', id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);let state={accounts:[],positions:[]};try{const s=JSON.parse(localStorage.getItem(key)||'null');if(s&&Array.isArray(s.accounts)&&Array.isArray(s.positions))state=s;}catch(e){alert('口座データの読み込みに失敗しました');}const invalidateReconciliation=accountId=>{const a=state.accounts.find(x=>x.id===accountId);if(a){a.reconciledAt=null;a.reconciliationEvidence=null;}};const save=()=>{try{localStorage.setItem(key,JSON.stringify(state));document.dispatchEvent(new Event('trade-risk-portfolio-change'));}catch(e){alert('端末内保存に失敗しました。入力が失われる可能性があります。');}};const field=(form,k)=>form.elements.namedItem(k);const data=form=>Object.fromEntries(new FormData(form));const num=(d,ks)=>{ks.forEach(k=>d[k]=Number(d[k]));return d;};const el=(tag,txt)=>{let x=document.createElement(tag);x.textContent=txt;return x;};const line=(parent,k,v,w=false)=>{let x=el('div','');x.className='metric';x.append(el('span',k),el('b',v));if(w)x.lastChild.className='warn';parent.append(x);};const button=(parent,text,handler)=>{let b=el('button',text);b.type='button';b.onclick=handler;parent.append(b);};let editingAccount=null,editingPosition=null;const af=get('accountForm'),pf=get('positionForm'),mf=get('marginForm'),sel=get('stressAccount');function choices(s){let old=s.value;s.replaceChildren();for(const a of state.accounts){let o=el('option',a.name);o.value=a.id;s.append(o);}if(state.accounts.some(a=>a.id===old))s.value=old;}function render(){choices(field(pf,'account'));choices(sel);if(window.TradeRiskImport)window.TradeRiskImport.updateAccounts(state.accounts);let al=get('accountsList');al.replaceChildren();for(const a of state.accounts){let p=el('div','');p.className='result';line(p,a.name,money(a.equity));const validEvidence=a.reconciliationEvidence?.source==='manual-comparison'&&a.reconciliationEvidence?.verifiedAt===a.reconciledAt;
+'use strict';(()=>{const key='trade-risk-portfolio-v1', get=id=>document.getElementById(id), money=x=>Math.round(x).toLocaleString('ja-JP')+'円', percent=x=>x.toFixed(2)+'%', id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);let state={accounts:[],positions:[]};try{const s=JSON.parse(localStorage.getItem(key)||'null');if(s&&Array.isArray(s.accounts)&&Array.isArray(s.positions))state=s;}catch(e){alert('口座データの読み込みに失敗しました');}const invalidateReconciliation=accountId=>{const a=state.accounts.find(x=>x.id===accountId);if(a){a.reconciledAt=null;a.reconciliationEvidence=null;}};const save=()=>{try{localStorage.setItem(key,JSON.stringify(state));document.dispatchEvent(new Event('trade-risk-portfolio-change'));}catch(e){alert('端末内保存に失敗しました。入力が失われる可能性があります。');}};const field=(form,k)=>form.elements.namedItem(k);const data=form=>Object.fromEntries(new FormData(form));const num=(d,ks)=>{ks.forEach(k=>d[k]=Number(d[k]));return d;};const el=(tag,txt)=>{let x=document.createElement(tag);x.textContent=txt;return x;};const line=(parent,k,v,w=false)=>{let x=el('div','');x.className='metric';x.append(el('span',k),el('b',v));if(w)x.lastChild.className='warn';parent.append(x);};const button=(parent,text,handler)=>{let b=el('button',text);b.type='button';b.onclick=handler;parent.append(b);};let editingAccount=null,editingPosition=null;const af=get('accountForm'),pf=get('positionForm'),mf=get('marginForm'),sel=get('stressAccount');function choices(s){let old=s.value;s.replaceChildren();for(const a of state.accounts){let o=el('option',a.name);o.value=a.id;s.append(o);}if(state.accounts.some(a=>a.id===old))s.value=old;}function render(){refreshBulkPrices();choices(field(pf,'account'));choices(sel);if(window.TradeRiskImport)window.TradeRiskImport.updateAccounts(state.accounts);let al=get('accountsList');al.replaceChildren();for(const a of state.accounts){let p=el('div','');p.className='result';line(p,a.name,money(a.equity));const validEvidence=a.reconciliationEvidence?.source==='manual-comparison'&&a.reconciliationEvidence?.verifiedAt===a.reconciledAt;
 const recap=el('p',validEvidence?'SBI数値照合：'+new Date(a.reconciledAt).toLocaleString('ja-JP')+'（更新・再確認を推奨）':'SBI信用建玉：件数・建代金の数値照合が未完了');
 recap.className='note';p.append(recap);
 const details=el('details',''),summary=el('summary','SBI信用建玉の件数・建代金を照合');details.append(summary);
@@ -47,4 +47,28 @@ document.addEventListener('trade-risk-import',event=>{
  alert('取り込み：新規'+inserted+'件、更新'+updated+'件、保留'+skipped+'件。'+
     (notes?' 保留理由：'+notes+'。':'')+' 旧データの損切り価格を維持。OCRの現在値は実際の価格時点が不明なため更新日時を未確認として保存しました。登録後に価格を確認してください。');
 });
+const bulkAccount=get('bulkPriceAccount'),bulkRows=get('bulkPriceRows'),bulkTime=get('bulkPriceTime'),bulkInfo=get('bulkPriceInfo');
+function refreshBulkPrices(){
+ const old=bulkAccount.value;bulkAccount.replaceChildren(new Option('口座を選択',''));
+ for(const a of state.accounts)bulkAccount.append(new Option(a.name,a.id));
+ bulkAccount.value=state.accounts.some(a=>a.id===old)?old:'';
+ renderBulkRows();
+}
+function renderBulkRows(){
+ bulkRows.replaceChildren();bulkTime.value='';
+ for(const p of state.positions.filter(p=>p.account===bulkAccount.value)){
+  const label=el('label',p.name+' / '+p.qty+'株（登録 '+money(p.current)+'）');
+  const input=document.createElement('input');input.type='number';input.min='0.0001';input.step='any';input.inputMode='decimal';input.dataset.priceId=p.id;input.placeholder='新しい現在値';label.append(input);bulkRows.append(label);
+ }
+}
+bulkAccount.onchange=renderBulkRows;
+get('bulkPriceSave').onclick=()=>{
+ const rows=[...bulkRows.querySelectorAll('input')].filter(x=>x.value!=='').map(x=>({id:x.dataset.priceId,price:x.value}));
+ const observedAt=bulkTime.value?new Date(bulkTime.value).toISOString():'';
+ const plan=PriceUpdate.plan(state.positions,bulkAccount.value,rows,observedAt);
+ if(!plan.valid){bulkInfo.textContent=plan.reason;return;}
+ if(!confirm('同じ口座の'+plan.updates.length+'件について、SBIで確認した価格と時刻を登録しますか？'))return;
+ for(const update of plan.updates){const p=state.positions.find(x=>x.id===update.id);Object.assign(p,update);}
+ invalidateReconciliation(bulkAccount.value);save();render();bulkInfo.textContent=plan.updates.length+'件を更新しました。SBI信用建玉は再照合してください。';
+};
 window.TradeRiskPortfolio={accounts:()=>state.accounts.map(a=>({id:a.id,name:a.name})),snapshot:()=>JSON.parse(JSON.stringify(state))};render();})();
