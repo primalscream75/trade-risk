@@ -11,9 +11,18 @@ function parseAll(texts){
  if(partition.errors.length)throw Error(partition.errors.join(' / '));
  const all=[];
  for(const [account,part] of partition.groups){
-  const structured=part.filter(x=>Array.isArray(x.rows));
-  const merged=structured.length?SbiRoi.mergeStructured(structured):SbiParser.mergeImages(part),index=new Map();
-  for(const r of merged.positions){
+  const cash=part.filter(x=>x.view==='cash');
+  const structured=part.filter(x=>x.view!=='cash'&&Array.isArray(x.rows));
+  const legacy=part.filter(x=>x.view!=='cash'&&!Array.isArray(x.rows)&&x.view!=='margin');
+  const sources=[];
+  if(structured.length)sources.push(SbiRoi.mergeStructured(structured));
+  if(legacy.length)sources.push(SbiParser.mergeImages(legacy));
+  for(const record of cash){
+   const result=SbiCash.parse(record.text||'');
+   sources.push({positions:result.positions.map(x=>({...x,sources:[record.name]})),warnings:result.warnings});
+  }
+  const index=new Map();
+  for(const merged of sources)for(const r of merged.positions){
    if(!catalog[r.code])continue; // only verified local catalog may create OCR candidates
    const d=makeDraft(r.code,(r.sources||[]).join(', '),account);
    for(const k of ['kind','qty','entry','current','marketValue','pnl'])if(r[k]!==undefined)d[k]=r[k];
