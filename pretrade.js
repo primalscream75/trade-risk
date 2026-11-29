@@ -19,6 +19,7 @@
   for(const field of PretradeQuick.FOR_NEW_TRADE){
    const input=form.elements.namedItem(field);if(input)input.value='';
   }
+  for(const id of ['pretradeThemePicker','pretradeQtyPicker']){const p=byId(id);if(p)p.value='';}
   discardBrokerConfirmation();
   inputStarted=null;
   if(measured)measured.textContent=lastMeasured===null?'次の注文条件を入力してください':'直前の入力時間（概算）：'+lastMeasured+'秒。次の注文を入力してください';
@@ -45,6 +46,7 @@
   const state=window.TradeRiskPortfolio?.snapshot?.();if(!state)return;
   out.replaceChildren();
   const data=Object.fromEntries(new FormData(form));
+  syncPickers(data);
   const result=PretradeCore.assess(state.accounts,state.positions,{
    account:data.account,entry:data.entry,stop:data.stop,qty:data.qty,direction:data.direction,theme:data.theme,lotSize:data.lotSize,shock:data.shock
   });
@@ -193,14 +195,45 @@
    const hints=byId('pretradeThemes');if(!hints)return;
    hints.replaceChildren();
    const themes=[...new Set(state.positions.filter(p=>p.account===accountId).map(p=>String(p.theme||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ja'));
-   const picks=byId('pretradeThemeButtons');if(picks)picks.replaceChildren();
-   for(const theme of themes){const option=document.createElement('option');option.value=theme;hints.append(option);if(picks&&picks.childElementCount<6){const b=document.createElement('button');b.type='button';b.dataset.themePick=theme;b.textContent=theme;picks.append(b);}}
+   const picker=byId('pretradeThemePicker');if(!picker)return;
+   picker.replaceChildren(new Option('テーマを選択',''));
+   for(const theme of themes){hints.append(new Option(theme,theme));picker.append(new Option(theme,theme));}
+   picker.append(new Option('＋ 新しいテーマ','__custom__'));
+
  }
+ function refreshQuantities(){
+  const picker=byId('pretradeQtyPicker');if(!picker)return;
+  const lot=Number(form.elements.namedItem('lotSize').value)||100;
+  picker.replaceChildren(new Option('株数を選択',''));
+  for(let i=1;i<=100;i++){const q=i*lot;picker.append(new Option(q.toLocaleString('ja-JP')+'株',String(q)));}
+  picker.append(new Option('任意の株数を入力','__custom__'));
+ }
+ function syncPickers(data){
+  for(const [field,id,customId] of [['theme','pretradeThemePicker','pretradeCustomTheme'],['qty','pretradeQtyPicker','pretradeCustomQty']]){
+   const picker=byId(id),custom=byId(customId);if(!picker||!custom)continue;
+   const value=String(data[field]||'');
+   if(value){picker.value=[...picker.options].some(o=>o.value===value&&value!=='__custom__')?value:'__custom__';}
+   else if(picker.value!=='__custom__'||custom.hidden)picker.value='';
+   custom.hidden=picker.value!=='__custom__';
+  }
+ }
+ for(const [field,id,customId] of [['theme','pretradeThemePicker','pretradeCustomTheme'],['qty','pretradeQtyPicker','pretradeCustomQty']]){
+  const picker=byId(id),custom=byId(customId);
+  picker?.addEventListener('change',()=>{
+   const input=form.elements.namedItem(field),isCustom=picker.value==='__custom__';
+   input.value=isCustom?'':picker.value;custom.hidden=!isCustom;
+   if(inputStarted===null)inputStarted=stamp();
+   calculate();if(isCustom)input.focus();
+  });
+ }
+ form.elements.namedItem('lotSize')?.addEventListener('change',()=>{refreshQuantities();calculate();});
+ refreshQuantities();
  form.elements.namedItem('account')?.addEventListener('change',()=>{
    // Never carry a proposed order into a different brokerage account.
    for(const name of PretradeQuick.FOR_NEW_TRADE){
     const field=form.elements.namedItem(name);if(field)field.value='';
    }
+   const q=byId('pretradeQtyPicker');if(q)q.value='';
    inputStarted=null;
    const rate=form.elements.namedItem('sbiDisplayedRate'),confirmed=form.elements.namedItem('sbiConfirmed');
    if(rate)rate.value='';
@@ -235,6 +268,7 @@
  form.elements.namedItem('direction')?.addEventListener('change',()=>{form.elements.namedItem('stop').value='';calculate();});
  byId('pretradeNewOrder')?.addEventListener('click',newOrder);
  form.addEventListener('input',ev=>{
+  if(['pretradeThemePicker','pretradeQtyPicker'].includes(ev.target?.id))return;
   if(PretradeQuick.FOR_NEW_TRADE.includes(ev.target?.name)&&inputStarted===null)inputStarted=stamp();
   calculate();
  });
