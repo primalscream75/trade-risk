@@ -88,6 +88,7 @@ async function scenario(engine,name,url,width=390){
   assert.equal(await page.locator('#extraTools').evaluate(x=>x.open),true,'secondary menu stays open');
   await page.locator('[data-tab="pretrade"]').click();
   assert.equal(await page.locator('section#pretrade').isVisible(),true,'can return to primary navigation');
+  await page.locator('[data-tab="portfolio"]').click();
   // Confirm that a checkbox alone is no longer enough to attest to SBI completeness.
   const recap=page.locator('#accountsList > .result').first();
   await recap.locator('details summary').click();
