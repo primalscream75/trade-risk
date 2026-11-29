@@ -44,6 +44,7 @@ async function scenario(engine,name,url,width=390){
   const headline=await page.locator('#pretradeResult h3').innerText();
   assert.ok(headline.includes('損失予算内'),name+' budget result '+headline);
   assert.ok((await page.locator('#pretradeResult').innerText()).includes('15,000円'),'new-order risk correct');
+  assert.ok((await page.locator('#pretradeMiniStatus').innerText()).includes('15,000円'),name+' live risk appears next to entry controls');
   const screenshotDir=path.join(root,'mobile-artifacts');fs.mkdirSync(screenshotDir,{recursive:true});
   await page.screenshot({path:path.join(screenshotDir,name+'-pretrade.png'),fullPage:true});
   await page.locator('#pretradeNewOrder').click();
