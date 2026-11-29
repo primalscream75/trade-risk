@@ -73,8 +73,10 @@
    delete focus.dataset.kind;
    const valid=Number.isFinite(result.newRisk)&&result.status!=='invalid';
    if(valid&&result.standalone){
-    focus.dataset.kind='neutral';
+    const over=result.lossBudget!==null&&(result.newRisk>result.lossBudget||(result.gapLoss!==null&&result.gapLoss>result.lossBudget));
+    focus.dataset.kind=over?'danger':'neutral';
     const h=document.createElement('h3');h.textContent='注文単体の参考試算';focus.append(h);
+    if(over){const p=document.createElement('p');p.className='attention';p.textContent=result.newRisk>result.lossBudget?'通常撤退でも許容損失額を超過':'急落仮定では許容損失額を超過';focus.append(p);}
     row(focus,'予定建代金',money(result.notional));
     row(focus,'今回の撤退損失',money(result.newRisk));
     row(focus,'建値からの撤退幅',result.stopRate.toFixed(2)+'%');
@@ -83,6 +85,7 @@
     if(result.lossBudget!==null){
      row(focus,'今回の許容損失額',money(result.lossBudget));
      row(focus,'通常撤退での予算判定',result.newRisk>result.lossBudget?'超過':'入力予算内',result.newRisk>result.lossBudget);
+     row(focus,'急落仮定での予算判定',result.gapLoss===null?'未判定':result.gapLoss>result.lossBudget?'超過':'入力予算内',result.gapLoss!==null&&result.gapLoss>result.lossBudget);
      for(const [label,cap] of [['通常撤退の上限株数',result.standaloneCap],['急落仮定の上限株数',result.standaloneGapCap]]){
       row(focus,label,Number.isSafeInteger(cap)?cap.toLocaleString('ja-JP')+'株':'未判定',cap!==null&&cap<Number(data.qty));
       if(Number.isSafeInteger(cap)&&cap>0&&cap<Number(data.qty)){const b=document.createElement('button');b.type='button';b.textContent=label+' '+cap.toLocaleString('ja-JP')+'株で再計算';b.onclick=()=>{form.elements.namedItem('qty').value=String(cap);calculate();};focus.append(b);}
@@ -144,6 +147,7 @@
 
    }
   }
+  for(const b of form.querySelectorAll('[data-stop-percent]')){const stop=PretradeQuick.stopFromPercent(data.entry,b.dataset.stopPercent,data.direction);b.setAttribute('aria-pressed',String(stop!==null&&Number(data.stop)===stop));}
   for(const b of form.querySelectorAll('[data-direction-pick]'))b.setAttribute('aria-pressed',String(b.dataset.directionPick===data.direction));
   for(const b of form.querySelectorAll('[data-qty-pick]'))b.setAttribute('aria-pressed',String(b.dataset.qtyPick===data.qty));
   for(const b of form.querySelectorAll('[data-theme-pick]'))b.setAttribute('aria-pressed',String(ThemeCore.list(data.theme).includes(b.dataset.themePick)));
@@ -318,7 +322,7 @@
   button.addEventListener('click',()=>{
    const value=PretradeQuick.stopFromPercent(form.elements.namedItem('entry')?.value,button.dataset.stopPercent,form.elements.namedItem('direction')?.value);
    if(value===null){if(measured)measured.textContent='建値を入力してから撤退幅を選択してください';return;}
-   form.elements.namedItem('stop').value=String(value);
+   form.elements.namedItem('stop').value=String(value);discardBrokerConfirmation();
    if(inputStarted===null)inputStarted=stamp();
    calculate();
   });

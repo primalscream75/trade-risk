@@ -42,6 +42,14 @@ async function scenario(engine,name,url,width=390){
   await page.locator('[data-stop-percent="3"]').click();
   assert.ok((await page.locator('#pretradeFocus').innerText()).includes('15,000円'),'no account standalone loss');
   assert.ok((await page.locator('#pretradeFocus').innerText()).includes('500,000円'),'standalone notional');
+  await page.locator('[data-stop-percent="7"]').click();
+  assert.equal(await page.locator('#pretradeForm [name="stop"]').inputValue(),'4650','7 percent stop');
+  await page.locator('[data-stop-percent="8"]').click();
+  assert.equal(await page.locator('#pretradeForm [name="stop"]').inputValue(),'4600','8 percent stop');
+  assert.equal(await page.locator('[data-stop-percent="8"]').getAttribute('aria-pressed'),'true','selected stop marked');
+  await page.locator('[data-stop-percent="3"]').click();
+  await page.locator('#pretradeForm [name="lossBudget"]').fill('20000');
+  assert.ok((await page.locator('#pretradeFocus').innerText()).includes('急落仮定では許容損失額を超過'),'standalone gap breach warning');
   await page.locator('#pretradeForm [name="lossBudget"]').fill('50000');
   assert.ok((await page.locator('#pretradeFocus').innerText()).includes('300株'),'standalone budget cap');
   await page.locator('#pretradeForm [name="account"]').selectOption('husband');

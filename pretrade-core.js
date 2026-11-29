@@ -3,7 +3,7 @@ const PretradeThemeTags=typeof module!=='undefined'?require('./theme-core'):Them
 /* Pre-trade risk budget calculator. No advice, broker margin confirmation or live data. */
 const PretradeCore=(()=>{
  const finitePositive=v=>Number.isFinite(v)&&v>0;
- const numeric=v=>typeof v==='string'&&v.trim()===''?NaN:Number(v);
+ const numeric=v=>v===null||v===undefined||typeof v==='boolean'||(typeof v==='string'&&v.trim()==='')?NaN:Number(v);
  const positiveInt=v=>Number.isSafeInteger(v)&&v>0;
  const time=v=>typeof v==='string'&&Number.isFinite(Date.parse(v))?Date.parse(v):null;
  const within=(x,limit)=>finitePositive(x)&&x<=limit;

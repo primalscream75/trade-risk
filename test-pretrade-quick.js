@@ -20,3 +20,8 @@ console.log('PASS '+n+' quick pretrade entry assertions');
 assert.deepEqual(Q.themeCandidates('５８０３',[],'a'),['光通信','電線','データセンター','AI・生成AI']);
 assert.deepEqual(Q.themeCandidates('5803',[{account:'a',code:'5803',theme:'独自分類'},{account:'b',code:'5803',theme:'他口座'}],'a'),['独自分類','光通信','電線','データセンター','AI・生成AI']);
 assert.deepEqual(Q.themeCandidates('0000',[],'a'),[]);
+
+assert.equal(Q.stopFromPercent(5000,7,'long'),4650);
+assert.equal(Q.stopFromPercent(5000,8,'long'),4600);
+assert.equal(Q.stopFromPercent(5000,7,'short'),5350);
+assert.equal(Q.stopFromPercent(5000,8,'short'),5400);
