@@ -55,6 +55,11 @@
     ?{valid:false,reason:'SBI表示率の手動照合が未完了：'+crosscheck.reason}
     :PretradeMargin.calculate(account,state.positions,{direction:data.direction,entry:data.entry,qty:data.qty,shock:data.shock,collateralShock:data.collateralShock});
   const verdict=PretradeView.summarize(result,margin,data.direction);
+  const mini=byId('pretradeMiniStatus');
+  if(mini){
+   mini.textContent='注文前：'+verdict.headline+' ／ 今回の撤退損失 '+money(result.newRisk);
+   mini.className=verdict.kind==='budget-only'?'note':'note warn';
+  }
   const headline=document.createElement('h3');headline.textContent=verdict.headline;
   if(verdict.kind!=='budget-only')headline.className='warn';
   out.append(headline);
