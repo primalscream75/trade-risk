@@ -58,6 +58,9 @@ const PretradeCore=(()=>{
   if(stale)reasons.push('既存建玉の価格更新が24時間以内と確認できない：'+stale+'件');
   const credit=existing.filter(p=>p.kind==='long'||p.kind==='short');
   if(credit.length){
+   const marginTime=time(a.marginUpdatedAt);
+   if(!marginTime||marginTime>now+300000||now-marginTime>=86400000)
+    reasons.push('登録されたSBI保証金画面の更新時刻が24時間以内と確認できません');
    const reconciled=time(a.reconciledAt);
    const newest=credit.reduce((n,p)=>Math.max(n,time(p.updatedAt)||0),0);
    if(!reconciled||reconciled>now+300000||now-reconciled>=86400000||(newest&&reconciled<newest))
