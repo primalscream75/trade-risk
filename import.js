@@ -80,6 +80,10 @@ async function recognize(){
  if(!state.accountList.length){p('先に口座を登録してください。');return;}
  if(state.assignments.length!==selected.length||state.assignments.some(x=>!state.accountList.some(a=>a.id===x.account))){p('画像ごとの登録先口座を確認してください。');return;}
  const btn=$('importScan');btn.disabled=true;let worker;
+ const assignments=state.assignments.map(x=>({...x}));
+ const locked=[files,$('importAccount'),$('importParse'),$('importSave'),$('importAddRow'),...assignmentBox.querySelectorAll('select')];
+ const prior=locked.map(x=>x.disabled);locked.forEach(x=>x.disabled=true);
+ state.draft=[];state.images=[];state.marginByAccount={};show();
  try{
   let T=await loadOCR();p('画像の列別OCRを起動中（初回は日本語辞書を取得します）');
   worker=await T.createWorker('jpn+eng',1,{logger:()=>{}});
@@ -88,8 +92,8 @@ async function recognize(){
    let f=selected[i];if(!f.type.startsWith('image/')){warnings.push(f.name+'：画像以外のため除外');continue;}
    p(`${i+1}/${selected.length}枚目：SBIの表を行・列に分けて読み取り中`);
    try{
-    let record=await SbiImageOcr.parseFile(f,worker,msg=>p(msg),state.assignments[i]?.view||'auto');
-    record.account=state.assignments[i]?.account;results.push(record);
+    let record=await SbiImageOcr.parseFile(f,worker,msg=>p(msg),assignments[i]?.view||'auto');
+    record.account=assignments[i]?.account;results.push(record);
    }catch(e){warnings.push(`${f.name}：${e.message}`);}
   }
   state.images=results;state.draft=parseAll(results);
@@ -106,7 +110,7 @@ async function recognize(){
   $('ocrText').value=results.map(x=>`===== ${x.name} / ${x.view} =====\n${x.header}\n${x.text||''}\n${x.rows.map(r=>[r.left,r.middle,r.right].join(' | ')).join('\n')}`).join('\n\n');
   p(`読み取り完了：${results.length}枚、候補${state.draft.length}件。${missing.length?'補完が必要：'+missing.join('、')+'。':'必須入力は揃いました。'} ${warnings.join(' / ')} 評価損益は照合用の任意項目です。元画像と必ず照合してください。`);
  }catch(e){p('OCR失敗：'+e.message+'。画像は外部送信していません。');}
- finally{if(worker)try{await worker.terminate();}catch(e){}btn.disabled=false;}
+ finally{if(worker)try{await worker.terminate();}catch(e){}locked.forEach((x,i)=>x.disabled=prior[i]);btn.disabled=false;}
 }
 $('importScan').onclick=recognize;
 $('importParse').onclick=()=>{let raw=$('ocrText').value;state.draft=parseAll([{name:'貼り付けテキスト',text:raw,view:SbiCash.detect(raw)?'cash':SbiParser.classify(raw),account:$('importAccount').value}]);let m=ImportCore.parseMargin(raw);state.marginByAccount={};if(Object.values(m).some(v=>v!==null))state.marginByAccount[$('importAccount').value]=m;show();p(state.draft.length ? '既知銘柄の候補を表示しました。すべて確認してから保存してください。' : '安全に識別できる銘柄がありません。誤ったコードは表示せず、手動追加を利用してください。');};
