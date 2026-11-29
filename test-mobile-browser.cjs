@@ -59,7 +59,9 @@ async function scenario(engine,name,url,width=390){
   assert.ok((await page.locator('#pretradeFocus').innerText()).includes('まずここを確認'),'primary risk focus visible');
   assert.ok((await page.locator('#pretradeFocus').innerText()).includes('39,250円'),'gap loss visible without opening details');
   assert.equal(await page.locator('#pretradeFocus .risk-gauge').count(),2,'both budget gauges visible');
-  assert.ok((await page.locator('#pretradeFocus').innerText()).includes('35.0%'),'theme usage visible');
+  assert.ok((await page.locator('#pretradeFocus').innerText()).includes('20.0% → 35.0%'),'theme before-after usage visible');
+  assert.equal(await page.locator('#pretradeFocus .risk-existing').count(),2,'existing and incremental gauge segments');
+  assert.ok((await page.locator('#pretradeFocus').innerText()).includes('残り 65,000円'),'remaining theme budget visible');
   const headline=await page.locator('#pretradeResult h3').innerText();
   assert.ok(headline.includes('損失予算内'),name+' budget result '+headline);
   assert.ok((await page.locator('#pretradeResult').innerText()).includes('15,000円'),'new-order risk correct');
