@@ -1,0 +1,28 @@
+name: Verify trade-risk
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: JavaScript syntax validation
+        run: |
+          find . -maxdepth 1 -type f -name '*.js' -print0 | xargs -0 -r -n1 node --check
+      - name: Core regression tests
+        run: |
+          set -e
+          for file in test-sbi-parser.js test-sbi-price.js test-sbi-roi.js test-import.js test-backup.js test-v13.js test-v14.js; do
+            if [ -f "$file" ]; then node "$file"; fi
+          done
