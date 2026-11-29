@@ -23,6 +23,6 @@ jobs:
       - name: Core regression tests
         run: |
           set -e
-          for file in test-sbi-parser.js test-sbi-price.js test-sbi-roi.js test-import.js test-backup.js test-backup-restore.js test-v13.js test-v14.js test-v16.js test-cash.js test-draft.js test-four-accounts.js test-integrity.js; do
+          for file in test-sbi-parser.js test-sbi-price.js test-sbi-roi.js test-import.js test-backup.js test-backup-restore.js test-v13.js test-v14.js test-v16.js test-cash.js test-draft.js test-four-accounts.js test-margin-gate.js test-integrity.js; do
             if [ -f "$file" ]; then node "$file"; fi
           done
