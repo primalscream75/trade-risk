@@ -38,10 +38,10 @@ async function scenario(engine,name,url,width=390){
    const box=await locator.boundingBox();assert.ok(box&&box.height>=44,name+' critical touch target should be >=44px');
   }
   await page.locator('#pretradeForm [name="account"]').selectOption('husband');
-  await page.locator('#pretradeThemeButtons').getByRole('button',{name:'半導体',exact:true}).click();
+  await page.locator('#pretradeThemePicker').selectOption('半導体');
   assert.equal(await page.locator('#pretradeForm input[name="theme"]').inputValue(),'半導体','one tap registered theme');
   await page.locator('#pretradeForm input[name="entry"]').fill('5000');
-  await page.locator('[data-qty-pick="100"]').click();
+  await page.locator('#pretradeQtyPicker').selectOption('100');
   assert.equal(await page.locator('#pretradeForm input[name="qty"]').inputValue(),'100','one tap quantity');
   await page.locator('[data-stop-percent="3"]').click();
   assert.equal(await page.locator('#pretradeForm input[name="stop"]').inputValue(),'4850','one-tap stop');
@@ -51,7 +51,7 @@ async function scenario(engine,name,url,width=390){
   assert.ok(headline.includes('損失予算内'),name+' budget result '+headline);
   assert.ok((await page.locator('#pretradeResult').innerText()).includes('15,000円'),'new-order risk correct');
   assert.ok((await page.locator('#pretradeMiniStatus').innerText()).includes('15,000円'),name+' live risk appears next to entry controls');
-  await page.locator('#pretradeForm input[name="qty"]').fill('600');
+  await page.locator('#pretradeQtyPicker').selectOption('600');
   assert.ok((await page.locator('#pretradeResult h3').innerText()).includes('損失予算を超過'),name+' theme cap exceeded');
   const reduce=page.getByRole('button',{name:/予定株数を500株に変更して再計算/});
   assert.equal(await reduce.isVisible(),true,'complete over-budget scenario offers theoretical reduction');
@@ -64,7 +64,7 @@ async function scenario(engine,name,url,width=390){
   }
   assert.equal(afterReduction,'500','reduce action updates simulated quantity only');
   assert.ok(!(await page.locator('#pretradeResult h3').innerText()).includes('超過'),'recomputed risk budget now within cap');
-  await page.locator('#pretradeForm input[name="qty"]').fill('100');
+  await page.locator('#pretradeQtyPicker').selectOption('100');
   const screenshotDir=path.join(root,'mobile-artifacts');fs.mkdirSync(screenshotDir,{recursive:true});
   await page.screenshot({path:path.join(screenshotDir,name+'-pretrade.png'),fullPage:true});
   await page.locator('#pretradeNewOrder').click();
@@ -136,9 +136,9 @@ async function scenario(engine,name,url,width=390){
   });
   await page.reload({waitUntil:'load'});
   await page.locator('#pretradeForm [name="account"]').selectOption('husband');
-  await page.locator('#pretradeForm input[name="theme"]').fill('半導体');
+  await page.locator('#pretradeThemePicker').selectOption('半導体');
   await page.locator('#pretradeForm input[name="entry"]').fill('5000');
-  await page.locator('#pretradeForm input[name="qty"]').fill('100');
+  await page.locator('#pretradeQtyPicker').selectOption('100');
   await page.locator('[data-stop-percent="3"]').click();
   const verdict=await page.locator('#pretradeResult h3').innerText();
   assert.ok(!verdict.includes('入力上は損失予算内'),name+' corrupted holdings cannot show clean budget within');
