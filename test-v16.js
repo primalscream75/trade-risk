@@ -22,4 +22,10 @@ r=Q.audit({accounts:[a('a')],positions:[p('a',{id:'a1',lotKey:'A'}),p('a',{id:'a
 t(r.errors===0,'distinct detailed lots do not trigger false critical errors');
 r=Q.audit({accounts:[a('a')],positions:[p('a',{id:'same',lotKey:'A'}),p('a',{id:'same',lotKey:'B'})]},now);
 t(r.errors>0&&r.issues.some(x=>x.msg.includes('建玉ID')),'duplicate internal ID rejected');
+const one=a('a');one.margin={principal:500000,effective:200000,collateral:0,threshold:20};one.marginUpdatedAt=ago;one.reconciledAt=ago;
+r=Q.audit({accounts:[one],positions:[p('a',{kind:'long',entry:5000})]},now);
+t(r.issues.some(x=>x.msg.includes('明細件数・建代金')),'old checkbox-only reconciliation is flagged');
+one.reconciliationEvidence={source:'manual-comparison',verifiedAt:ago,count:1,principal:500000};
+r=Q.audit({accounts:[one],positions:[p('a',{kind:'long',entry:5000})]},now);
+t(!r.issues.some(x=>x.msg.includes('明細件数・建代金')),'matching manual evidence passes count and principal gate');
 console.log('PASS '+n+' v1.6 additional data quality assertions');
