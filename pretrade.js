@@ -68,6 +68,7 @@
   const focus=byId('pretradeFocus');
   if(focus){
    focus.replaceChildren();
+   delete focus.dataset.kind;
    const valid=Number.isFinite(result.newRisk)&&result.status!=='invalid';
    if(valid){
     const model=PretradeView.focus(result,margin,gap,data.direction);
@@ -82,20 +83,20 @@
     }focus.append(losses);
     for(const [label,g] of [['口座の損失予算使用率',model.account],['テーマの損失予算使用率',model.theme]]){
      const group=document.createElement('div');group.className='risk-gauge';group.dataset.kind=g.kind;
-     row(group,label,g.percent===null?'未判定':g.beforePercent.toFixed(1)+'% → '+g.percent.toFixed(1)+'%'+(g.partial?'（不完全）':''),g.kind==='danger');
-     if(g.percent!==null){
+     row(group,label,g.percent===null||g.beforePercent===null?'未判定':g.beforePercent.toFixed(1)+'% → '+g.percent.toFixed(1)+'%'+(g.partial?'（不完全）':''),g.kind==='danger');
+     if(g.percent!==null&&g.beforePercent!==null){
       const track=document.createElement('div');track.className='risk-track';track.setAttribute('aria-hidden','true');
       const prior=document.createElement('div');prior.className='risk-existing';prior.style.width=g.beforeWidth+'%';
       const fill=document.createElement('div');fill.className='risk-added';fill.style.width=g.addedWidth+'%';track.append(prior,fill);group.append(track);
       const delta=document.createElement('p');delta.className='note';delta.textContent='今回の増加：+'+g.increase.toFixed(1)+'ポイント';group.append(delta);
-      const amount=document.createElement('p');amount.className='note';amount.textContent=money(g.used)+' / '+money(g.budget)+' ｜ '+(g.over>0?'超過 '+money(g.over):g.remaining===null?'残り予算は未判定':'残り '+money(g.remaining));group.append(amount);
+      const amount=document.createElement('p');amount.className='note';amount.textContent=money(g.used)+' / '+money(g.budget)+' ｜ '+(g.over>0?(g.partial?'確認済み分だけで超過 ':'超過 ')+money(g.over):g.remaining===null?'残り予算は未判定':'残り '+money(g.remaining));group.append(amount);
      }focus.append(group);
     }
     if(data.direction!=='cash')row(focus,'信用維持率（参考）',margin.valid?margin.after.toFixed(2)+'%':'未判定',!margin.valid||margin.warningLevel!=='hypothetical-only');
-    for(const issue of model.issues.slice(1)){const item=document.createElement('p');item.className='note';item.dataset.kind=issue.kind;item.textContent='追加確認：'+issue.title;focus.append(item);}
+    for(const issue of model.issues.slice(1)){const item=document.createElement('p');item.className='note';item.dataset.kind=issue.kind;item.textContent='追加確認：'+issue.title+' ／ '+issue.next;focus.append(item);}
     const alternatives=PretradeAdjust.scenarios(result,data.qty,gap);
     if(alternatives.length>1){
-     const panel=document.createElement('details');panel.className='risk-scenarios';panel.open=comparisonOpen||result.exceeds||result.themeExceeds;
+     const panel=document.createElement('details');panel.className='risk-scenarios';panel.open=comparisonOpen||model.issues.some(issue=>issue.kind==='danger');
      const heading=document.createElement('summary');heading.textContent='株数別の比較（'+alternatives.length+'案）';panel.append(heading);panel.addEventListener('toggle',()=>{if(panel.isConnected)comparisonOpen=panel.open;});
      const table=document.createElement('table'),head=document.createElement('thead'),body=document.createElement('tbody'),hr=document.createElement('tr');
      for(const label of ['株数','撤退損失','口座 / テーマ','急落損失']){const th=document.createElement('th');th.scope='col';th.textContent=label;hr.append(th);}head.append(hr);table.append(head,body);
@@ -191,7 +192,7 @@
     row(details,'仮定上の基準不足額',money(margin.modeledGap),margin.modeledGap>0);
     const caution=document.createElement('p');caution.className='note warn';
     caution.textContent=margin.warningLevel==='below-maintenance'
-     ?'仮定値が登録した追証基準を下回っています。SBIで至急確認してください。'
+     ?'仮定値が登録した追証基準以下です。SBIで至急確認してください。'
      :margin.warningLevel==='new-order-recheck'
       ?'仮定値が31%以下。SBIの新規建条件を別途確認してください。'
       :'仮定値が31%超でもSBIの新規建余力・規制を確認してください。';
