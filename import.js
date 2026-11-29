@@ -119,13 +119,13 @@ async function recognize(){
  finally{if(worker)try{await worker.terminate();}catch(e){}locked.forEach((x,i)=>x.disabled=prior[i]);state.scanning=false;btn.disabled=false;renderAssignments();}
 }
 $('importScan').onclick=recognize;
-$('importParse').onclick=()=>{let raw=$('ocrText').value;state.draft=parseAll([{name:'貼り付けテキスト',text:raw,view:SbiCash.detect(raw)?'cash':SbiParser.classify(raw),account:$('importAccount').value}]);let m=ImportCore.parseMargin(raw);state.marginByAccount={};if(Object.values(m).some(v=>v!==null))state.marginByAccount[$('importAccount').value]=m;show();p(state.draft.length ? '既知銘柄の候補を表示しました。すべて確認してから保存してください。'+state.parseWarnings.join(' / ') : '安全に識別できる銘柄がありません。誤ったコードは表示せず、手動追加を利用してください。');};
+$('importParse').onclick=()=>{let raw=$('ocrText').value;state.draft=parseAll([{name:'貼り付けテキスト',text:raw,view:SbiCash.detect(raw)?'cash':SbiParser.classify(raw),account:$('importAccount').value}]);let m=ImportCore.parseMargin(raw);state.marginByAccount={};if(Object.values(m).some(v=>v!==null))state.marginByAccount[$('importAccount').value]=m;show();p(state.draft.length ? '銘柄の未確定候補を表示しました。すべて確認してから保存してください。'+state.parseWarnings.join(' / ') : '安全に識別できる銘柄がありません。誤ったコードは表示せず、手動追加を利用してください。');};
 $('importAddRow').onclick=()=>{state.draft.push(makeDraft('','手動追加',$('importAccount').value));show();};
 $('importSave').onclick=()=>{
  if(!state.draft.length){p('登録候補がありません。');return;}
  const valid=state.accountList.map(a=>a.id);
  const errors=[...BatchCore.checkDrafts(state.draft,valid),...state.draft.flatMap((x,i)=>[
-  ...(x.needsIdentity&&(!x.identityConfirmed||!String(x.name||'').trim()||x.theme==='未分類')?['未登録銘柄の名称・テーマ・原画像照合が必要']:[]),
+  ...(x.needsIdentity&&(!x.identityConfirmed||!String(x.name||'').trim()||(!String(x.theme||'').trim()||x.theme==='未分類'))?['未登録銘柄の名称・テーマ・原画像照合が必要']:[]),
   ...ImportCore.validatePosition(x),...(x.conflicts?.length?['OCR照合不一致（確認して修正）']:[])
  ].map(e=>`${i+1}行目 ${e}`))];
  const mismatches=state.draft.flatMap((x,i)=>ImportCore.reconcile(x).map(e=>`${i+1}行目 ${e}`));

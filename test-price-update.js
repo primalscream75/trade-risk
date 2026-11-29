@@ -8,3 +8,8 @@ for(const rows of [[],[{id:'b',price:100}],[{id:'a',price:0}],[{id:'a',price:''}
 for(const time of ['', '2026-11-28T09:00:00Z','2026-11-29T11:00:00Z','2026-11-29T07:00:00Z'])A.equal(run([{id:'a',price:100}],time).valid,false);
 A.equal(positions[0].current,100);
 console.log('PASS bulk price update checks');
+
+const q=P.parseQuotes('code,price\n5803,123.5\n7011,456',[{id:'a',account:'one',code:'5803'},{id:'b',account:'two',code:'7011'},{id:'c',account:'one',name:'銘柄 [5803]'}],'one');
+A.deepEqual(q.rows,[{id:'a',price:123.5},{id:'c',price:123.5}]);A.deepEqual(q.unmatched,['7011']);
+A.equal(P.parseQuotes('5803,1\n5803,2',positions,'one').valid,false);
+A.equal(P.parseQuotes('5803,0',positions,'one').valid,false);

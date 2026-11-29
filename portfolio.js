@@ -61,7 +61,8 @@ function renderBulkRows(){
   const input=document.createElement('input');input.type='number';input.min='0.0001';input.step='any';input.inputMode='decimal';input.dataset.priceId=p.id;input.placeholder='新しい現在値';label.append(input);bulkRows.append(label);
  }
 }
-bulkAccount.onchange=renderBulkRows;
+bulkAccount.onchange=()=>{get('bulkPricePaste').value='';bulkInfo.textContent='';renderBulkRows();};
+get('bulkPriceFill').onclick=()=>{const result=PriceUpdate.parseQuotes(get('bulkPricePaste').value,state.positions,bulkAccount.value);if(!result.valid){bulkInfo.textContent=result.reason;return;}const map=new Map(result.rows.map(x=>[x.id,x.price]));for(const input of bulkRows.querySelectorAll('input'))input.value=map.has(input.dataset.priceId)?String(map.get(input.dataset.priceId)):'';bulkInfo.textContent=result.rows.length+'件を入力しました。価格時刻を確認して保存してください。'+(result.unmatched.length?' 対象外：'+result.unmatched.join('、'):'');};
 get('bulkPriceSave').onclick=()=>{
  const rows=[...bulkRows.querySelectorAll('input')].filter(x=>x.value!=='').map(x=>({id:x.dataset.priceId,price:x.value}));
  const observedAt=bulkTime.value?new Date(bulkTime.value).toISOString():'';

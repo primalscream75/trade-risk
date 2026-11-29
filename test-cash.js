@@ -14,7 +14,8 @@ check(C.parse('5803 現物 特定\n評価額 1,040,000円').positions[0].qty===u
 check(C.parse('5803 現物 特定\n評価額 1,040,000円').positions[0].entry===undefined,'no inferred entry');
 check(C.parse('5803 現物 特定\n評価額 1,040,000円').positions[0].warnings.length===3,'manual review needed');
 check(C.parse('5803 現物 特定\n保有数量 300株\n581A 現物\n保有数量 100株').positions.length===2,'two distinct symbols');
-check(C.parse('9999 現物 特定\n保有数量 100株').positions.length===0,'unknown code not fabricated');
+check(C.parse('9999 現物 特定\n保有数量 100株').positions.length===1,'unknown anchored code retained as draft');
+check(C.parse('9999 現物 特定\n保有数量 100株').positions[0].warnings.some(w=>w.includes('原画像照合')),'unknown identity warning');
 check(C.parse('5803 現物\n保有数量 0株').positions[0].qty===undefined,'zero shares rejected');
 check(C.parse('5803 現物\n取得単価 -999円').positions[0].entry===undefined,'negative entry rejected');
 console.log('PASS '+n+' conservative cash OCR assertions');
