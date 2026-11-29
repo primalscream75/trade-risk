@@ -38,6 +38,11 @@ async function scenario(engine,name,url,width=390){
    const box=await locator.boundingBox();assert.ok(box&&box.height>=44,name+' critical touch target should be >=44px');
   }
   await page.locator('#pretradeForm [name="account"]').selectOption('husband');
+  await page.locator('#pretradeForm [name="securityCode"]').fill('5803');
+  await page.locator('#pretradeThemeCandidates').getByRole('button',{name:'光通信',exact:true}).click();
+  assert.equal(await page.locator('#pretradeThemePicker').inputValue(),'光通信','code candidate selected deliberately');
+  await page.locator('#pretradeForm [name="securityCode"]').fill('6857');
+  assert.equal(await page.locator('#pretradeThemePicker').inputValue(),'','changed security clears old theme');
   await page.locator('#pretradeThemePicker').selectOption('半導体');
   assert.equal(await page.locator('#pretradeForm input[name="theme"]').inputValue(),'半導体','one tap registered theme');
   assert.ok(await page.locator('#pretradeThemePicker option').count()>=38,'standard theme library plus custom choice');
