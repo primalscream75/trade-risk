@@ -78,11 +78,20 @@
       !gap?'急落条件を確認してください':
       !margin.valid&&data.direction!=='cash'?'信用条件は未判定：SBIで確認':'登録条件での参考試算（発注可否ではありません）';
     focus.append(p);
+    const next=document.createElement('p');next.className='note';
+    next.textContent=result.exceeds||result.themeExceeds?'次に：株数を減らすか、既存建玉を見直す。':
+      margin.valid&&margin.belowThreshold?'次に：SBIの実際の保証金・追証状況を確認。':
+      gapBreach?'次に：急落時の損失を踏まえ、株数や持越し条件を見直す。':
+      !result.complete?'次に：建玉・価格・照合記録を更新。':
+      !gap?'次に：詳細設定の追加逆行率を確認。':
+      !margin.valid&&data.direction!=='cash'?'次に：SBIで信用建余力・保証金を確認。':'次に：証券会社の注文条件を確認。';
+    focus.append(next);
+    if(!result.complete&&danger){const p=document.createElement('p');p.className='note warn';p.textContent='加えて、建玉データに未確認事項があります。';focus.append(p);}
     row(focus,'今回の撤退損失',money(result.newRisk));
-    if(gap)row(focus,'撤退価格から'+Number(data.gapRate)+'%逆行時',money(gap.loss),gapBreach);
+    if(gap)row(focus,'撤退価格から'+Number(data.gapRate)+'%逆行時（今回注文）',money(gap.loss),gapBreach);
     if(Number.isFinite(result.total)&&Number.isFinite(result.budget)&&result.budget>0)row(focus,'口座の損失予算使用率',(result.total/result.budget*100).toFixed(0)+'%'+(!result.complete?'（不完全）':''),result.exceeds);
     if(Number.isFinite(result.themeRisk)&&Number.isFinite(result.themeBudget)&&result.themeBudget>0)row(focus,'テーマの損失予算使用率',((result.themeRisk+result.newRisk)/result.themeBudget*100).toFixed(0)+'%'+(!result.complete?'（不完全）':''),result.themeExceeds);
-    if(data.direction!=='cash')row(focus,'信用維持率（参考）',margin.valid?margin.after.toFixed(2)+'%':'未判定',!margin.valid||margin.belowThreshold);
+    if(data.direction!=='cash')row(focus,'信用維持率（参考）',margin.valid?margin.after.toFixed(2)+'%':'未判定',!margin.valid||margin.warningLevel!=='hypothetical-only');
    }
   }
   for(const b of form.querySelectorAll('[data-direction-pick]'))b.setAttribute('aria-pressed',String(b.dataset.directionPick===data.direction));
