@@ -38,12 +38,20 @@
   const box=document.createElement('div');box.className='result';
   const title=document.createElement('h3');title.textContent='注文追加後の信用維持率ストレス（実際のSBI判定ではありません）';box.append(title);
   const account=state.accounts.find(a=>a.id===data.account);
+  const crosscheck=SbiCompare.check(account,data.sbiDisplayedRate,form.elements.namedItem('sbiConfirmed')?.checked||false);
   const margin=result.status==='invalid'
    ?{valid:false,reason:'注文条件の入力不正を解消してから試算してください'}
-   :PretradeMargin.calculate(account,state.positions,{direction:data.direction,entry:data.entry,qty:data.qty,shock:data.shock,collateralShock:data.collateralShock});
+   :!crosscheck.matched
+    ?{valid:false,reason:'SBI表示率との手動照合が未完了：'+crosscheck.reason}
+    :PretradeMargin.calculate(account,state.positions,{direction:data.direction,entry:data.entry,qty:data.qty,shock:data.shock,collateralShock:data.collateralShock});
   if(result.status==='within-budget' && data.direction!=='cash'){
     status.className='warn';
     status.textContent=!margin.valid?'損失予算内／維持率は未判定':margin.warningLevel==='hypothetical-only'?'損失予算内／維持率は参考値':'損失予算内／維持率リスクを再確認';
+  }
+  if(crosscheck.observed!==undefined){
+    row(box,'入力したSBI表示率',crosscheck.observed.toFixed(2)+'%');
+    row(box,'アプリの登録保証金／建代金',crosscheck.computed.toFixed(2)+'%');
+    row(box,'表示率の差',crosscheck.diff.toFixed(2)+'ポイント',!crosscheck.matched);
   }
   if(margin.valid){
     row(box,'現在の入力値からの維持率',margin.before.toFixed(2)+'%');
