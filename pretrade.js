@@ -194,7 +194,9 @@
  function refreshThemes(state,accountId){
    const hints=byId('pretradeThemes');if(!hints)return;
    hints.replaceChildren();
-   const themes=[...new Set(state.positions.filter(p=>p.account===accountId).map(p=>String(p.theme||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ja'));
+   const standard=["半導体","AI・生成AI","データセンター","光通信","電線","防衛","宇宙","造船","重工","ロボット・FA","自動車","EV・電池","電力・原子力","再生可能エネルギー","資源・エネルギー","商社","銀行","保険","証券・金融","建設・インフラ","不動産・REIT","通信","IT・SaaS","サイバーセキュリティ","ゲーム・IP","医薬・バイオ","医療機器","食品","小売・外食","インバウンド","運輸・物流","化学・素材","鉄鋼・非鉄","IPO・新興","高配当","その他"];
+   const registered=state.positions.filter(p=>p.account===accountId).map(p=>String(p.theme||'').trim()).filter(Boolean);
+   const themes=[...new Set([...standard,...registered])].filter(x=>x!=='__custom__');
    const picker=byId('pretradeThemePicker');if(!picker)return;
    picker.replaceChildren(new Option('テーマを選択',''));
    for(const theme of themes){hints.append(new Option(theme,theme));picker.append(new Option(theme,theme));}
