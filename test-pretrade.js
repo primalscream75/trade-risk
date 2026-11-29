@@ -43,4 +43,6 @@ r=P.assess(accounts,positions,{...order,qty:100,lotSize:1});check(r.upperQty===4
 r=P.assess(accounts,positions,{...order,theme:''});check(r.status==='invalid','missing theme blocked');
 r=P.assess(accounts,positions,{...order,shock:110});check(r.status==='invalid','unreasonable shock blocked');
 r=P.assess(accounts,[{...positions[0],stop:0},positions[1]],order);check(r.upperQty!==null&&r.status==='unverified','missing existing stop must not be labelled safe');
+r=P.assess(accounts,positions,{...order,shock:''});check(r.status==='invalid','blank shock is not zero percent');
+r=P.assess(accounts,positions,{...order,qty:' '});check(r.status==='invalid','blank quantity is invalid');
 console.log('PASS '+n+' pretrade risk checks');
