@@ -56,6 +56,13 @@ const PretradeCore=(()=>{
   }
   if(missing)reasons.push('既存建玉の撤退価格が未設定・突破済み・不正：'+missing+'件');
   if(stale)reasons.push('既存建玉の価格更新が24時間以内と確認できない：'+stale+'件');
+  const credit=existing.filter(p=>p.kind==='long'||p.kind==='short');
+  if(credit.length){
+   const reconciled=time(a.reconciledAt);
+   const newest=credit.reduce((n,p)=>Math.max(n,time(p.updatedAt)||0),0);
+   if(!reconciled||reconciled>now+300000||now-reconciled>=86400000||(newest&&reconciled<newest))
+    reasons.push('SBIの全信用建玉との照合が24時間以内・登録更新後に確認されていません');
+  }
   const orderRisk=validOrder?(direction==='short'?stop-entry:entry-stop)*qty:null;
   const riskPerShare=validOrder?orderRisk/qty:null;
   const total=orderRisk===null?null:existingRisk+orderRisk;
