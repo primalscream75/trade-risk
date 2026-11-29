@@ -47,6 +47,14 @@ async function scenario(engine,name,url,width=390){
   assert.ok(headline.includes('損失予算内'),name+' budget result '+headline);
   assert.ok((await page.locator('#pretradeResult').innerText()).includes('15,000円'),'new-order risk correct');
   assert.ok((await page.locator('#pretradeMiniStatus').innerText()).includes('15,000円'),name+' live risk appears next to entry controls');
+  await page.locator('#pretradeForm input[name="qty"]').fill('600');
+  assert.ok((await page.locator('#pretradeResult h3').innerText()).includes('損失予算を超過'),name+' theme cap exceeded');
+  const reduce=page.getByRole('button',{name:/予定株数を500株に変更して再計算/});
+  assert.equal(await reduce.isVisible(),true,'complete over-budget scenario offers theoretical reduction');
+  await reduce.click();
+  assert.equal(await page.locator('#pretradeForm input[name="qty"]').inputValue(),'500','reduce action updates simulated quantity only');
+  assert.ok(!(await page.locator('#pretradeResult h3').innerText()).includes('超過'),'recomputed risk budget now within cap');
+  await page.locator('#pretradeForm input[name="qty"]').fill('100');
   const screenshotDir=path.join(root,'mobile-artifacts');fs.mkdirSync(screenshotDir,{recursive:true});
   await page.screenshot({path:path.join(screenshotDir,name+'-pretrade.png'),fullPage:true});
   await page.locator('#pretradeNewOrder').click();
