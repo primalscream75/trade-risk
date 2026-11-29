@@ -61,6 +61,29 @@ async function scenario(engine,name,url,width=390){
   assert.equal(await page.locator('section#home').isVisible(),true,'navigation to home works');
   await page.locator('[data-tab="pretrade"]').click();
   assert.equal(await page.locator('section#pretrade').isVisible(),true,'navigation back works');
+  await page.locator('#extraTools summary').click();
+  await page.locator('[data-tab="position"]').click();
+  assert.equal(await page.locator('section#position').isVisible(),true,'secondary navigation works');
+  assert.equal(await page.locator('#extraTools').evaluate(x=>x.open),true,'secondary menu stays open');
+  await page.locator('[data-tab="pretrade"]').click();
+  assert.equal(await page.locator('section#pretrade').isVisible(),true,'can return to primary navigation');
+  // A manual aggregate duplicate is rejected before saving.
+  await page.locator('[data-tab="portfolio"]').click();
+  const manual=page.locator('#positionForm');
+  await manual.locator('[name="account"]').selectOption('husband');
+  await manual.locator('[name="name"]').fill('銘柄A');
+  await manual.locator('[name="theme"]').fill('半導体');
+  await manual.locator('[name="kind"]').selectOption('long');
+  await manual.locator('[name="entry"]').fill('5000');
+  await manual.locator('[name="current"]').fill('5100');
+  await manual.locator('[name="qty"]').fill('100');
+  let rejectText='';
+  page.once('dialog',async d=>{rejectText=d.message();await d.accept();});
+  await manual.locator('button').click();
+  assert.ok(rejectText.includes('二重')||rejectText.includes('同じ口座'),name+' manual duplicate was blocked');
+  const storedCount=await page.evaluate(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).positions.length);
+  assert.equal(storedCount,2,'blocked manual duplicate did not persist');
+  await page.locator('[data-tab="pretrade"]').click();
   // On-device data may already be corrupted by previous imports. Verify
   // the headline never reports a clean safe result for duplicate lots.
   await page.evaluate(()=>{
