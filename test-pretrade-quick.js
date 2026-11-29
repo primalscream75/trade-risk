@@ -14,5 +14,9 @@ ok(Q.stopFromPercent(5000,4,'unknown')===null,'direction required');
 ok(Q.stopFromPercent(-1,2,'long')===null,'negative price rejected');
 ok(Q.elapsedSeconds(1000,7510)===7,'seconds measured');
 ok(Q.elapsedSeconds(8000,1000)===null,'negative duration invalid');
-ok(Q.FOR_NEW_TRADE.join(',')==='entry,qty,stop,theme','reset only order fields not accounts or risk configuration');
+ok(Q.FOR_NEW_TRADE.join(',')==='entry,qty,stop,theme,securityCode','reset only order fields not accounts or risk configuration');
 console.log('PASS '+n+' quick pretrade entry assertions');
+
+assert.deepEqual(Q.themeCandidates('５８０３',[],'a'),['光通信','電線']);
+assert.deepEqual(Q.themeCandidates('5803',[{account:'a',code:'5803',theme:'独自分類'},{account:'b',code:'5803',theme:'他口座'}],'a'),['独自分類','光通信','電線']);
+assert.deepEqual(Q.themeCandidates('0000',[],'a'),[]);
