@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),P=require('./pretrade-core');
 let n=0;function check(v,msg){assert.ok(v,msg);n++;}
 const date=new Date().toISOString();
-const accounts=[{id:'a',name:'本人',equity:10000000,limit:2,themeLimit:1,reconciledAt:date},{id:'b',name:'妻',equity:20000000,limit:2,themeLimit:1,reconciledAt:date}];
+const accounts=[{id:'a',name:'本人',equity:10000000,limit:2,themeLimit:1,reconciledAt:date,margin:{principal:500000},reconciliationEvidence:{source:'manual-comparison',verifiedAt:date,count:1,principal:500000}},{id:'b',name:'妻',equity:20000000,limit:2,themeLimit:1,reconciledAt:date,margin:{principal:3900000},reconciliationEvidence:{source:'manual-comparison',verifiedAt:date,count:1,principal:3900000}}];
 const positions=[{id:'p',account:'a',kind:'long',current:5100,stop:4900,entry:5000,qty:100,theme:'半導体',updatedAt:date},{id:'q',account:'b',kind:'long',current:4000,stop:3800,entry:3900,qty:1000,theme:'半導体',updatedAt:date}];
 const order={account:'a',direction:'long',entry:5000,stop:4800,qty:500,theme:'半導体'};
 let r=P.assess(accounts,positions,order);
@@ -48,8 +48,8 @@ r=P.assess(accounts,positions,{...order,qty:' '});check(r.status==='invalid','bl
 const lotBase={...positions[0],name:'フジクラ [5803]',code:'5803'};
 r=P.assess(accounts,[{...lotBase,id:'aggregate'},{...lotBase,id:'detail',lotKey:'2026-A'},positions[1]],{...order,qty:100});
 check(r.status==='unverified'&&r.reasons.some(x=>x.includes('二重計上')),'existing aggregate plus detail invalidates safe verdict');
-r=P.assess(accounts,[{...lotBase,id:'a1',lotKey:'2026-A'},{...lotBase,id:'a2',lotKey:'2026-B'},positions[1]],{...order,qty:100});
-check(r.status==='within-budget','different lots with unique lot IDs supported');
+r=P.assess([{...accounts[0],margin:{principal:1000000},reconciliationEvidence:{...accounts[0].reconciliationEvidence,count:2,principal:1000000}},accounts[1]],[{...lotBase,id:'a1',lotKey:'2026-A'},{...lotBase,id:'a2',lotKey:'2026-B'},positions[1]],{...order,qty:100});
+check(r.status==='within-budget','two independently reconciled lots supported');
 r=P.assess(accounts,[{...lotBase,id:'a1',lotKey:'2026-A'},{...lotBase,id:'a2',lotKey:'2026-A'},positions[1]],{...order,qty:100});
 check(r.status==='unverified'&&r.reasons.some(x=>x.includes('重複')),'duplicate detailed lot ID stops approval');
 r=P.assess(accounts,[{...lotBase,id:'same',lotKey:'2026-A'},{...lotBase,id:'same',lotKey:'2026-B'},positions[1]],{...order,qty:100});
@@ -60,4 +60,10 @@ r=P.assess([{...accounts[0],reconciledAt:new Date(Date.now()-90000000).toISOStri
 check(r.status==='unverified','reconciliation older than 24h is not reliable');
 r=P.assess([{...accounts[0],reconciledAt:new Date(Date.parse(date)-1000).toISOString()},accounts[1]],positions,{...order,qty:100});
 check(r.status==='unverified','reconciliation before latest position update is invalid');
+r=P.assess([{...accounts[0],reconciliationEvidence:null},accounts[1]],positions,{...order,qty:100});
+check(r.status==='unverified'&&r.reasons.some(x=>x.includes('明細件数')),'legacy checked timestamp without evidence is unverified');
+r=P.assess([{...accounts[0],reconciliationEvidence:{...accounts[0].reconciliationEvidence,count:2}},accounts[1]],positions,{...order,qty:100});
+check(r.status==='unverified','mismatched count blocked');
+r=P.assess([{...accounts[0],margin:{principal:600000}},accounts[1]],positions,{...order,qty:100});
+check(r.status==='unverified','registered margin principal mismatch blocked');
 console.log('PASS '+n+' pretrade risk checks');
