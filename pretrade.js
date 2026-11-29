@@ -4,6 +4,28 @@
  const form=byId('pretradeForm'),out=byId('pretradeResult');
  if(!form||!out)return;
  const money=x=>Number.isFinite(x)?Math.round(x).toLocaleString('ja-JP')+'円':'未判定';
+ let inputStarted=null;
+ let lastMeasured=null;
+ const measured=byId('pretradeTimer');
+ const stamp=()=>typeof performance!=='undefined'?performance.now():Date.now();
+ function discardBrokerConfirmation(){
+  const rate=form.elements.namedItem('sbiDisplayedRate'),confirmed=form.elements.namedItem('sbiConfirmed'),basis=form.elements.namedItem('sbiRateBasis');
+  if(rate)rate.value='';
+  if(confirmed)confirmed.checked=false;
+  if(basis)basis.value='unknown';
+ }
+ function newOrder(){
+  if(inputStarted!==null)lastMeasured=PretradeQuick.elapsedSeconds(inputStarted,stamp());
+  for(const field of PretradeQuick.FOR_NEW_TRADE){
+   const input=form.elements.namedItem(field);if(input)input.value='';
+  }
+  discardBrokerConfirmation();
+  inputStarted=null;
+  if(measured)measured.textContent=lastMeasured===null?'次の注文条件を入力してください':'直前の入力時間（概算）：'+lastMeasured+'秒。次の注文を入力してください';
+  calculate();
+  form.elements.namedItem('entry')?.focus();
+ }
+
  const row=(parent,k,v,warn=false)=>{const e=document.createElement('div');e.className='metric';const l=document.createElement('span'),b=document.createElement('b');l.textContent=k;b.textContent=v;if(warn)b.className='warn';e.append(l,b);parent.append(e);};
  function refreshAccounts(){
   const state=window.TradeRiskPortfolio?.snapshot?.();if(!state)return;
@@ -93,7 +115,20 @@
    if(confirmed)confirmed.checked=false;
    calculate();
  });
- form.addEventListener('input',calculate);
+ for(const button of document.querySelectorAll('[data-stop-percent]')){
+  button.addEventListener('click',()=>{
+   const value=PretradeQuick.stopFromPercent(form.elements.namedItem('entry')?.value,button.dataset.stopPercent,form.elements.namedItem('direction')?.value);
+   if(value===null){if(measured)measured.textContent='建値を入力してから撤退幅を選択してください';return;}
+   form.elements.namedItem('stop').value=String(value);
+   if(inputStarted===null)inputStarted=stamp();
+   calculate();
+  });
+ }
+ byId('pretradeNewOrder')?.addEventListener('click',newOrder);
+ form.addEventListener('input',ev=>{
+  if(PretradeQuick.FOR_NEW_TRADE.includes(ev.target?.name)&&inputStarted===null)inputStarted=stamp();
+  calculate();
+ });
  form.addEventListener('change',calculate);
  document.addEventListener('trade-risk-portfolio-change',refreshAccounts);
  refreshAccounts();
