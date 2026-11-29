@@ -10,7 +10,16 @@ const PretradeQuick=(()=>{
   return Number(stop.toFixed(4));
  }
  function elapsedSeconds(start,end){return Number.isFinite(start)&&Number.isFinite(end)&&end>=start?Math.round((end-start)/1000):null;}
- const FOR_NEW_TRADE=['entry','qty','stop','theme'];
- return {stopFromPercent,elapsedSeconds,FOR_NEW_TRADE};
+ const known={
+ '5803':['光通信','電線'],'5801':['電線','光通信'],'5802':['電線','光通信'],'6857':['半導体'],'8035':['半導体'],'6920':['半導体'],'6146':['半導体'],'6526':['半導体'],'285A':['半導体'],'6777':['光通信'],'7011':['重工','防衛','宇宙'],'7012':['重工','防衛'],'7013':['重工','防衛','宇宙'],'6501':['電力・原子力','IT・SaaS'],'6503':['ロボット・FA','防衛'],'7203':['自動車','EV・電池'],'8306':['銀行'],'8316':['銀行'],'8411':['銀行'],'9984':['AI・生成AI'],'9432':['通信'],'9433':['通信']
+ };
+ const code=v=>String(v||'').normalize('NFKC').trim().toUpperCase();
+ function themeCandidates(raw,positions,account){
+  const c=code(raw);if(!/^(\d{4}|\d{3}[A-Z])$/.test(c))return [];
+  const own=(positions||[]).filter(p=>p.account===account&&code(p.code||String(p.name||'').match(/\[([0-9]{4}|[0-9]{3}[A-Z])\]/)?.[1])===c).map(p=>String(p.theme||'').trim()).filter(Boolean);
+  return [...new Set([...own,...(known[c]||[])])];
+ }
+ const FOR_NEW_TRADE=['entry','qty','stop','theme','securityCode'];
+ return {stopFromPercent,elapsedSeconds,themeCandidates,FOR_NEW_TRADE};
 })();
 if(typeof module!=='undefined')module.exports=PretradeQuick;
