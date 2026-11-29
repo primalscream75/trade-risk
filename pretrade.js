@@ -14,6 +14,10 @@
   const box=form.elements.namedItem('account'),before=box.value;box.replaceChildren();
   for(const a of state.accounts){const o=document.createElement('option');o.value=a.id;o.textContent=a.name;box.append(o);}
   if(state.accounts.some(a=>a.id===before))box.value=before;
+  // The underlying broker snapshot may have changed: discard prior human confirmation.
+  const rate=form.elements.namedItem('sbiDisplayedRate'),confirmed=form.elements.namedItem('sbiConfirmed');
+  if(rate)rate.value='';
+  if(confirmed)confirmed.checked=false;
   calculate();
  }
  function calculate(){
@@ -72,6 +76,12 @@
   out.append(box);
   const p=document.createElement('p');p.className='note';p.textContent=result.warning||'データを登録してください';out.append(p);
  }
+ form.elements.namedItem('account')?.addEventListener('change',()=>{
+   const rate=form.elements.namedItem('sbiDisplayedRate'),confirmed=form.elements.namedItem('sbiConfirmed');
+   if(rate)rate.value='';
+   if(confirmed)confirmed.checked=false;
+   calculate();
+ });
  form.addEventListener('input',calculate);
  form.addEventListener('change',calculate);
  document.addEventListener('trade-risk-portfolio-change',refreshAccounts);
