@@ -4,7 +4,7 @@
  */
 const SbiCash=(()=>{
  const known=new Set(['5803','581A','285A','4186','6777','6787','7013','7011']);
- const n=s=>{const t=String(s||'').normalize('NFKC').replace(/[，\s]/g,'').replace(/[円株]/g,'').replace(/[−－]/g,'-');if(!/^[0-9]+(?:\.[0-9]+)?$/.test(t))return null;const v=Number(t);return Number.isFinite(v)&&v>0?v:null;};
+ const n=s=>{const t=String(s||'').normalize('NFKC').replace(/[,，\s]/g,'').replace(/[円株]/g,'').replace(/[−－]/g,'-');if(!/^[0-9]+(?:\.[0-9]+)?$/.test(t))return null;const v=Number(t);return Number.isFinite(v)&&v>0?v:null;};
  function detect(text){
   const t=String(text||'').normalize('NFKC');
   return (/保有証券|保有株式|現物保有|現物株式|現物取引|保有銘柄/.test(t)&&!/信用建玉/.test(t))||(/(?:保有数量|保有株数).*(?:取得単価|取得価格)/s.test(t)&&!/建株数/.test(t));
