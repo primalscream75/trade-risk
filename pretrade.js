@@ -58,6 +58,36 @@
     ?{valid:false,reason:'SBI表示率の手動照合が未完了：'+crosscheck.reason}
     :PretradeMargin.calculate(account,state.positions,{direction:data.direction,entry:data.entry,qty:data.qty,shock:data.shock,collateralShock:data.collateralShock});
   const verdict=PretradeView.summarize(result,margin,data.direction);
+  const gap=PretradeStress.gap(data,data.gapRate);
+  const focus=byId('pretradeFocus');
+  if(focus){
+   focus.replaceChildren();
+   const valid=Number.isFinite(result.newRisk)&&result.status!=='invalid';
+   if(valid){
+    const gapTotal=gap&&Number.isFinite(result.existingRisk)?result.existingRisk+gap.loss:null;
+    const gapTheme=gap&&Number.isFinite(result.themeRisk)?result.themeRisk+gap.loss:null;
+    const gapBreach=gap&&(Number.isFinite(result.budget)&&gapTotal>result.budget||Number.isFinite(result.themeBudget)&&gapTheme>result.themeBudget);
+    const danger=result.exceeds||result.themeExceeds||gapBreach||margin.valid&&margin.belowThreshold;
+    focus.dataset.kind=danger?'danger':!result.complete||!margin.valid&&data.direction!=='cash'||!gap?'unknown':'neutral';
+    const h=document.createElement('h3');h.textContent='まずここを確認';focus.append(h);
+    const p=document.createElement('p');p.className='attention';
+    p.textContent=result.exceeds||result.themeExceeds?'通常の損失予算を超過：'+[result.exceeds?'口座':null,result.themeExceeds?'テーマ':null].filter(Boolean).join('・'):
+      margin.valid&&margin.belowThreshold?'信用維持率の仮定値が基準以下':
+      gapBreach?'急落時の仮定損失で予算超過':
+      !result.complete?'建玉データを確認してください':
+      !gap?'急落条件を確認してください':
+      !margin.valid&&data.direction!=='cash'?'信用条件は未判定：SBIで確認':'登録条件での参考試算（発注可否ではありません）';
+    focus.append(p);
+    row(focus,'今回の撤退損失',money(result.newRisk));
+    if(gap)row(focus,'撤退価格から'+Number(data.gapRate)+'%逆行時',money(gap.loss),gapBreach);
+    if(Number.isFinite(result.total)&&Number.isFinite(result.budget)&&result.budget>0)row(focus,'口座の損失予算使用率',(result.total/result.budget*100).toFixed(0)+'%'+(!result.complete?'（不完全）':''),result.exceeds);
+    if(Number.isFinite(result.themeRisk)&&Number.isFinite(result.themeBudget)&&result.themeBudget>0)row(focus,'テーマの損失予算使用率',((result.themeRisk+result.newRisk)/result.themeBudget*100).toFixed(0)+'%'+(!result.complete?'（不完全）':''),result.themeExceeds);
+    if(data.direction!=='cash')row(focus,'信用維持率（参考）',margin.valid?margin.after.toFixed(2)+'%':'未判定',!margin.valid||margin.belowThreshold);
+   }
+  }
+  for(const b of form.querySelectorAll('[data-direction-pick]'))b.setAttribute('aria-pressed',String(b.dataset.directionPick===data.direction));
+  for(const b of form.querySelectorAll('[data-qty-pick]'))b.setAttribute('aria-pressed',String(b.dataset.qtyPick===data.qty));
+  for(const b of form.querySelectorAll('[data-theme-pick]'))b.setAttribute('aria-pressed',String(b.dataset.themePick===data.theme));
   const mini=byId('pretradeMiniStatus');
   if(mini){
    mini.textContent='注文前：'+verdict.headline+' ／ 今回の撤退損失 '+money(result.newRisk);
@@ -138,7 +168,6 @@
   }else{
     const msg=document.createElement('p');msg.className='note warn';msg.textContent='信用維持率は未判定：'+margin.reason;details.append(msg);
   }
-  const gap=PretradeStress.gap(data,data.gapRate);
   const gapTitle=document.createElement('h3');gapTitle.textContent='逆指値を飛び越えた場合（参考）';details.append(gapTitle);
   if(gap){row(details,'仮定約定価格',gap.fill.toLocaleString('ja-JP',{maximumFractionDigits:4})+'円');row(details,'仮定撤退損失',money(gap.loss),true);row(details,'通常の撤退損失からの増加',money(gap.extra),gap.extra>0);}
   else {const p=document.createElement('p');p.textContent='注文条件・追加逆行率を確認してください';details.append(p);}
@@ -155,7 +184,8 @@
    const hints=byId('pretradeThemes');if(!hints)return;
    hints.replaceChildren();
    const themes=[...new Set(state.positions.filter(p=>p.account===accountId).map(p=>String(p.theme||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ja'));
-   for(const theme of themes){const option=document.createElement('option');option.value=theme;hints.append(option);}
+   const picks=byId('pretradeThemeButtons');if(picks)picks.replaceChildren();
+   for(const theme of themes){const option=document.createElement('option');option.value=theme;hints.append(option);if(picks&&picks.childElementCount<6){const b=document.createElement('button');b.type='button';b.dataset.themePick=theme;b.textContent=theme;picks.append(b);}}
  }
  form.elements.namedItem('account')?.addEventListener('change',()=>{
    // Never carry a proposed order into a different brokerage account.
@@ -184,6 +214,16 @@
    calculate();
   });
  }
+ form.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const picks=[['qtyPick','qty'],['themePick','theme'],['directionPick','direction']];
+  for(const [key,name] of picks){if(b.dataset[key]!==undefined){
+   const field=form.elements.namedItem(name);
+   if(name==='direction'&&field.value!==b.dataset[key])form.elements.namedItem('stop').value='';
+   field.value=b.dataset[key];if(inputStarted===null)inputStarted=stamp();calculate();return;
+  }}
+ });
+ form.elements.namedItem('direction')?.addEventListener('change',()=>{form.elements.namedItem('stop').value='';calculate();});
  byId('pretradeNewOrder')?.addEventListener('click',newOrder);
  form.addEventListener('input',ev=>{
   if(PretradeQuick.FOR_NEW_TRADE.includes(ev.target?.name)&&inputStarted===null)inputStarted=stamp();
