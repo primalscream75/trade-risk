@@ -36,7 +36,10 @@
   const headline=document.createElement('h3');headline.textContent=verdict.headline;
   if(verdict.kind!=='budget-only')headline.className='warn';
   out.append(headline);
-  const explanation=document.createElement('p');explanation.className='note';explanation.textContent=verdict.detail;out.append(explanation);
+  const explanation=document.createElement('p');explanation.className='note';
+  const firstIssue=Array.isArray(result.reasons)&&result.reasons.length?result.reasons[0]:null;
+  explanation.textContent=verdict.detail+(firstIssue&&['unverified','exceeded','invalid'].includes(verdict.kind)?' ／ 要確認：'+firstIssue:'');
+  out.append(explanation);
   const primary=document.createElement('div');primary.className='risk-primary';
   for(const metric of PretradeView.metrics(result))row(primary,metric.label,money(metric.value)+(metric.partial?'（不完全）':''),metric.partial||result.exceeds);
   if(verdict.canShowMax&&Number.isFinite(result.upperQty))row(primary,'損失予算上の株数上限',result.upperQty.toLocaleString('ja-JP')+'株');
