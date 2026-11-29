@@ -79,16 +79,18 @@
     }focus.append(losses);
     for(const [label,g] of [['口座の損失予算使用率',model.account],['テーマの損失予算使用率',model.theme]]){
      const group=document.createElement('div');group.className='risk-gauge';group.dataset.kind=g.kind;
-     row(group,label,g.percent===null?'未判定':g.percent.toFixed(1)+'%'+(g.partial?'（不完全）':''),g.kind==='danger');
+     row(group,label,g.percent===null?'未判定':g.beforePercent.toFixed(1)+'% → '+g.percent.toFixed(1)+'%'+(g.partial?'（不完全）':''),g.kind==='danger');
      if(g.percent!==null){
       const track=document.createElement('div');track.className='risk-track';track.setAttribute('aria-hidden','true');
-      const fill=document.createElement('div');fill.style.width=g.width+'%';track.append(fill);group.append(track);
-      const amount=document.createElement('p');amount.className='note';amount.textContent=money(g.used)+' / '+money(g.budget);group.append(amount);
+      const prior=document.createElement('div');prior.className='risk-existing';prior.style.width=g.beforeWidth+'%';
+      const fill=document.createElement('div');fill.className='risk-added';fill.style.width=g.addedWidth+'%';track.append(prior,fill);group.append(track);
+      const delta=document.createElement('p');delta.className='note';delta.textContent='今回の増加：+'+g.increase.toFixed(1)+'ポイント';group.append(delta);
+      const amount=document.createElement('p');amount.className='note';amount.textContent=money(g.used)+' / '+money(g.budget)+' ｜ '+(g.over>0?'超過 '+money(g.over):g.remaining===null?'残り予算は未判定':'残り '+money(g.remaining));group.append(amount);
      }focus.append(group);
     }
     if(data.direction!=='cash')row(focus,'信用維持率（参考）',margin.valid?margin.after.toFixed(2)+'%':'未判定',!margin.valid||margin.warningLevel!=='hypothetical-only');
     for(const issue of model.issues.slice(1)){const item=document.createElement('p');item.className='note';item.dataset.kind=issue.kind;item.textContent='追加確認：'+issue.title;focus.append(item);}
-    const note=document.createElement('p');note.className='note';note.textContent='ゲージ100%は損失予算上限。急落は今回の注文のみ追加逆行、既存建玉は通常撤退損失で計算。発注可否ではありません。';focus.append(note);
+    const note=document.createElement('p');note.className='note';note.textContent='灰色は既存、色付きは追加注文。100%は損失予算上限。急落は今回の注文のみ追加逆行、既存建玉は通常撤退損失で計算。発注可否ではありません。';focus.append(note);
 
    }
   }
