@@ -25,7 +25,7 @@ function parseAll(texts){
   for(const merged of sources)for(const r of merged.positions){
    if(!catalog[r.code])continue; // only verified local catalog may create OCR candidates
    const d=makeDraft(r.code,(r.sources||[]).join(', '),account);
-   for(const k of ['kind','qty','entry','current','marketValue','pnl'])if(r[k]!==undefined)d[k]=r[k];
+   for(const k of ['kind','qty','entry','current','marketValue','pnl','lotKey'])if(r[k]!==undefined)d[k]=r[k];
    d.conflicts=r.conflicts||[];d.warnings=r.warnings||[];
    if(!index.has(r.code+'|'+r.kind))index.set(r.code+'|'+r.kind,[]);
    index.get(r.code+'|'+r.kind).push(d);
