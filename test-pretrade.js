@@ -30,7 +30,7 @@ r=P.assess(accounts,[{...positions[0],stop:0},positions[1]],order);
 check(r.status==='unverified','missing existing stop is not approved');
 check(r.reasons.some(x=>x.includes('撤退価格')),'missing stop warning');
 r=P.assess(accounts,[{...positions[0],updatedAt:null},positions[1]],order);
-check(r.status==='unverified','stale price blocked');
+check(r.status!=='within-budget'&&r.reasons.some(x=>x.includes('価格更新')),'stale price cannot yield clean approval');
 r=P.assess(accounts,[],order);
 check(r.status==='unverified','no holdings does not imply safety');
 r=P.assess(accounts,positions,{...order,account:'other'});
