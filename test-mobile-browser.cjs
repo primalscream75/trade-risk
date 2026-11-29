@@ -58,6 +58,8 @@ async function scenario(engine,name,url,width=390){
   assert.equal(await page.locator('#pretradeForm input[name="stop"]').inputValue(),'4850','one-tap stop');
   assert.ok((await page.locator('#pretradeFocus').innerText()).includes('まずここを確認'),'primary risk focus visible');
   assert.ok((await page.locator('#pretradeFocus').innerText()).includes('39,250円'),'gap loss visible without opening details');
+  assert.equal(await page.locator('#pretradeFocus .risk-gauge').count(),2,'both budget gauges visible');
+  assert.ok((await page.locator('#pretradeFocus').innerText()).includes('35.0%'),'theme usage visible');
   const headline=await page.locator('#pretradeResult h3').innerText();
   assert.ok(headline.includes('損失予算内'),name+' budget result '+headline);
   assert.ok((await page.locator('#pretradeResult').innerText()).includes('15,000円'),'new-order risk correct');
