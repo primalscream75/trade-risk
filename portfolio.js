@@ -28,7 +28,7 @@ document.addEventListener('trade-risk-import',event=>{
   if(!/^(\d{4}|\d{3}[A-Z])$/.test(code)||!['cash','long','short'].includes(kind)||
      !(entry>0&&current>0&&Number.isInteger(qty)&&qty>0)){rejected++;continue;}
   accepted.push({account:raw.account,code,kind,entry,current,qty,lotKey:String(raw.lotKey||'').trim().slice(0,80),
-    name:(String(raw.name||code).trim()+' ['+code+']').slice(0,60),theme:String(raw.theme||'未分類').slice(0,40),stop:0});
+    name:(String(raw.name||code).trim()+' ['+code+']').slice(0,60),theme:ThemeCore.join(raw.theme||'未分類').slice(0,240),stop:0});
  }
  const plan=LotCore.plan(state.positions,accepted),now=new Date().toISOString();
  let inserted=0,updated=0;
@@ -37,7 +37,7 @@ document.addEventListener('trade-risk-import',event=>{
    if(op.type==='update'){
     const old=state.positions.find(x=>x.id===op.targetId);
     if(!old)continue;
-    Object.assign(old,{...d,stop:old.stop||0,updatedAt:null,importedAt:now});updated++;
+    Object.assign(old,{...d,stop:old.stop||0,theme:old.theme||d.theme,updatedAt:null,importedAt:now});updated++;
    }else{state.positions.push({...d,id:id(),updatedAt:null,importedAt:now});inserted++;}
    invalidateReconciliation(d.account);
  }

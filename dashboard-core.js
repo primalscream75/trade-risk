@@ -1,4 +1,5 @@
 'use strict';
+const ThemeTags=typeof module!=='undefined'?require('./theme-core'):ThemeCore;
 /* Pure calculations. No persisted data is changed. */
 const RiskDashboard = (() => {
   const finitePositive=x=>Number.isFinite(x)&&x>0;
@@ -21,14 +22,13 @@ const RiskDashboard = (() => {
         const unrealized=(current-entry)*qty*direction;
         row.unrealized+=unrealized;totalUnrealized+=unrealized;
         if(credit){row.credit+=val;row.creditStress+=loss;totalCredit+=val;totalCreditStress+=loss;creditPrincipal+=entry*qty;}
-        const theme=String(p.theme||'未分類').trim()||'未分類';
-        if(!themeMap.has(theme))themeMap.set(theme,{name:theme,gross:0,risk:0,missing:0,breached:0,count:0,stress:0});
-        const t=themeMap.get(theme); t.gross+=val;t.count++;t.stress+=loss;
+        const tags=ThemeTags.list(p.theme||'未分類');
+        const ts=(tags.length?tags:['未分類']).map(theme=>{if(!themeMap.has(theme))themeMap.set(theme,{name:theme,gross:0,risk:0,missing:0,breached:0,count:0,stress:0});const t=themeMap.get(theme);t.gross+=val;t.count++;t.stress+=loss;return t;});
         const sign=direction;
-        if(!finitePositive(stop)){missing++;row.missing++;t.missing++;continue;}
+        if(!finitePositive(stop)){missing++;row.missing++;ts.forEach(t=>t.missing++);continue;}
         const distance=(current-stop)*sign;
-        if(!(distance>0)){breached++;row.breached++;t.breached++;continue;}
-        const risk=distance*qty;row.risk+=risk;totalRisk+=risk;t.risk+=risk;
+        if(!(distance>0)){breached++;row.breached++;ts.forEach(t=>t.breached++);continue;}
+        const risk=distance*qty;row.risk+=risk;totalRisk+=risk;ts.forEach(t=>t.risk+=risk);
         const stopPnl=(stop-entry)*qty*direction;
         row.stopPnl+=stopPnl;totalStopPnl+=stopPnl;
       }

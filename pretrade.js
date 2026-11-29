@@ -81,7 +81,7 @@
      const cell=document.createElement('div'),l=document.createElement('span'),n=document.createElement('strong');
      l.textContent=label;n.textContent=money(value);cell.append(l,n);losses.append(cell);
     }focus.append(losses);
-    for(const [label,g] of [['口座の損失予算使用率',model.account],['テーマの損失予算使用率',model.theme]]){
+    for(const [label,g] of [['口座の損失予算使用率',model.account],['テーマの損失予算使用率（'+result.limitingTheme+'）',model.theme]]){
      const group=document.createElement('div');group.className='risk-gauge';group.dataset.kind=g.kind;
      row(group,label,g.percent===null||g.beforePercent===null?'未判定':g.beforePercent.toFixed(1)+'% → '+g.percent.toFixed(1)+'%'+(g.partial?'（不完全）':''),g.kind==='danger');
      if(g.percent!==null&&g.beforePercent!==null){
@@ -92,6 +92,7 @@
       const amount=document.createElement('p');amount.className='note';amount.textContent=money(g.used)+' / '+money(g.budget)+' ｜ '+(g.over>0?(g.partial?'確認済み分だけで超過 ':'超過 ')+money(g.over):g.remaining===null?'残り予算は未判定':'残り '+money(g.remaining));group.append(amount);
      }focus.append(group);
     }
+    if(result.themeBreakdown?.length>1){const d=document.createElement('details');const h=document.createElement('summary');h.textContent='全選択テーマのリスク（'+result.themeBreakdown.length+'件）';d.append(h);d.open=result.themeExceeds;for(const t of result.themeBreakdown){const used=t.risk+result.newRisk;row(d,t.name,money(used)+' / '+money(result.themeBudget),used>result.themeBudget);}focus.append(d);}
     if(data.direction!=='cash')row(focus,'信用維持率（参考）',margin.valid?margin.after.toFixed(2)+'%':'未判定',!margin.valid||margin.warningLevel!=='hypothetical-only');
     for(const issue of model.issues.slice(1)){const item=document.createElement('p');item.className='note';item.dataset.kind=issue.kind;item.textContent='追加確認：'+issue.title+' ／ '+issue.next;focus.append(item);}
     const cap=PretradeAdjust.gapCap(result,data.qty,gap);
@@ -126,7 +127,7 @@
   }
   for(const b of form.querySelectorAll('[data-direction-pick]'))b.setAttribute('aria-pressed',String(b.dataset.directionPick===data.direction));
   for(const b of form.querySelectorAll('[data-qty-pick]'))b.setAttribute('aria-pressed',String(b.dataset.qtyPick===data.qty));
-  for(const b of form.querySelectorAll('[data-theme-pick]'))b.setAttribute('aria-pressed',String(b.dataset.themePick===data.theme));
+  for(const b of form.querySelectorAll('[data-theme-pick]'))b.setAttribute('aria-pressed',String(ThemeCore.list(data.theme).includes(b.dataset.themePick)));
   const mini=byId('pretradeMiniStatus');
   if(mini){
    mini.hidden=ready;
@@ -229,19 +230,19 @@
   const candidates=PretradeQuick.themeCandidates(data.securityCode,state.positions,data.account);
   const key=JSON.stringify([candidates,data.theme]);if(box.dataset.renderKey===key)return;box.dataset.renderKey=key;box.replaceChildren();
   for(const theme of candidates){
-   const b=document.createElement('button');b.type='button';b.dataset.themePick=theme;b.textContent=theme;b.setAttribute('aria-pressed',String(theme===data.theme));box.append(b);
+   const b=document.createElement('button');b.type='button';b.dataset.themePick=theme;b.textContent=theme;b.setAttribute('aria-pressed',String(ThemeCore.list(data.theme).includes(theme)));box.append(b);
   }
  }
  function refreshThemes(state,accountId){
    const hints=byId('pretradeThemes');if(!hints)return;
    hints.replaceChildren();
    const standard=["半導体","AI・生成AI","データセンター","光通信","電線","防衛","宇宙","造船","重工","ロボット・FA","自動車","EV・電池","電力・原子力","再生可能エネルギー","資源・エネルギー","商社","銀行","保険","証券・金融","建設・インフラ","不動産・REIT","通信","IT・SaaS","サイバーセキュリティ","ゲーム・IP","医薬・バイオ","医療機器","食品","小売・外食","インバウンド","運輸・物流","化学・素材","鉄鋼・非鉄","IPO・新興","高配当","その他"];
-   const registered=state.positions.filter(p=>p.account===accountId).map(p=>String(p.theme||'').trim()).filter(Boolean);
+   const registered=state.positions.filter(p=>p.account===accountId).flatMap(p=>ThemeCore.list(p.theme));
    const themes=[...new Set([...standard,...registered])].filter(x=>x!=='__custom__');
    const picker=byId('pretradeThemePicker');if(!picker)return;
    picker.replaceChildren(new Option('テーマを選択',''));
    for(const theme of themes){hints.append(new Option(theme,theme));picker.append(new Option(theme,theme));}
-   picker.append(new Option('＋ 新しいテーマ','__custom__'));
+   picker.append(new Option('＋ 新しいテーマ','__custom__'));const add=byId('pretradeAddTheme');add.replaceChildren(new Option('関連テーマを追加',''));for(const theme of themes)add.append(new Option(theme,theme));
 
  }
  function refreshQuantities(){
@@ -255,6 +256,7 @@
   for(const [field,id,customId] of [['theme','pretradeThemePicker','pretradeCustomTheme'],['qty','pretradeQtyPicker','pretradeCustomQty']]){
    const picker=byId(id),custom=byId(customId);if(!picker||!custom)continue;
    const value=String(data[field]||'');
+   if(field==='theme'){const tags=ThemeCore.list(value);const summary=byId('pretradeSelectedThemes');summary.replaceChildren();for(const tag of tags){const b=document.createElement('button');b.type='button';b.textContent=tag+' ×';b.setAttribute('aria-label',tag+'を解除');b.onclick=()=>{form.elements.namedItem('theme').value=tags.filter(x=>x!==tag).join('、');calculate();};summary.append(b);}if(tags.length>1){picker.value='';custom.hidden=true;continue;}}
    if(value){picker.value=[...picker.options].some(o=>o.value===value&&value!=='__custom__')?value:'__custom__';}
    else if(picker.value!=='__custom__'||custom.hidden)picker.value='';
    custom.hidden=picker.value!=='__custom__';
@@ -264,11 +266,12 @@
   const picker=byId(id),custom=byId(customId);
   picker?.addEventListener('change',()=>{
    const input=form.elements.namedItem(field),isCustom=picker.value==='__custom__';
-   input.value=isCustom?'':picker.value;custom.hidden=!isCustom;
+   input.value=isCustom?(field==='theme'?input.value:''):picker.value;custom.hidden=!isCustom;
    if(inputStarted===null)inputStarted=stamp();
    calculate();if(isCustom)input.focus();
   });
  }
+ byId('pretradeAddTheme').addEventListener('change',()=>{const picker=byId('pretradeAddTheme'),field=form.elements.namedItem('theme');if(picker.value)field.value=ThemeCore.list([field.value,picker.value].filter(Boolean).join('、')).join('、');picker.value='';calculate();});
  form.elements.namedItem('lotSize')?.addEventListener('change',()=>{refreshQuantities();calculate();});
  refreshQuantities();
  form.elements.namedItem('account')?.addEventListener('change',()=>{
@@ -305,7 +308,7 @@
   for(const [key,name] of picks){if(b.dataset[key]!==undefined){
    const field=form.elements.namedItem(name);
    if(name==='direction'&&field.value!==b.dataset[key])form.elements.namedItem('stop').value='';
-   field.value=b.dataset[key];if(inputStarted===null)inputStarted=stamp();calculate();return;
+   if(name==='theme'){const tags=ThemeCore.list(field.value),tag=b.dataset[key];field.value=(tags.includes(tag)?tags.filter(t=>t!==tag):[...tags,tag]).join('、');}else field.value=b.dataset[key];if(inputStarted===null)inputStarted=stamp();calculate();return;
   }}
  });
  form.elements.namedItem('direction')?.addEventListener('change',()=>{form.elements.namedItem('stop').value='';calculate();});

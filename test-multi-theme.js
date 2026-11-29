@@ -1,0 +1,10 @@
+'use strict';
+const A=require('node:assert/strict'),T=require('./theme-core'),P=require('./pretrade-core'),F=require('./portfolio-core'),D=require('./dashboard-core'),J=require('./pretrade-adjust');
+const now=Date.now(),updatedAt=new Date(now).toISOString(),accounts=[{id:'a',equity:1000000,limit:10,themeLimit:5}];
+const positions=[{id:'1',account:'a',kind:'cash',entry:1000,current:1000,stop:900,qty:200,theme:'AI、光通信、AI',updatedAt},{id:'2',account:'a',kind:'cash',entry:1000,current:1000,stop:900,qty:100,theme:'光通信',updatedAt}];
+A.deepEqual(T.list('AI、光通信、AI'),['AI','光通信']);
+const r=P.assess(accounts,positions,{account:'a',direction:'cash',entry:1000,stop:900,qty:300,theme:'AI、光通信',lotSize:100},now);
+A.equal(r.existingRisk,30000);A.equal(r.themeRisk,30000);A.equal(r.limitingTheme,'光通信');A.equal(r.themeUpperQty,200);A.equal(r.themeExceeds,true);A.equal(r.total,60000);A.equal(J.gapCap(r,300,{loss:60000}),100);
+const f=F.summarize(positions,1000000,10);A.equal(f.risk,30000);A.equal(f.themes.get('AI').risk,20000);A.equal(f.themes.get('光通信').risk,30000);
+const d=D.calculate(accounts,positions);A.equal(d.totalRisk,30000);A.equal(d.themes.find(x=>x.name==='光通信').risk,30000);A.equal(d.themes.find(x=>x.name==='AI').risk,20000);
+console.log('PASS multi-theme risk and concentration checks');
