@@ -90,6 +90,21 @@
     }
     if(data.direction!=='cash')row(focus,'信用維持率（参考）',margin.valid?margin.after.toFixed(2)+'%':'未判定',!margin.valid||margin.warningLevel!=='hypothetical-only');
     for(const issue of model.issues.slice(1)){const item=document.createElement('p');item.className='note';item.dataset.kind=issue.kind;item.textContent='追加確認：'+issue.title;focus.append(item);}
+    const alternatives=PretradeAdjust.scenarios(result,data.qty,gap);
+    if(alternatives.length>1){
+     const panel=document.createElement('div');panel.className='risk-scenarios';
+     const heading=document.createElement('h3');heading.textContent='株数を減らした場合';panel.append(heading);
+     const table=document.createElement('table'),head=document.createElement('thead'),body=document.createElement('tbody'),hr=document.createElement('tr');
+     for(const label of ['株数','撤退損失','口座 / テーマ','急落損失']){const th=document.createElement('th');th.scope='col';th.textContent=label;hr.append(th);}head.append(hr);table.append(head,body);
+     for(const s of alternatives){
+      const tr=document.createElement('tr');if(s.current)tr.dataset.current='true';
+      const values=[s.qty.toLocaleString('ja-JP')+'株',money(s.loss),s.account.toFixed(0)+'% / '+s.theme.toFixed(0)+'%',money(s.gapLoss)];
+      values.forEach((value,i)=>{const td=document.createElement('td');
+       if(i===0&&!s.current){const button=document.createElement('button');button.type='button';button.textContent=value;button.setAttribute('aria-label',value+'で再計算');button.addEventListener('click',()=>{form.elements.namedItem('qty').value=String(s.qty);discardBrokerConfirmation();calculate();});td.append(button);}else td.textContent=value+(i===0?'（現在）':'');
+       if((i===2&&s.over)||(i===3&&s.gapOver))td.className='warn';tr.append(td);});body.append(tr);
+     }panel.append(table);
+     const disclaimer=document.createElement('p');disclaimer.className='note';disclaimer.textContent='株数をタップして再試算。損失予算のみ比較し、信用余力・維持率は各再試算で別途確認。赤字は予算超過。';panel.append(disclaimer);focus.append(panel);
+    }
     const note=document.createElement('p');note.className='note';note.textContent='灰色は既存、色付きは追加注文。100%は損失予算上限。急落は今回の注文のみ追加逆行、既存建玉は通常撤退損失で計算。発注可否ではありません。';focus.append(note);
 
    }
