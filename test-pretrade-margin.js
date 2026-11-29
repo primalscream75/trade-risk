@@ -29,4 +29,10 @@ ok(!M.calculate(a,[{...p,updatedAt:new Date(now+600000).toISOString()}],order,no
 ok(!M.calculate({...a,reconciledAt:new Date(now-180000).toISOString()},[p],order,now).valid,'reconciled before position update excluded');
 ok(!M.calculate(a,[{...p,account:'b'}],order,now).valid,'other account does not authorize');
 ok(M.calculate(a,[p,{...p,account:'b'}],order,now).valid,'other account excluded from denominator');
+ok(x.warningLevel==='below-maintenance','below 20% model flagged distinctly');
+let mid=M.calculate({...a,margin:{...a.margin,effective:396000}},[p],order,now);
+ok(mid.valid&&mid.warningLevel==='new-order-recheck','between 20 and 31% requires new-order recheck');
+let high=M.calculate({...a,margin:{...a.margin,effective:464000}},[p],order,now);
+ok(high.valid&&high.warningLevel==='hypothetical-only','above 31% still cannot approve order');
+ok(high.note.includes('31%'),'official new-order condition clearly distinguished');
 console.log('PASS '+n+' guarded margin impact scenario checks');
