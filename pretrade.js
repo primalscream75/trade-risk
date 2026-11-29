@@ -30,8 +30,9 @@
  function refreshAccounts(){
   const state=window.TradeRiskPortfolio?.snapshot?.();if(!state)return;
   const box=form.elements.namedItem('account'),before=box.value;box.replaceChildren();
+  const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='口座を選択してください';box.append(placeholder);
   for(const a of state.accounts){const o=document.createElement('option');o.value=a.id;o.textContent=a.name;box.append(o);}
-  if(state.accounts.some(a=>a.id===before))box.value=before;
+  box.value=state.accounts.some(a=>a.id===before)?before:'';
   refreshThemes(state,box.value);
   // The underlying broker snapshot may have changed: discard prior human confirmation.
   const rate=form.elements.namedItem('sbiDisplayedRate'),confirmed=form.elements.namedItem('sbiConfirmed');
