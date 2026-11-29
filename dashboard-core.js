@@ -1,5 +1,5 @@
 'use strict';
-const ThemeTags=typeof module!=='undefined'?require('./theme-core'):ThemeCore;
+const DashboardThemeTags=typeof module!=='undefined'?require('./theme-core'):ThemeCore;
 /* Pure calculations. No persisted data is changed. */
 const RiskDashboard = (() => {
   const finitePositive=x=>Number.isFinite(x)&&x>0;
@@ -22,7 +22,7 @@ const RiskDashboard = (() => {
         const unrealized=(current-entry)*qty*direction;
         row.unrealized+=unrealized;totalUnrealized+=unrealized;
         if(credit){row.credit+=val;row.creditStress+=loss;totalCredit+=val;totalCreditStress+=loss;creditPrincipal+=entry*qty;}
-        const tags=ThemeTags.list(p.theme||'未分類');
+        const tags=DashboardThemeTags.list(p.theme||'未分類');
         const ts=(tags.length?tags:['未分類']).map(theme=>{if(!themeMap.has(theme))themeMap.set(theme,{name:theme,gross:0,risk:0,missing:0,breached:0,count:0,stress:0});const t=themeMap.get(theme);t.gross+=val;t.count++;t.stress+=loss;return t;});
         const sign=direction;
         if(!finitePositive(stop)){missing++;row.missing++;ts.forEach(t=>t.missing++);continue;}

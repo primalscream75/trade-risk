@@ -1,5 +1,5 @@
 'use strict';
-const ThemeTags=typeof module!=='undefined'?require('./theme-core'):ThemeCore;
+const PretradeThemeTags=typeof module!=='undefined'?require('./theme-core'):ThemeCore;
 /* Pre-trade risk budget calculator. No advice, broker margin confirmation or live data. */
 const PretradeCore=(()=>{
  const finitePositive=v=>Number.isFinite(v)&&v>0;
@@ -13,7 +13,7 @@ const PretradeCore=(()=>{
   if(!a)return {status:'unavailable',reasons:['取引口座を選択してください']};
   const entry=numeric(order.entry),stop=numeric(order.stop),qty=numeric(order.qty);
   const direction=order.direction,theme=String(order.theme||'').trim(),lotSize=numeric(order.lotSize??100),shock=numeric(order.shock??10);
-  const selectedThemes=ThemeTags.list(theme),themeRisks=new Map(selectedThemes.map(t=>[t,0]));
+  const selectedThemes=PretradeThemeTags.list(theme),themeRisks=new Map(selectedThemes.map(t=>[t,0]));
   const reasons=[];
   const validOrder=finitePositive(entry)&&finitePositive(stop)&&positiveInt(qty)&&['long','short','cash'].includes(direction)&&(direction==='short'?stop>entry:stop<entry);
   if(!validOrder)reasons.push('新規注文の価格・株数・撤退方向を確認してください');
@@ -54,7 +54,7 @@ const PretradeCore=(()=>{
    if(!finitePositive(exit)||!finitePositive(distance)){missing++;continue;}
    const r=distance*n;
    existingRisk+=r;
-   for(const tag of ThemeTags.list(p.theme||'未分類'))if(themeRisks.has(tag))themeRisks.set(tag,themeRisks.get(tag)+r);
+   for(const tag of PretradeThemeTags.list(p.theme||'未分類'))if(themeRisks.has(tag))themeRisks.set(tag,themeRisks.get(tag)+r);
   }
   const themeBreakdown=[...themeRisks].map(([name,risk])=>({name,risk})).sort((a,b)=>b.risk-a.risk);themeRisk=themeBreakdown[0]?.risk||0;
   if(missing)reasons.push('既存建玉の撤退価格が未設定・突破済み・不正：'+missing+'件');

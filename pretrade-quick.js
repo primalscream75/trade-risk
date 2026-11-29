@@ -1,5 +1,5 @@
 'use strict';
-const ThemeTags=typeof module!=='undefined'?require('./theme-core'):ThemeCore;
+const QuickThemeTags=typeof module!=='undefined'?require('./theme-core'):ThemeCore;
 /* Pure quick-entry functions; never silently carry a previous order into a new trade. */
 const PretradeQuick=(()=>{
  const n=v=>typeof v==='string'&&v.trim()===''?NaN:Number(v);
@@ -17,7 +17,7 @@ const PretradeQuick=(()=>{
  const code=v=>String(v||'').normalize('NFKC').trim().toUpperCase();
  function themeCandidates(raw,positions,account){
   const c=code(raw);if(!/^(\d{4}|\d{3}[A-Z])$/.test(c))return [];
-  const own=(positions||[]).filter(p=>p.account===account&&code(p.code||String(p.name||'').match(/\[([0-9]{4}|[0-9]{3}[A-Z])\]/)?.[1])===c).flatMap(p=>ThemeTags.list(p.theme));
+  const own=(positions||[]).filter(p=>p.account===account&&code(p.code||String(p.name||'').match(/\[([0-9]{4}|[0-9]{3}[A-Z])\]/)?.[1])===c).flatMap(p=>QuickThemeTags.list(p.theme));
   return [...new Set([...own,...(known[c]||[])])];
  }
  const FOR_NEW_TRADE=['entry','qty','stop','theme','securityCode'];
