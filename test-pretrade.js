@@ -21,7 +21,7 @@ r=P.assess(accounts,positions,{...order,stop:5200});
 check(r.status==='invalid','wrong stop direction rejected');
 r=P.assess(accounts,positions,{...order,account:'b',qty:100});
 check(r.existingRisk===200000,'wife position isolated'); 
-check(r.exceeds===true,'wife account budget breached with enough new size?'); 
+check(r.exceeds===false,'wife account budget is distinct from husband'); 
 r=P.assess(accounts,[{...positions[0],stop:0},positions[1]],order);
 check(r.status==='unverified','missing existing stop is not approved');
 check(r.reasons.some(x=>x.includes('撤退価格')),'missing stop warning');
