@@ -12,4 +12,12 @@ rows=D.merge([{...a('wife',200,'a'),current:''},a('wife',200,'b')]);t(rows[0].cu
 rows=D.merge([a('wife',200,'a'),{...a('wife',200,'b'),entry:4900,current:5200}]);t(rows[0].conflicts.includes('entry')&&rows[0].conflicts.includes('current'),'two conflicts');
 D.resolve(rows[0],'entry');t(rows[0].conflicts.includes('current'),'editing one metric preserves other');
 t(D.merge([]).length===0,'empty inputs');
+rows=D.merge([{...a('wife',200,'lotA'),lotKey:'2026-A'},{...a('wife',300,'lotB'),lotKey:'2026-B'}]);
+t(rows.length===2,'explicit distinct lots are not silently combined');
+t(rows.every(x=>!x.conflicts.length),'different lots are not numeric conflicts');
+rows=D.merge([{...a('wife',200,'aggregate'),lotKey:''},{...a('wife',300,'detail'),lotKey:'2026-B'}]);
+t(rows.length===2,'aggregate and detail OCR candidate rows preserved');
+t(rows.every(x=>x.warnings.some(w=>w.includes('二重登録'))),'mixed aggregate/detail receives blocking safety warning');
+rows=D.merge([{...a('wife',200,'A'),lotKey:'2026-A'},{...a('wife',210,'B'),lotKey:'2026-A'}]);
+t(rows.length===1&&rows[0].conflicts.includes('qty'),'same lot numeric disagreement still flagged');
 console.log('PASS '+n+' OCR draft safety assertions');
