@@ -66,6 +66,10 @@ async function scenario(engine,name,url,width=390){
   assert.ok(headline.includes('損失予算内'),name+' budget result '+headline);
   assert.ok((await page.locator('#pretradeResult').innerText()).includes('15,000円'),'new-order risk correct');
   assert.ok((await page.locator('#pretradeMiniStatus').innerText()).includes('15,000円'),name+' live risk appears next to entry controls');
+  await page.locator('#pretradeQtyPicker').selectOption('1000');
+  assert.ok(await page.locator('#pretradeFocus .risk-scenarios').isVisible(),'quantity comparison visible');
+  await page.getByRole('button',{name:'800株で再計算',exact:true}).click();
+  assert.equal(await page.locator('#pretradeQtyPicker').inputValue(),'800','comparison updates picker');
   await page.locator('#pretradeQtyPicker').selectOption('600');
   assert.ok((await page.locator('#pretradeResult h3').innerText()).includes('損失予算を超過'),name+' theme cap exceeded');
   const reduce=page.getByRole('button',{name:/予定株数を500株に変更して再計算/});
