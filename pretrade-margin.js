@@ -4,7 +4,7 @@
  */
 const PretradeMargin=(()=>{
  const valid=x=>typeof x==='number'&&Number.isFinite(x);
- const numeric=v=>typeof v==='string'&&v.trim()===''?NaN:Number(v);
+ const numeric=v=>v==null||(typeof v==='string'&&!v.trim())?NaN:Number(v);
  const stamp=x=>typeof x==='string'&&Number.isFinite(Date.parse(x))?Date.parse(x):null;
  function calculate(account,positions,order,now=Date.now()){
   const unavailable=reason=>({valid:false,reason});
@@ -15,7 +15,7 @@ const PretradeMargin=(()=>{
   const credit=positions.filter(p=>p.account===account.id&&(p.kind==='long'||p.kind==='short'));
   if(!credit.length)return unavailable('既存の信用建玉情報がありません。SBIの信用建玉と保証金を確認してください');
   const m=account.margin;
-  if(!m||!valid(Number(m.effective))||!valid(Number(m.principal))||Number(m.principal)<=0||!valid(Number(m.collateral))||Number(m.collateral)<0||!valid(Number(m.threshold))||Number(m.threshold)<=0||Number(m.threshold)>100)return unavailable('保証金の金額・追証基準が未入力または不正です');
+  if(!m||!valid(numeric(m.effective))||!valid(numeric(m.principal))||Number(m.principal)<=0||!valid(numeric(m.collateral))||Number(m.collateral)<0||!valid(numeric(m.threshold))||Number(m.threshold)<=0||Number(m.threshold)>100)return unavailable('保証金の金額・追証基準が未入力または不正です');
   const basis=credit.reduce((n,p)=>n+Number(p.entry)*Number(p.qty),0);
   if(credit.some(p=>!valid(Number(p.entry))||Number(p.entry)<=0||!valid(Number(p.current))||Number(p.current)<=0||!Number.isSafeInteger(Number(p.qty))||Number(p.qty)<=0))return unavailable('登録済み信用建玉に不正な価格・株数があります');
   if(Math.abs(basis-Number(m.principal))>Math.max(1,Number(m.principal)*.001))return unavailable('登録済み信用建玉代金が保証金画面と一致しません');
@@ -32,14 +32,17 @@ const PretradeMargin=(()=>{
   const collateralShock=numeric(order.collateralShock??0);
   if(!valid(collateralShock)||collateralShock<0||collateralShock>100)return unavailable('担保逆行率が不正です');
   const before=Number(m.effective)/Number(m.principal)*100;
-  const existingCreditStress=credit.reduce((n,p)=>n+Number(p.current)*Number(p.qty)*shock/100,0);
+  const existingLongExposure=credit.filter(p=>p.kind==='long').reduce((n,p)=>n+Number(p.current)*Number(p.qty),0);
+  const existingShortExposure=credit.filter(p=>p.kind==='short').reduce((n,p)=>n+Number(p.current)*Number(p.qty),0);
+  const existingCreditStress=(existingLongExposure+existingShortExposure)*shock/100;
   const newPositionStress=entry*qty*shock/100;
   const collateralLoss=Number(m.collateral)*collateralShock/100;
   const modeledPrincipal=Number(m.principal)+entry*qty;
   const modeledEffective=Number(m.effective)-existingCreditStress-newPositionStress-collateralLoss;
   const after=modeledEffective/modeledPrincipal*100;
-  const warningLevel=after<Number(m.threshold)?'below-maintenance':after<=31?'new-order-recheck':'hypothetical-only';
-  return {valid:true,before,after,modeledPrincipal,modeledEffective,existingCreditStress,newPositionStress,collateralLoss,warningLevel,
+  const warningLevel=after<=Number(m.threshold)?'below-maintenance':after<=31?'new-order-recheck':'hypothetical-only';
+  if(![before,after,modeledPrincipal,modeledEffective].every(Number.isFinite))return unavailable('試算値が計算範囲を超えています');
+  return {valid:true,before,after,existingLongExposure,existingShortExposure,newExposure:entry*qty,baselineEffective:Number(m.effective),modeledPrincipal,modeledEffective,existingCreditStress,newPositionStress,collateralLoss,warningLevel,
    belowThreshold:after<=Number(m.threshold),threshold:Number(m.threshold),
    modeledGap:Math.max(0,modeledPrincipal*Number(m.threshold)/100-modeledEffective),
    note:'独自の単純仮定：新規建代金を分母に加算、信用建玉と担保の下落を保証金から控除。SBIの「翌営業日基準」、31%超の信用建余力判定、新規必要保証金・入出金・受渡・規制・SBI独自条件は反映していません。追証額や新規建可能額の予測ではありません。'};
