@@ -17,3 +17,10 @@ console.log('SBI ROI parsing tests passed');
 
 // Regression: derive display price from quantity and market value, never invent entry price.
 {const r=S.mergeStructured([{name:"qty",view:"quantity",rows:[{left:"フジクラ 5803 買建",middle:"4,700株",right:"13,326,850円"}]}]).positions[0]; A.equal(r.current,2835.5);A.equal(r.entry,undefined); A.ok(r.warnings.some(x=>x.includes("評価額÷株数")));}
+
+// Expanded watchlist: code recognition is still only a draft, not verified identity.
+for(const code of ['6857','8035','6920','6146','6526','5801','5802','7012','6501','6503','7203','8306','8316','8411','9984','9432','9433']){
+ A.equal(S.identify(code+' 買建/特定').code,code);
+ A.equal(S.identify(code+' 売建/特定').kind,'short');
+}
+A.equal(S.identify('9999 買建/特定'),null);
