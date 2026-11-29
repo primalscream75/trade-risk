@@ -45,4 +45,13 @@ r=P.assess(accounts,positions,{...order,shock:110});check(r.status==='invalid','
 r=P.assess(accounts,[{...positions[0],stop:0},positions[1]],order);check(r.upperQty!==null&&r.status==='unverified','missing existing stop must not be labelled safe');
 r=P.assess(accounts,positions,{...order,shock:''});check(r.status==='invalid','blank shock is not zero percent');
 r=P.assess(accounts,positions,{...order,qty:' '});check(r.status==='invalid','blank quantity is invalid');
+const lotBase={...positions[0],name:'フジクラ [5803]',code:'5803'};
+r=P.assess(accounts,[{...lotBase,id:'aggregate'},{...lotBase,id:'detail',lotKey:'2026-A'},positions[1]],{...order,qty:100});
+check(r.status==='unverified'&&r.reasons.some(x=>x.includes('二重計上')),'existing aggregate plus detail invalidates safe verdict');
+r=P.assess(accounts,[{...lotBase,id:'a1',lotKey:'2026-A'},{...lotBase,id:'a2',lotKey:'2026-B'},positions[1]],{...order,qty:100});
+check(r.status==='within-budget','different lots with unique lot IDs supported');
+r=P.assess(accounts,[{...lotBase,id:'a1',lotKey:'2026-A'},{...lotBase,id:'a2',lotKey:'2026-A'},positions[1]],{...order,qty:100});
+check(r.status==='unverified'&&r.reasons.some(x=>x.includes('重複')),'duplicate detailed lot ID stops approval');
+r=P.assess(accounts,[{...lotBase,id:'same',lotKey:'2026-A'},{...lotBase,id:'same',lotKey:'2026-B'},positions[1]],{...order,qty:100});
+check(r.status==='unverified','duplicate stored internal IDs stop approval');
 console.log('PASS '+n+' pretrade risk checks');
