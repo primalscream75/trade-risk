@@ -41,6 +41,21 @@ const LotCore=(()=>{
   }
   return {operations,issues};
  }
- return {plan,code,lot};
+ function manualIssue(existing,item,editingId=null){
+  if(!Array.isArray(existing))return '既存建玉データを確認してください';
+  const same=existing.filter(p=>p.id!==editingId&&p.account===item.account&&p.kind===item.kind&&(
+   (code(item)&&code(p)&&code(item)===code(p))||
+   (String(p.name||'').trim().normalize('NFKC')===String(item.name||'').trim().normalize('NFKC'))
+  ));
+  if(!same.length)return null;
+  const itemLot=lot(item);
+  if(!itemLot){
+   return '同じ口座・銘柄・売買区分の建玉があります。二重登録を避けるため明細IDを確認してください';
+  }
+  if(same.some(p=>!lot(p)))return '同銘柄の集約建玉が既にあります。明細を追加すると二重計上になります';
+  if(same.some(p=>lot(p)===itemLot))return '同じ建日・明細IDの建玉が既にあります。既存行を編集してください';
+  return null;
+ }
+ return {plan,code,lot,manualIssue};
 })();
 if(typeof module!=='undefined')module.exports=LotCore;
