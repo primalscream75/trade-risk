@@ -11,7 +11,7 @@ for(const file of cached){check(fs.existsSync(path.join(__dirname,file)),'PWA li
 check(src.indexOf('sbi-cash.js')<src.indexOf('sbi-image-ocr.js'),'cash parser loads before OCR');
 check(src.indexOf('portfolio.js')<src.indexOf('import.js'),'portfolio API initialized before import');
 check(html.includes('id="qualityReport"'),'quality report panel exists');
-check(service.includes('trade-risk-v1110rc1'),'fresh PWA cache version');
+check(service.includes('trade-risk-v1120rc1'),'fresh PWA cache version');
 check(html.includes('name="sbiDisplayedRate"'),'manual SBI ratio form');
 check(html.includes('name="sbiRateBasis"'),'rate-type selector exists');
 check(html.includes('id="pretradeDetailsContent"'),'detail panel exists');
