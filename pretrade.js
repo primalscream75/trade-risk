@@ -7,6 +7,10 @@
  const row=(parent,k,v,warn=false)=>{const e=document.createElement('div');e.className='metric';const l=document.createElement('span'),b=document.createElement('b');l.textContent=k;b.textContent=v;if(warn)b.className='warn';e.append(l,b);parent.append(e);};
  function refreshAccounts(){
   const state=window.TradeRiskPortfolio?.snapshot?.();if(!state)return;
+  const hints=byId('pretradeThemes');if(hints){hints.replaceChildren();
+   const themes=[...new Set(state.positions.map(p=>String(p.theme||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ja'));
+   for(const theme of themes){const option=document.createElement('option');option.value=theme;hints.append(option);}
+  }
   const box=form.elements.namedItem('account'),before=box.value;box.replaceChildren();
   for(const a of state.accounts){const o=document.createElement('option');o.value=a.id;o.textContent=a.name;box.append(o);}
   if(state.accounts.some(a=>a.id===before))box.value=before;
