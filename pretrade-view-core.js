@@ -31,9 +31,15 @@ const PretradeView=(()=>{
   if(!Number.isFinite(percent))return {kind:'unknown',percent:null,width:0};
   return {kind:percent>100?'danger':!complete?'unknown':percent>=80?'caution':'neutral',percent,width:Math.min(100,percent),used,budget,partial:!complete};
  }
+ function comparison(existing,added,budget,complete){
+  const before=gauge(existing,budget,complete);
+  const after=gauge(Number.isFinite(existing)&&existing>=0&&Number.isFinite(added)&&added>=0?existing+added:null,budget,complete);
+  if(before.percent===null||after.percent===null)return {...after,beforePercent:null,addedWidth:0,beforeWidth:0,remaining:null,over:null};
+  return {...after,beforePercent:before.percent,beforeWidth:before.width,addedWidth:Math.max(0,after.width-before.width),increase:after.percent-before.percent,remaining:complete?Math.max(0,budget-after.used):null,over:Math.max(0,after.used-budget)};
+ }
  function focus(r,m,g,direction){
-  const account=gauge(r.total,r.budget,r.complete);
-  const theme=gauge(Number.isFinite(r.themeRisk)&&Number.isFinite(r.newRisk)?r.themeRisk+r.newRisk:null,r.themeBudget,r.complete);
+  const account=comparison(r.existingRisk,r.newRisk,r.budget,r.complete);
+  const theme=comparison(r.themeRisk,r.newRisk,r.themeBudget,r.complete);
   const gapAccount=g&&Number.isFinite(r.existingRisk)?gauge(r.existingRisk+g.loss,r.budget,r.complete):null;
   const gapTheme=g&&Number.isFinite(r.themeRisk)?gauge(r.themeRisk+g.loss,r.themeBudget,r.complete):null;
   const issues=[];
@@ -47,6 +53,6 @@ const PretradeView=(()=>{
   if(account.kind==='caution'||theme.kind==='caution')issues.push({kind:'caution',title:'損失予算の残りが少ない',next:'追加建玉の余地を確認'});
   return {account,theme,gapAccount,gapTheme,issues,top:issues[0]||{kind:'neutral',title:'登録条件による参考試算',next:'証券会社の注文条件を確認'}};
  }
- return {summarize,metrics,gauge,focus};
+ return {summarize,metrics,gauge,comparison,focus};
 })();
 if(typeof module!=='undefined')module.exports=PretradeView;
