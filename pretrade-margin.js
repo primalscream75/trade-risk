@@ -4,12 +4,13 @@
  */
 const PretradeMargin=(()=>{
  const valid=x=>typeof x==='number'&&Number.isFinite(x);
+ const numeric=v=>typeof v==='string'&&v.trim()===''?NaN:Number(v);
  const stamp=x=>typeof x==='string'&&Number.isFinite(Date.parse(x))?Date.parse(x):null;
  function calculate(account,positions,order,now=Date.now()){
   const unavailable=reason=>({valid:false,reason});
   if(!account)return unavailable('取引口座が未選択です');
   if(!['long','short'].includes(order.direction))return unavailable('現物注文は信用維持率の新規建玉試算の対象外です');
-  const entry=Number(order.entry),qty=Number(order.qty),shock=Number(order.shock);
+  const entry=numeric(order.entry),qty=numeric(order.qty),shock=numeric(order.shock);
   if(!valid(entry)||entry<=0||!Number.isSafeInteger(qty)||qty<=0||!valid(shock)||shock<0||shock>99)return unavailable('注文の価格・株数・逆行率が不正です');
   const credit=positions.filter(p=>p.account===account.id&&(p.kind==='long'||p.kind==='short'));
   if(!credit.length)return unavailable('既存の信用建玉情報がありません。SBIの信用建玉と保証金を確認してください');
@@ -23,7 +24,7 @@ const PretradeMargin=(()=>{
   if(!reconciled||reconciled>now+300000)return unavailable('SBI信用建玉の全件照合時刻が確認できません');
   const bad=credit.some(p=>{const d=stamp(p.updatedAt);return !d||d>now+300000||now-d>=86400000||reconciled<d;});
   if(bad)return unavailable('既存信用建玉の価格が古い、またはSBI全件照合後に変更されています');
-  const collateralShock=Number(order.collateralShock??0);
+  const collateralShock=numeric(order.collateralShock??0);
   if(!valid(collateralShock)||collateralShock<0||collateralShock>100)return unavailable('担保逆行率が不正です');
   const before=Number(m.effective)/Number(m.principal)*100;
   const existingCreditStress=credit.reduce((n,p)=>n+Number(p.current)*Number(p.qty)*shock/100,0);
