@@ -1,0 +1,66 @@
+'use strict';
+/* Mobile browser smoke test, uses synthetic data ONLY. Never accesses broker services. */
+const assert=require('node:assert/strict');
+const {chromium,webkit}=require('playwright');
+const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+const root=__dirname;
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json','.png':'image/png'};
+const server=http.createServer((req,res)=>{
+ const requested=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
+ const filename=path.resolve(root,'.'+requested);
+ if(!filename.startsWith(root+path.sep)&&filename!==root){res.writeHead(403).end();return;}
+ const file=filename===root?path.join(root,'index.html'):filename;
+ fs.readFile(file,(e,bytes)=>{if(e){res.writeHead(404).end();return;}res.writeHead(200,{'content-type':types[path.extname(file)]||'application/octet-stream'});res.end(bytes);});
+});
+const now=new Date().toISOString();
+const portfolio={accounts:[{id:'husband',name:'本人',equity:10000000,limit:2,themeLimit:1},{id:'wife',name:'妻',equity:10000000,limit:2,themeLimit:1}],positions:[
+ {id:'h1',account:'husband',code:'5803',name:'銘柄A',kind:'long',entry:5000,current:5100,qty:100,stop:4900,theme:'半導体',updatedAt:now},
+ {id:'w1',account:'wife',code:'7011',name:'銘柄B',kind:'long',entry:2000,current:2200,qty:100,stop:2100,theme:'防衛',updatedAt:now}
+]};
+let errors=[];
+async function scenario(engine,name,url){
+ const browser=await engine.launch({headless:true});
+ try{
+  const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true});
+  await context.addInitScript(data=>{
+   localStorage.setItem('trade-risk-portfolio-v1',JSON.stringify(data));
+   try{Object.defineProperty(navigator,'serviceWorker',{value:undefined,configurable:true});}catch{}
+  },portfolio);
+  const page=await context.newPage();
+  page.on('pageerror',e=>errors.push(name+': '+e.message));
+  await page.goto(url,{waitUntil:'load'});
+  await page.waitForSelector('#pretradeResult h3');
+  assert.equal(await page.locator('section#pretrade').isVisible(),true,'pretrade is startup screen');
+  assert.equal(await page.locator('section#home').isVisible(),false,'hidden tabs stay hidden');
+  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
+  assert.ok(overflow<=2,name+' horizontal overflow '+overflow);
+  await page.locator('input[name="theme"]').fill('半導体');
+  await page.locator('input[name="entry"]').fill('5000');
+  await page.locator('input[name="qty"]').fill('100');
+  await page.locator('[data-stop-percent="3"]').click();
+  assert.equal(await page.locator('input[name="stop"]').inputValue(),'4850','one-tap stop');
+  const headline=await page.locator('#pretradeResult h3').innerText();
+  assert.ok(headline.includes('損失予算内'),name+' budget result '+headline);
+  assert.ok((await page.locator('#pretradeResult').innerText()).includes('15,000円'),'new-order risk correct');
+  const screenshotDir=path.join(root,'mobile-artifacts');fs.mkdirSync(screenshotDir,{recursive:true});
+  await page.screenshot({path:path.join(screenshotDir,name+'-pretrade.png'),fullPage:true});
+  await page.locator('#pretradeNewOrder').click();
+  for(const field of ['entry','qty','stop','theme'])assert.equal(await page.locator('[name="'+field+'"]').inputValue(),'','next order clears '+field);
+  assert.equal(await page.locator('[name="account"]').inputValue(),'husband','account stays');
+  assert.equal(await page.locator('[name="direction"]').inputValue(),'long','direction stays');
+  await page.locator('[name="account"]').selectOption('wife');
+  const choices=await page.locator('#pretradeThemes option').evaluateAll(xs=>xs.map(x=>x.value));
+  assert.deepEqual(choices,['防衛'],'themes scoped to selected account');
+  await page.locator('[name="direction"]').selectOption('short');
+  await page.locator('[name="entry"]').fill('5000');
+  await page.locator('[data-stop-percent="5"]').click();
+  assert.equal(await page.locator('[name="stop"]').inputValue(),'5250','sell stop above entry');
+  await page.locator('[data-tab="home"]').click();
+  assert.equal(await page.locator('section#home').isVisible(),true,'navigation to home works');
+  await page.locator('[data-tab="pretrade"]').click();
+  assert.equal(await page.locator('section#pretrade').isVisible(),true,'navigation back works');
+  console.log('PASS '+name+' 390px touch-screen browser scenario');
+  await context.close();
+ }finally{await browser.close();}
+}
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';try{await scenario(chromium,'chromium-mobile',url);await scenario(webkit,'webkit-mobile',url);assert.deepEqual(errors,[],'no unhandled JS page errors');console.log('PASS mobile smoke verification');}finally{server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
