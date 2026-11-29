@@ -72,7 +72,13 @@ const SbiImageOcr=(()=>{
   return [one,two].join('\n');
  }
  async function readPnlLine(worker,im,rect){return retryCell(worker,im,rect,'pnl');}
- async function parseFile(file,worker,progress){let im=await imageFrom(file);if(im.naturalWidth>=im.naturalHeight)throw Error('SBIの縦長スクリーンショットを選んでください');
+ async function parseFile(file,worker,progress,requestedView='auto'){let im=await imageFrom(file);if(im.naturalWidth>=im.naturalHeight)throw Error('SBIの縦長スクリーンショットを選んでください');
+   if(requestedView==='cash'){
+    await worker.setParameters({tessedit_pageseg_mode:'3',tessedit_char_whitelist:''});
+    const full=await worker.recognize(im),text=full.data.text||'';
+    if(!SbiCash.detect(text))throw Error('現物保有画面として判定できません。別の画像を選ぶかOCRテキストを確認してください');
+    return {name:file.name,view:'cash',text,rows:[],header:''};
+   }
    // First identify table type by header. If OCR misses header, inspect first numeric right cell.
    let head=await read(worker,im,SbiRoi.region('header'));
    let type=SbiRoi.detectView(head,'');let right0='';if(!type){right0=await read(worker,im,SbiRoi.region('right',0,'quantity'),true);type=SbiRoi.detectView('',right0);}
