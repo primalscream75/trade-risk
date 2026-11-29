@@ -26,6 +26,22 @@ const PretradeCore=(()=>{
   if(!themeBudgetValid)reasons.push('テーマ別の損失予算が未設定・不正です');
   const existing=positions.filter(p=>p.account===a.id);
   if(!existing.length)reasons.push('既存建玉が0件です。保有なしと確認できません');
+  const lotGroups=new Map(),seenIds=new Set();
+  let collision=false;
+  for(const p of existing){
+   if(p.id&&seenIds.has(p.id))collision=true;
+   if(p.id)seenIds.add(p.id);
+   const security=(String(p.code||'').trim()||String(p.name||'').match(/\\[([0-9]{4}|[0-9]{3}[A-Z])\\]/)?.[1]||String(p.name||'').trim()).normalize('NFKC').toUpperCase();
+   if(!security)continue;
+   const k=[p.account,security,p.kind].join('|'),g=lotGroups.get(k)||{aggregate:0,detail:new Set(),repeated:false};
+   const lot=String(p.lotKey||'').trim().normalize('NFKC');
+   if(!lot)g.aggregate++;
+   else {if(g.detail.has(lot))g.repeated=true;g.detail.add(lot);}
+   lotGroups.set(k,g);
+  }
+  for(const g of lotGroups.values())if(g.aggregate>1||g.repeated||(g.aggregate>0&&g.detail.size>0))collision=true;
+  if(collision)reasons.push('同一銘柄の集約・明細建玉または明細IDに重複があります。二重計上の可能性があるため要照合');
+
   let existingRisk=0,themeRisk=0,missing=0,stale=0;
   for(const p of existing){
    const current=Number(p.current),exit=Number(p.stop),n=Number(p.qty);
