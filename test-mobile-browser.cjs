@@ -61,7 +61,11 @@ async function scenario(engine,name,url,width=390){
   for(const field of ['entry','qty','stop','theme'])assert.equal(await page.locator('#pretradeForm [name="'+field+'"]').inputValue(),'','next order clears '+field);
   assert.equal(await page.locator('#pretradeForm [name="account"]').inputValue(),'husband','account stays');
   assert.equal(await page.locator('#pretradeForm [name="direction"]').inputValue(),'long','direction stays');
+  await page.locator('#pretradeForm [name="entry"]').fill('9999');
+  await page.locator('#pretradeForm [name="theme"]').fill('半導体');
   await page.locator('#pretradeForm [name="account"]').selectOption('wife');
+  assert.equal(await page.locator('#pretradeForm [name="entry"]').inputValue(),'','switch account clears draft price');
+  assert.equal(await page.locator('#pretradeForm [name="theme"]').inputValue(),'','switch account clears draft theme');
   const choices=await page.locator('#pretradeThemes option').evaluateAll(xs=>xs.map(x=>x.value));
   assert.deepEqual(choices,['防衛'],'themes scoped to selected account');
   await page.locator('#pretradeForm [name="direction"]').selectOption('short');
