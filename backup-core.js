@@ -2,7 +2,7 @@
 /* Portable backup and conservative validation; no network calls. */
 const BackupCore=(()=>{
  const PORTFOLIO_KEY='trade-risk-portfolio-v1';
- const SETTINGS_KEY='trade-risk-settings-v1';
+ const SETTINGS_KEY='trade-risk-v01';
  function check(s){
   if(!s||typeof s!=='object'||Array.isArray(s))throw Error('バックアップ形式が不正です');
   if(s.format!=='trade-risk-backup'||s.version!==1)throw Error('対応していないバックアップ形式です');
