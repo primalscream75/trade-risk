@@ -40,6 +40,12 @@ async function scenario(engine,name,url,width=390){
   await page.locator('#pretradeForm [name="account"]').selectOption('husband');
   await page.locator('#pretradeThemePicker').selectOption('半導体');
   assert.equal(await page.locator('#pretradeForm input[name="theme"]').inputValue(),'半導体','one tap registered theme');
+  assert.ok(await page.locator('#pretradeThemePicker option').count()>=38,'standard theme library plus custom choice');
+  await page.locator('#pretradeThemePicker').selectOption('__custom__');
+  assert.equal(await page.locator('#pretradeCustomTheme').isVisible(),true,'custom theme explicitly selected');
+  await page.locator('#pretradeForm [name="theme"]').fill('独自テーマ');
+  await page.locator('#pretradeThemePicker').selectOption('半導体');
+  assert.equal(await page.locator('#pretradeCustomTheme').isVisible(),false,'standard theme hides custom input');
   await page.locator('#pretradeForm input[name="entry"]').fill('5000');
   await page.locator('#pretradeQtyPicker').selectOption('100');
   assert.equal(await page.locator('#pretradeForm input[name="qty"]').inputValue(),'100','one tap quantity');
@@ -72,12 +78,12 @@ async function scenario(engine,name,url,width=390){
   assert.equal(await page.locator('#pretradeForm [name="account"]').inputValue(),'husband','account stays');
   assert.equal(await page.locator('#pretradeForm [name="direction"]').inputValue(),'long','direction stays');
   await page.locator('#pretradeForm [name="entry"]').fill('9999');
-  await page.locator('#pretradeForm [name="theme"]').fill('半導体');
+  await page.locator('#pretradeThemePicker').selectOption('半導体');
   await page.locator('#pretradeForm [name="account"]').selectOption('wife');
   assert.equal(await page.locator('#pretradeForm [name="entry"]').inputValue(),'','switch account clears draft price');
   assert.equal(await page.locator('#pretradeForm [name="theme"]').inputValue(),'','switch account clears draft theme');
   const choices=await page.locator('#pretradeThemes option').evaluateAll(xs=>xs.map(x=>x.value));
-  assert.deepEqual(choices,['防衛'],'themes scoped to selected account');
+  assert.ok(choices.includes('防衛')&&choices.includes('半導体')&&choices.includes('光通信'),'standard themes available for every account');
   await page.locator('[data-direction-pick="short"]').click();
   await page.locator('#pretradeForm [name="entry"]').fill('5000');
   await page.locator('[data-stop-percent="5"]').click();
