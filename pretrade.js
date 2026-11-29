@@ -94,6 +94,13 @@
     }
     if(data.direction!=='cash')row(focus,'信用維持率（参考）',margin.valid?margin.after.toFixed(2)+'%':'未判定',!margin.valid||margin.warningLevel!=='hypothetical-only');
     for(const issue of model.issues.slice(1)){const item=document.createElement('p');item.className='note';item.dataset.kind=issue.kind;item.textContent='追加確認：'+issue.title+' ／ '+issue.next;focus.append(item);}
+    const cap=PretradeAdjust.gapCap(result,data.qty,gap);
+    row(focus,'通常撤退の予算上限株数',result.complete&&Number.isFinite(result.upperQty)?result.upperQty.toLocaleString('ja-JP')+'株':'未判定');
+    row(focus,'急落仮定の予算上限株数',cap===null?'未判定':cap.toLocaleString('ja-JP')+'株',cap!==null&&cap<Number(data.qty));
+    if(cap!==null&&cap<Number(data.qty)){
+     const note=document.createElement('p');note.className='note warn';note.textContent=cap===0?'急落仮定では追加余地0株（損失予算のみ）':'急落仮定も考慮した損失予算上の株数です。発注推奨ではありません。';focus.append(note);
+     if(cap>0){const b=document.createElement('button');b.type='button';b.textContent=cap.toLocaleString('ja-JP')+'株で再計算';b.addEventListener('click',()=>{form.elements.namedItem('qty').value=String(cap);discardBrokerConfirmation();calculate();});focus.append(b);}
+    }
     const alternatives=PretradeAdjust.scenarios(result,data.qty,gap);
     if(alternatives.length>1){
      const panel=document.createElement('details');panel.className='risk-scenarios';panel.open=comparisonOpen||model.issues.some(issue=>issue.kind==='danger');
