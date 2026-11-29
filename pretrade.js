@@ -139,6 +139,11 @@
    for(const theme of themes){const option=document.createElement('option');option.value=theme;hints.append(option);}
  }
  form.elements.namedItem('account')?.addEventListener('change',()=>{
+   // Never carry a proposed order into a different brokerage account.
+   for(const name of PretradeQuick.FOR_NEW_TRADE){
+    const field=form.elements.namedItem(name);if(field)field.value='';
+   }
+   inputStarted=null;
    const rate=form.elements.namedItem('sbiDisplayedRate'),confirmed=form.elements.namedItem('sbiConfirmed');
    if(rate)rate.value='';
    if(confirmed)confirmed.checked=false;
