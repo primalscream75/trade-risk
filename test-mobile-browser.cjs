@@ -13,7 +13,7 @@ const server=http.createServer((req,res)=>{
  fs.readFile(file,(e,bytes)=>{if(e){res.writeHead(404).end();return;}res.writeHead(200,{'content-type':types[path.extname(file)]||'application/octet-stream'});res.end(bytes);});
 });
 const now=new Date().toISOString();
-const portfolio={accounts:[{id:'husband',name:'本人',equity:10000000,limit:2,themeLimit:1,reconciledAt:now},{id:'wife',name:'妻',equity:10000000,limit:2,themeLimit:1,reconciledAt:now}],positions:[
+const portfolio={accounts:[{id:'husband',name:'本人',equity:10000000,limit:2,themeLimit:1,reconciledAt:now,margin:{principal:500000,effective:300000,collateral:0,threshold:20},marginUpdatedAt:now,reconciliationEvidence:{source:'manual-comparison',verifiedAt:now,count:1,principal:500000}},{id:'wife',name:'妻',equity:10000000,limit:2,themeLimit:1,reconciledAt:now,margin:{principal:200000,effective:180000,collateral:0,threshold:20},marginUpdatedAt:now,reconciliationEvidence:{source:'manual-comparison',verifiedAt:now,count:1,principal:200000}}],positions:[
  {id:'h1',account:'husband',code:'5803',name:'銘柄A',kind:'long',entry:5000,current:5100,qty:100,stop:4900,theme:'半導体',updatedAt:now},
  {id:'w1',account:'wife',code:'7011',name:'銘柄B',kind:'long',entry:2000,current:2200,qty:100,stop:2100,theme:'防衛',updatedAt:now}
 ]};
