@@ -37,6 +37,13 @@ async function scenario(engine,name,url,width=390){
   for(const locator of [page.locator('[data-stop-percent="3"]'),page.locator('[data-tab="pretrade"]')]){
    const box=await locator.boundingBox();assert.ok(box&&box.height>=44,name+' critical touch target should be >=44px');
   }
+  await page.locator('#pretradeForm input[name="entry"]').fill('5000');
+  await page.locator('#pretradeQtyPicker').selectOption('100');
+  await page.locator('[data-stop-percent="3"]').click();
+  assert.ok((await page.locator('#pretradeFocus').innerText()).includes('15,000円'),'no account standalone loss');
+  assert.ok((await page.locator('#pretradeFocus').innerText()).includes('500,000円'),'standalone notional');
+  await page.locator('#pretradeForm [name="lossBudget"]').fill('50000');
+  assert.ok((await page.locator('#pretradeFocus').innerText()).includes('300株'),'standalone budget cap');
   await page.locator('#pretradeForm [name="account"]').selectOption('husband');
   await page.locator('#pretradeForm [name="securityCode"]').fill('5803');
   await page.locator('#pretradeThemeCandidates').getByRole('button',{name:'光通信',exact:true}).click();

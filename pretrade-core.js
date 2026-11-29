@@ -7,8 +7,27 @@ const PretradeCore=(()=>{
  const positiveInt=v=>Number.isSafeInteger(v)&&v>0;
  const time=v=>typeof v==='string'&&Number.isFinite(Date.parse(v))?Date.parse(v):null;
  const within=(x,limit)=>finitePositive(x)&&x<=limit;
+ function standalone(order){
+  const entry=numeric(order.entry),stop=numeric(order.stop),qty=numeric(order.qty),lotSize=numeric(order.lotSize??100),shock=numeric(order.shock??10),direction=order.direction;
+  const reasons=[];
+  const valid=finitePositive(entry)&&finitePositive(stop)&&positiveInt(qty)&&['long','short','cash'].includes(direction)&&(direction==='short'?stop>entry:stop<entry);
+  if(!valid)reasons.push('建値・株数・撤退方向を確認してください');
+  if(!positiveInt(lotSize)||qty%lotSize!==0)reasons.push('株数は売買単位の整数倍にしてください');
+  if(!Number.isFinite(shock)||shock<0||shock>99)reasons.push('逆行率は0〜99%で入力してください');
+  const notional=valid?entry*qty:null,newRisk=valid?Math.abs(entry-stop)*qty:null;
+  if(valid&&(!Number.isFinite(notional)||!Number.isFinite(newRisk)))reasons.push('金額が計算範囲を超えています');
+  const raw=order.lossBudget,hasBudget=raw!==undefined&&raw!==null&&String(raw).trim()!=='',lossBudget=hasBudget?numeric(raw):null;
+  if(hasBudget&&!finitePositive(lossBudget))reasons.push('今回の許容損失額は正の数で入力してください');
+  const per=valid?Math.abs(entry-stop):null;
+  function cap(cost){if(reasons.length||!hasBudget||!finitePositive(cost))return null;let n=Math.floor(lossBudget/cost/lotSize)*lotSize;if(!Number.isSafeInteger(n)||n<0)return null;if(n*cost>lossBudget)n=Math.max(0,n-lotSize);return n;}
+  const gapRate=numeric(order.gapRate??5),gapValid=valid&&Number.isFinite(gapRate)&&gapRate>=0&&gapRate<=99;
+  const gapPer=gapValid?Math.abs(entry-stop*(1+(direction==='short'?1:-1)*gapRate/100)):null;
+  const gapLoss=gapValid?gapPer*qty:null;
+  return {status:reasons.length?'invalid':'standalone',standalone:true,complete:false,reasons,newRisk,notional,stopRate:valid?per/entry*100:null,lossBudget:hasBudget&&finitePositive(lossBudget)?lossBudget:null,standaloneCap:cap(per),standaloneGapCap:cap(gapPer),gapLoss:Number.isFinite(gapLoss)?gapLoss:null,newShock:valid&&shock>=0&&shock<=99?notional*shock/100:null,shock,lotSize,warning:'注文単体の参考試算。口座・保有建玉・信用余力・維持率は未判定。費用と実約定は別途確認。'};
+ }
  function assess(accounts,positions,order,now=Date.now()){
   if(!Array.isArray(accounts)||!Array.isArray(positions)||!order)throw Error('口座データが不正です');
+  if(!order.account)return standalone(order);
   const a=accounts.find(x=>x.id===order.account);
   if(!a)return {status:'unavailable',reasons:['取引口座を選択してください']};
   const entry=numeric(order.entry),stop=numeric(order.stop),qty=numeric(order.qty);

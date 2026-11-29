@@ -71,3 +71,11 @@ check(r.status==='unverified'&&r.reasons.some(x=>x.includes('保証金画面')),
 r=P.assess([{...accounts[0],marginUpdatedAt:new Date(Date.now()-90000000).toISOString()},accounts[1]],positions,{...order,qty:100});
 check(r.status==='unverified','expired margin snapshot blocks budget');
 console.log('PASS '+n+' pretrade risk checks');
+
+const solo=P.assess([],[],{direction:'long',entry:5000,stop:4800,qty:500,lossBudget:50000,gapRate:5});
+check(solo.status==='standalone'&&!solo.complete,'standalone never claims account verification');
+check(solo.newRisk===100000&&solo.notional===2500000&&solo.stopRate===4,'standalone loss and notional');
+check(solo.standaloneCap===200&&solo.standaloneGapCap===100,'standalone budget caps');
+check(P.assess([],[],{direction:'short',entry:5000,stop:5200,qty:100}).newRisk===20000,'standalone short');
+check(P.assess([],[],{direction:'long',entry:5000,stop:5200,qty:100}).status==='invalid','standalone invalid stop');
+check(P.assess([],[],{direction:'long',entry:5000,stop:4800,qty:100,lossBudget:-1}).status==='invalid','standalone invalid budget');

@@ -4,6 +4,7 @@ const PretradeView=(()=>{
  function summarize(r,margin,direction){
   if(!r||r.status==='unavailable')return {kind:'unavailable',headline:'口座情報が必要',detail:'取引口座と建玉を登録してください',canShowMax:false};
   if(r.status==='invalid')return {kind:'invalid',headline:'注文条件を確認',detail:'建値・撤退価格・株数などを修正してください',canShowMax:false};
+  if(r.standalone)return {kind:'standalone',headline:'注文単体の参考試算',detail:'口座全体・テーマ・信用維持率は未判定',canShowMax:false};
   // A known limit breach must not be hidden even with stale other data.
   if(r.exceeds||r.themeExceeds||r.status==='exceeded'){
     return {kind:'exceeded',headline:'損失予算を超過',detail:!r.complete?'予算超過が検出されました。ほかに未確認データもあります':'口座またはテーマの損失上限を超えています',canShowMax:false};

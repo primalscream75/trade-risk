@@ -32,7 +32,7 @@
  function refreshAccounts(){
   const state=window.TradeRiskPortfolio?.snapshot?.();if(!state)return;
   const box=form.elements.namedItem('account'),before=box.value;box.replaceChildren();
-  const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='口座を選択してください';box.append(placeholder);
+  const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='口座なし（簡易計算）';box.append(placeholder);
   for(const a of state.accounts){const o=document.createElement('option');o.value=a.id;o.textContent=a.name;box.append(o);}
   box.value=state.accounts.some(a=>a.id===before)?before:'';
   refreshThemes(state,box.value);
@@ -47,10 +47,12 @@
   const state=window.TradeRiskPortfolio?.snapshot?.();if(!state)return;
   out.replaceChildren();
   const data=Object.fromEntries(new FormData(form));
+  byId('standaloneBudgetPanel').hidden=!!data.account;
+  form.querySelector('.pretrade-verify').hidden=!data.account;
   syncPickers(data);
   refreshCandidates(state,data);
   const result=PretradeCore.assess(state.accounts,state.positions,{
-   account:data.account,entry:data.entry,stop:data.stop,qty:data.qty,direction:data.direction,theme:data.theme,lotSize:data.lotSize,shock:data.shock
+   account:data.account,entry:data.entry,stop:data.stop,qty:data.qty,direction:data.direction,theme:data.theme,lotSize:data.lotSize,shock:data.shock,gapRate:data.gapRate,lossBudget:data.lossBudget
   });
   const account=state.accounts.find(a=>a.id===data.account);
   const crosscheck=SbiCompare.check(account,data.sbiDisplayedRate,form.elements.namedItem('sbiConfirmed')?.checked||false,{basis:data.sbiRateBasis});
@@ -70,7 +72,24 @@
    focus.replaceChildren();
    delete focus.dataset.kind;
    const valid=Number.isFinite(result.newRisk)&&result.status!=='invalid';
-   if(valid){
+   if(valid&&result.standalone){
+    focus.dataset.kind='neutral';
+    const h=document.createElement('h3');h.textContent='注文単体の参考試算';focus.append(h);
+    row(focus,'予定建代金',money(result.notional));
+    row(focus,'今回の撤退損失',money(result.newRisk));
+    row(focus,'建値からの撤退幅',result.stopRate.toFixed(2)+'%');
+    row(focus,'急落時の仮定損失（今回）',money(result.gapLoss));
+    row(focus,result.shock+'%逆行時の損失',money(result.newShock));
+    if(result.lossBudget!==null){
+     row(focus,'今回の許容損失額',money(result.lossBudget));
+     row(focus,'通常撤退での予算判定',result.newRisk>result.lossBudget?'超過':'入力予算内',result.newRisk>result.lossBudget);
+     for(const [label,cap] of [['通常撤退の上限株数',result.standaloneCap],['急落仮定の上限株数',result.standaloneGapCap]]){
+      row(focus,label,Number.isSafeInteger(cap)?cap.toLocaleString('ja-JP')+'株':'未判定',cap!==null&&cap<Number(data.qty));
+      if(Number.isSafeInteger(cap)&&cap>0&&cap<Number(data.qty)){const b=document.createElement('button');b.type='button';b.textContent=label+' '+cap.toLocaleString('ja-JP')+'株で再計算';b.onclick=()=>{form.elements.namedItem('qty').value=String(cap);calculate();};focus.append(b);}
+     }
+    }
+    const note=document.createElement('p');note.className='note';note.textContent=result.warning;focus.append(note);
+   }else if(valid){
     const model=PretradeView.focus(result,margin,gap,data.direction);
     focus.dataset.kind=model.top.kind;
     const h=document.createElement('h3');h.textContent='まずここを確認';focus.append(h);
@@ -141,6 +160,7 @@
   const explanation=document.createElement('p');explanation.className='note';
   const firstIssue=Array.isArray(result.reasons)&&result.reasons.length?result.reasons[0]:null;
   explanation.textContent=verdict.detail+(firstIssue&&['unverified','exceeded','invalid'].includes(verdict.kind)?' ／ 要確認：'+firstIssue:'');
+  if(result.standalone&&ready)explanation.textContent=result.warning;
   if(ready&&firstIssue)explanation.textContent='要確認：'+firstIssue;
   explanation.hidden=ready&&!firstIssue;
   out.append(explanation);
@@ -188,6 +208,7 @@
   const details=byId('pretradeDetailsContent');
   if(!details)return;
   details.replaceChildren();
+  if(result.standalone){for(const issue of result.reasons){const p=document.createElement('p');p.className='note warn';p.textContent=issue;details.append(p);}const p=document.createElement('p');p.textContent=result.warning;details.append(p);return;}
   if(result.newShock!==undefined)row(details,'今回の注文だけが'+result.shock+'%逆行した場合',money(result.newShock));
   if(result.themeBudget!==undefined&&result.themeBudget!==null)row(details,'同テーマ合算リスク／上限',money(result.newRisk===null?null:result.themeRisk+result.newRisk)+' ／ '+money(result.themeBudget),result.themeExceeds);
   for(const issue of result.reasons||[]){const p=document.createElement('p');p.className='note warn';p.textContent='要確認：'+issue;details.append(p);}
