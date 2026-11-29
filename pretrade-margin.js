@@ -21,7 +21,12 @@ const PretradeMargin=(()=>{
   if(Math.abs(basis-Number(m.principal))>Math.max(1,Number(m.principal)*.001))return unavailable('登録済み信用建玉代金が保証金画面と一致しません');
   const marginTime=stamp(account.marginUpdatedAt),reconciled=stamp(account.reconciledAt);
   if(!marginTime||marginTime>now+300000||now-marginTime>=86400000)return unavailable('保証金情報の更新時刻が24時間以内と確認できません');
-  if(!reconciled||reconciled>now+300000)return unavailable('SBI信用建玉の全件照合時刻が確認できません');
+  if(!reconciled||reconciled>now+300000||now-reconciled>=86400000)return unavailable('SBI信用建玉の照合時刻が24時間以内と確認できません');
+  const ev=account.reconciliationEvidence;
+  if(!ev||ev.source!=='manual-comparison'||stamp(ev.verifiedAt)!==reconciled||
+    ev.count!==credit.length||!Number.isFinite(numeric(ev.principal))||
+    Math.abs(numeric(ev.principal)-basis)>Math.max(1,basis*.001))
+    return unavailable('SBI信用建玉の明細件数・建代金の手動照合記録が未確認、または不一致です');
   const bad=credit.some(p=>{const d=stamp(p.updatedAt);return !d||d>now+300000||now-d>=86400000||reconciled<d;});
   if(bad)return unavailable('既存信用建玉の価格が古い、またはSBI全件照合後に変更されています');
   const collateralShock=numeric(order.collateralShock??0);
