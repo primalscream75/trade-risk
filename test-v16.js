@@ -14,4 +14,12 @@ ma.margin.principal=600000;r=Q.audit({accounts:[ma],positions:[p('a',{kind:'long
 ma.margin.principal=500000;ma.margin.effective=90000;r=Q.audit({accounts:[ma],positions:[p('a',{kind:'long'})]},now);t(r.issues.some(x=>x.msg.includes('追証基準')),'threshold flag');
 r=Q.audit({accounts:[a('a')],positions:[p('a',{lotKey:'2026-11-01'}),p('a',{lotKey:'2026-11-01',id:'other'})]},now);t(r.issues.some(x=>x.msg.includes('重複候補')),'duplicate lot warnings');
 const bc=require('./backup-core');t(bc.SETTINGS_KEY==='trade-risk-v01','settings key matches real legacy data');
+r=Q.audit({accounts:[a('a')],positions:[p('a',{id:'a1',lotKey:''}),p('a',{id:'a2',lotKey:'2026-A'})]},now);
+t(r.errors>0&&r.issues.some(x=>x.msg.includes('集約建玉と明細')),'aggregate and detailed holdings flagged as critical');
+r=Q.audit({accounts:[a('a')],positions:[p('a',{id:'a1'}),p('a',{id:'a2'})]},now);
+t(r.errors>0&&r.issues.some(x=>x.msg.includes('集約建玉が複数')),'duplicate aggregate flagged as critical');
+r=Q.audit({accounts:[a('a')],positions:[p('a',{id:'a1',lotKey:'A'}),p('a',{id:'a2',lotKey:'B'})]},now);
+t(r.errors===0,'distinct detailed lots do not trigger false critical errors');
+r=Q.audit({accounts:[a('a')],positions:[p('a',{id:'same',lotKey:'A'}),p('a',{id:'same',lotKey:'B'})]},now);
+t(r.errors>0&&r.issues.some(x=>x.msg.includes('建玉ID')),'duplicate internal ID rejected');
 console.log('PASS '+n+' v1.6 additional data quality assertions');
