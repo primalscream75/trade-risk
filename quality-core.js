@@ -15,10 +15,24 @@ const TradeRiskQuality=(()=>{
    const own=data.positions.filter(p=>p.account===a.id),credit=own.filter(p=>p.kind==='long'||p.kind==='short');
    if(!pos(a.equity))push('error',scope,'純資産が未登録または不正です');
    if(!own.length)push('warning',scope,'建玉登録0件。保有なしとは判定できません');
-   const distinct=new Set();
+   const distinct=new Set(),groups=new Map(),positionIds=new Set();
+   for(const p of own){
+    if(p.id&&positionIds.has(p.id))push('error',scope,'建玉IDが重複しています。二重計上の可能性があります');
+    if(p.id)positionIds.add(p.id);
+    const code=String(p.code||'').trim().toUpperCase()||String(p.name||'').match(/\[([0-9]{4}|[0-9]{3}[A-Z])\]/)?.[1]||String(p.name||'').trim().normalize('NFKC').toUpperCase();
+    const key=[p.kind,code].join('|');
+    if(!code)continue;
+    const g=groups.get(key)||{aggregate:0,details:0};
+    if(String(p.lotKey||'').trim())g.details++;else g.aggregate++;
+    groups.set(key,g);
+   }
+   for(const g of groups.values()){
+    if(g.aggregate>1)push('error',scope,'同銘柄の集約建玉が複数あります。二重計上を確認してください');
+    else if(g.aggregate>0&&g.details>0)push('error',scope,'同銘柄の集約建玉と明細建玉が混在。二重計上の可能性があります');
+   }
    for(const p of own){
     const ident=[p.kind,String(p.code||p.name||'').trim(),String(p.lotKey||'').trim()].join('|');
-    if(p.lotKey&&distinct.has(ident))push('warning',scope,`同一建玉識別子の重複候補：${p.name||p.code||'名称不明'}`);
+    if(p.lotKey&&distinct.has(ident))push('error',scope,`同一建玉識別子の重複候補：${p.name||p.code||'名称不明'}。二重計上の可能性があります`);
     distinct.add(ident);
     if(!pos(p.entry)||!pos(p.current)||!Number.isInteger(Number(p.qty))||Number(p.qty)<=0||!['cash','long','short'].includes(p.kind))push('error',scope,'建玉の種類・株数・価格が不正です');
     if(!pos(p.stop))push('warning',scope,`${p.name||'銘柄名不明'}：撤退価格が未設定です`);
