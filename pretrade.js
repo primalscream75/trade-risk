@@ -62,6 +62,18 @@
   const firstIssue=Array.isArray(result.reasons)&&result.reasons.length?result.reasons[0]:null;
   explanation.textContent=verdict.detail+(firstIssue&&['unverified','exceeded','invalid'].includes(verdict.kind)?' ／ 要確認：'+firstIssue:'');
   out.append(explanation);
+  if(result.reasons?.length>1){
+   const count=document.createElement('p');count.className='note warn';
+   count.textContent='確認事項：'+result.reasons.length+'件（内訳を開いてすべて確認）';
+   out.append(count);
+  }
+  const actions=document.createElement('div');actions.className='risk-next-actions';
+  const addAction=(text,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.addEventListener('click',fn);actions.append(b);};
+  if(['unverified','exceeded','caution'].includes(verdict.kind)){
+   addAction('建玉・口座データを確認',()=>document.querySelector('[data-tab="portfolio"]')?.click());
+  }
+  if(verdict.kind==='invalid')addAction('注文条件を修正',()=>form.elements.namedItem('entry')?.focus());
+  if(actions.childElementCount)out.append(actions);
   const primary=document.createElement('div');primary.className='risk-primary';
   for(const metric of PretradeView.metrics(result))row(primary,metric.label,money(metric.value)+(metric.partial?'（不完全）':''),metric.partial||result.exceeds);
   if(verdict.canShowMax&&Number.isFinite(result.upperQty))row(primary,'損失予算上の株数上限',result.upperQty.toLocaleString('ja-JP')+'株');
