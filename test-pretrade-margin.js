@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),M=require('./pretrade-margin');let n=0;
 const ok=(condition,label)=>{assert.ok(condition,label);n++;};
 const now=Date.parse('2026-11-29T03:00:00Z'),recent=new Date(now-60000).toISOString(),posTime=new Date(now-120000).toISOString();
-const a={id:'a',name:'本人',margin:{principal:500000,effective:200000,collateral:100000,threshold:20},marginUpdatedAt:recent,reconciledAt:recent};
+const a={id:'a',name:'本人',margin:{principal:500000,effective:200000,collateral:100000,threshold:20},marginUpdatedAt:recent,reconciledAt:recent,reconciliationEvidence:{source:'manual-comparison',verifiedAt:recent,count:1,principal:500000}};
 const p={account:'a',kind:'long',entry:5000,current:5100,qty:100,updatedAt:posTime};
 const order={direction:'long',entry:6000,qty:100,shock:10,collateralShock:10};
 let x=M.calculate(a,[p],order,now);
@@ -37,4 +37,7 @@ ok(high.valid&&high.warningLevel==='hypothetical-only','above 31% still cannot a
 ok(high.note.includes('31%'),'official new-order condition clearly distinguished');
 ok(!M.calculate(a,[p],{...order,shock:''},now).valid,'blank shock is not 0%');
 ok(!M.calculate(a,[p],{...order,collateralShock:' '},now).valid,'blank collateral shock is not 0%');
+ok(!M.calculate({...a,reconciliationEvidence:null},[p],order,now).valid,'old checkbox-only reconciliation rejected');
+ok(!M.calculate({...a,reconciliationEvidence:{...a.reconciliationEvidence,count:2}},[p],order,now).valid,'mismatched lot count rejected');
+ok(!M.calculate({...a,reconciledAt:new Date(now-86400000).toISOString()},[p],order,now).valid,'stale verified time rejected');
 console.log('PASS '+n+' guarded margin impact scenario checks');
