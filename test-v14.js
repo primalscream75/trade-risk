@@ -13,4 +13,16 @@ p=L.plan([{...sample('a'),id:'x'}],[sample('b')]);t(p.operations[0]?.type==='ins
 p=L.plan([{...sample('a','5803','A'),id:'x'}, {...sample('a','5803','B'),id:'y'}],[sample('a','5803','C')]);t(p.operations[0]?.type==='insert','third distinct lot');
 p=L.plan([{...sample('a','5803','A'),id:'x'},{...sample('a','5803','B'),id:'y'}],[sample('a','5803')]);t(p.operations.length===0&&p.issues.length===1,'anonymous not overwrite multi');
 t(L.code({name:'フジクラ [5803]'})==='5803','legacy name extraction');
+p=L.plan([],[sample('a','5803'),sample('a','5803','A')]);
+t(p.operations.length===0&&p.issues.length===2,'aggregate then detail both blocked in empty portfolio');
+p=L.plan([],[sample('a','5803','A'),sample('a','5803')]);
+t(p.operations.length===0&&p.issues.length===2,'detail then aggregate both blocked regardless of order');
+p=L.plan([{...sample('a','5803','A'),id:'x'}],[sample('a','5803','A'),sample('a','5803')]);
+t(p.operations.length===0&&p.issues.length===2,'mixed batch does not update existing lot either');
+p=L.plan([],[sample('a','5803','A'),sample('a','5803','B')]);
+t(p.operations.length===2&&p.issues.length===0,'two distinct detail lots valid');
+p=L.plan([],[sample('a','5803'),sample('b','5803','A')]);
+t(p.operations.length===2&&p.issues.length===0,'separate accounts cannot cause false hold');
+p=L.plan([],[sample('a','5803'),{...sample('a','5803','A'),kind:'short'}]);
+t(p.operations.length===2&&p.issues.length===0,'separate directions cannot cause false hold');
 console.log('PASS '+count+' lot-safe import checks');
