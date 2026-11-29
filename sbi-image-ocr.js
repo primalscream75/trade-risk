@@ -80,6 +80,7 @@ const SbiImageOcr=(()=>{
     await worker.setParameters({tessedit_pageseg_mode:'3',tessedit_char_whitelist:''});
     const full=await worker.recognize(im);const text=full.data.text||'';
     if(/委託保証金|建代金合計|信用建余力/.test(text))return {name:file.name,view:'margin',text,rows:[],header:head};
+    if(SbiCash.detect(text))return {name:file.name,view:'cash',text,rows:[],header:head};
     throw Error('信用建玉・保証金画面を判別できません（対象画像は候補にしません）');
    }
    let rows=[];for(let idx=0;idx<8;idx++){
