@@ -31,11 +31,13 @@ async function scenario(engine,name,url,width=390){
   await page.waitForSelector('#pretradeResult h3');
   assert.equal(await page.locator('section#pretrade').isVisible(),true,'pretrade is startup screen');
   assert.equal(await page.locator('section#home').isVisible(),false,'hidden tabs stay hidden');
+  assert.equal(await page.locator('#pretradeForm [name="account"]').inputValue(),'','trade account must be chosen at startup');
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
   assert.ok(overflow<=2,name+' horizontal overflow '+overflow);
   for(const locator of [page.locator('[data-stop-percent="3"]'),page.locator('[data-tab="pretrade"]')]){
    const box=await locator.boundingBox();assert.ok(box&&box.height>=44,name+' critical touch target should be >=44px');
   }
+  await page.locator('#pretradeForm [name="account"]').selectOption('husband');
   await page.locator('#pretradeForm input[name="theme"]').fill('半導体');
   await page.locator('#pretradeForm input[name="entry"]').fill('5000');
   await page.locator('#pretradeForm input[name="qty"]').fill('100');
@@ -94,6 +96,7 @@ async function scenario(engine,name,url,width=390){
    localStorage.setItem('trade-risk-portfolio-v1',JSON.stringify(data));
   });
   await page.reload({waitUntil:'load'});
+  await page.locator('#pretradeForm [name="account"]').selectOption('husband');
   await page.locator('#pretradeForm input[name="theme"]').fill('半導体');
   await page.locator('#pretradeForm input[name="entry"]').fill('5000');
   await page.locator('#pretradeForm input[name="qty"]').fill('100');
