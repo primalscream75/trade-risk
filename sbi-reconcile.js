@@ -28,7 +28,7 @@ const SbiReconcile=(()=>{
    if(lot){if(g.detail.has(lot))return stop('同一建日・明細IDの重複があります');g.detail.add(lot);}else g.aggregates++;
    lots.set(key,g);
   }
-  for(const g of lots.values())if(g.aggregates>1||(g.aggregates&&g.detail.size))return stop('集約建玉と建日別明細が重複しています');
+  for(const g of lots.values())if(g.aggregates>1||(g.aggregates&&g.detail.size))return stop('同銘柄の集約建玉が複数、または集約と明細が混在しています');
   const tolerance=Math.max(1,principal*0.001);
   if(!Number.isFinite(sum)||Math.abs(principal-sum)>tolerance)return stop('SBI信用建代金とアプリの建単価×株数の合計が一致しません');
   const m=account.margin;
