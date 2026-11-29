@@ -3,7 +3,7 @@
 </style></head><body><header><div><h1>株トレード防衛</h1><small>TRADE RISK MANAGER / 1.10.0-rc1</small></div></header><main><nav aria-label="主な機能"><button data-tab="pretrade" class="active">注文前チェック</button><button data-tab="portfolio">口座・建玉</button><button data-tab="import">画像取込</button><button data-tab="home">確認事項</button></nav><details id="extraTools" class="secondary-nav"><summary>その他の分析・設定</summary><div class="secondary-nav-buttons"><button data-tab="position">単独建玉計算</button><button data-tab="add">ナンピン</button><button data-tab="gap">急落試算</button><button data-tab="dashboard">統合ダッシュボード</button><button data-tab="stress">口座別試算</button><button data-tab="settings">設定</button></div></details><section id="pretrade"><h2>注文前のリスクチェック</h2>
 <p class="note">新規トレードを実行する前に、既存の建玉リスクと合算して確認します。資産管理や売買推奨の機能ではありません。</p>
 <form id="pretradeForm">
-<label>取引口座<select name="account" required></select></label>
+<label>取引口座（毎回必ず確認）<select name="account" required autocomplete="off"></select></label>
 <label>テーマ（既存建玉と同じものを選択）<input name="theme" list="pretradeThemes" placeholder="例：半導体" maxlength="40" required autocomplete="off"></label><datalist id="pretradeThemes"></datalist>
 <label>売買区分<select name="direction"><option value="long">信用買い</option><option value="short">信用売り</option><option value="cash">現物買い</option></select></label>
 <div class="pair"><label>新規建値（円）<input name="entry" type="number" min="0.01" step="any" inputmode="decimal" required placeholder="例：5000"></label><label>予定株数<input name="qty" type="number" min="1" step="1" inputmode="numeric" required placeholder="例：100"></label></div>
