@@ -42,14 +42,15 @@ function renderAssignments(){
  if(state.scanning)return;
  assignmentBox.replaceChildren();
  let chosen=[...files.files];
- if(!chosen.length){assignmentBox.textContent='画像を選択すると、画像ごとの口座指定が表示されます。';return;}
+ if(!chosen.length){state.assignments=[];assignmentBox.textContent='画像を選択すると、画像ごとの口座指定が表示されます。';return;}
  if(!state.accountList.length){assignmentBox.textContent='先に「口座・建玉」から口座を登録してください。';return;}
  let title=document.createElement('strong');title.textContent='画像ごとの登録先口座（同一口座の複数画像には同じ口座を選択）';assignmentBox.append(title);
  let prior=state.assignments;
- state.assignments=chosen.map((f,i)=>({name:f.name,account:prior[i]?.name===f.name?prior[i].account:($('importAccount').value||state.accountList[0].id),view:prior[i]?.name===f.name?prior[i].view||'auto':'auto'}));
+ state.assignments=chosen.map((f,i)=>({name:f.name,account:prior[i]?.name===f.name?prior[i].account:'',view:prior[i]?.name===f.name?prior[i].view||'auto':'auto'}));
  chosen.forEach((f,i)=>{
   let label=document.createElement('label');label.textContent=`${i+1}. ${f.name} → `;
   const selectEl=document.createElement('select');selectEl.setAttribute('aria-label',f.name+'の登録先口座');
+  selectEl.append(new Option('口座を選択',''));
   for(const a of state.accountList){let opt=document.createElement('option');opt.value=a.id;opt.textContent=a.name;selectEl.append(opt);}
   selectEl.value=state.assignments[i].account;
   selectEl.onchange=()=>state.assignments[i].account=selectEl.value;
@@ -63,7 +64,7 @@ function renderAssignments(){
   label.append(view);assignmentBox.append(label);
  });
 }
-files.addEventListener('change',()=>{state.assignments=[];renderAssignments();});
+files.addEventListener('change',()=>{state.assignments=[];state.draft=[];state.marginByAccount={};state.images=[];state.parseWarnings=[];$('ocrText').value='';show();renderAssignments();});
 function show(){rows.replaceChildren();$('importCount').textContent=state.draft.length+'件（未確定）';state.draft.forEach((d,i)=>{let box=document.createElement('div');box.className='result importrow';let h=document.createElement('strong');h.textContent='未確定候補 '+(i+1)+'：'+(d.code||'コード未判定');box.append(h);let grid=document.createElement('div');grid.className='pair';let fields={};fields.account=select(grid,'登録先口座',state.accountList.map(a=>[a.id,a.name]),d.account||$('importAccount').value);fields.code=cell(grid,'コード',d.code);fields.name=cell(grid,'名称',d.name);fields.theme=cell(grid,'テーマ',d.theme);fields.lotKey=cell(grid,'建日・明細ID（複数建玉のとき任意）',d.lotKey);fields.kind=select(grid,'区分',[['long','信用買い'],['short','信用売り'],['cash','現物']],d.kind);fields.qty=cell(grid,'株数',d.qty,'number');fields.entry=cell(grid,'建単価',d.entry,'number');fields.current=cell(grid,'現在値',d.current,'number');fields.marketValue=cell(grid,'評価額（照合用・任意）',d.marketValue,'number');fields.pnl=cell(grid,'評価損益（照合用・任意）',d.pnl,'number');box.append(grid);for(const key of ['qty','entry','current']){if(fields[key].value===''||!(Number(fields[key].value)>0)){fields[key].style.border='2px solid #ca6a29';fields[key].setAttribute('aria-label',fields[key].dataset.key+'（要入力）');fields[key].placeholder='要確認・入力';}}let issues=document.createElement('p');issues.className='note';box.append(issues);function updated(){Object.keys(fields).forEach(k=>d[k]=fields[k].value);let errs=ImportCore.validatePosition(d);let checks=errs.length?[]:ImportCore.reconcile(d);issues.textContent=[(errs.length?'不足する必須項目だけ入力してください。評価損益は空欄でも登録可能です。':'必要項目は揃っています。'),d.warnings?.length?'OCR注意：'+d.warnings.join('・'):'',d.conflicts?.length?'OCR不一致：'+d.conflicts.join('・')+'（値を確認・修正してください）':'',errs.length?'必須確認：'+errs.join('・'):'必須値OK',...checks].filter(Boolean).join(' / ');issues.className='note '+(errs.length||checks.length||d.conflicts?.length?'warn':'');}Object.entries(fields).forEach(([key,f])=>f.addEventListener('input',()=>{DraftCore.resolve(d,key);updated();}));updated();let del=document.createElement('button');del.type='button';del.textContent='候補を除外';del.onclick=()=>{state.draft.splice(i,1);show();};box.append(del);rows.append(box);});
 marginBox.replaceChildren();
 for(const [accountId,m] of Object.entries(state.marginByAccount)){

@@ -226,8 +226,8 @@
  }
  function refreshCandidates(state,data){
   const box=byId('pretradeThemeCandidates');if(!box)return;
-  box.replaceChildren();
   const candidates=PretradeQuick.themeCandidates(data.securityCode,state.positions,data.account);
+  const key=JSON.stringify([candidates,data.theme]);if(box.dataset.renderKey===key)return;box.dataset.renderKey=key;box.replaceChildren();
   for(const theme of candidates){
    const b=document.createElement('button');b.type='button';b.dataset.themePick=theme;b.textContent=theme;b.setAttribute('aria-pressed',String(theme===data.theme));box.append(b);
   }
@@ -312,7 +312,7 @@
  byId('pretradeNewOrder')?.addEventListener('click',newOrder);
  form.addEventListener('input',ev=>{
   if(['pretradeThemePicker','pretradeQtyPicker'].includes(ev.target?.id))return;
-  if(ev.target?.name==='securityCode'){form.elements.namedItem('theme').value='';byId('pretradeThemePicker').value='';}
+  if(ev.target?.name==='securityCode'){for(const name of ['entry','qty','stop','theme'])form.elements.namedItem(name).value='';byId('pretradeThemePicker').value='';discardBrokerConfirmation();comparisonOpen=false;inputStarted=stamp();}
   if(ev.target?.name==='sbiDisplayedRate')form.elements.namedItem('sbiConfirmed').checked=false;
   if(PretradeQuick.FOR_NEW_TRADE.includes(ev.target?.name)&&inputStarted===null)inputStarted=stamp();
   calculate();

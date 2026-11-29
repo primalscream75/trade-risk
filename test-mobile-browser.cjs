@@ -86,6 +86,8 @@ async function scenario(engine,name,url,width=390){
   await page.locator('#pretradeQtyPicker').selectOption('100');
   const screenshotDir=path.join(root,'mobile-artifacts');fs.mkdirSync(screenshotDir,{recursive:true});
   await page.screenshot({path:path.join(screenshotDir,name+'-pretrade.png'),fullPage:true});
+  await page.locator('#pretradeForm [name="securityCode"]').fill('8035');
+  for(const field of ['entry','qty','stop','theme'])assert.equal(await page.locator('#pretradeForm [name="'+field+'"]').inputValue(),'','security change clears '+field);
   await page.locator('#pretradeNewOrder').click();
   for(const field of ['entry','qty','stop','theme'])assert.equal(await page.locator('#pretradeForm [name="'+field+'"]').inputValue(),'','next order clears '+field);
   assert.equal(await page.locator('#pretradeForm [name="account"]').inputValue(),'husband','account stays');
