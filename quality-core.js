@@ -51,6 +51,13 @@ const TradeRiskQuality=(()=>{
     if(!mt||now-mt>86400000||mt>now+300000)push('warning',scope,'保証金情報が24時間以内と確認できません');
     const newest=credit.reduce((n,p)=>Math.max(n,ts(p.updatedAt)||0),0);
     if(!rt||(newest&&rt<newest))push('warning',scope,'SBI信用建玉全件との照合が未確認です');
+    const evidence=a.reconciliationEvidence;
+    const computed=credit.reduce((sum,p)=>sum+Number(p.entry)*Number(p.qty),0);
+    if(!evidence||evidence.source!=='manual-comparison'||ts(evidence.verifiedAt)!==rt||
+       evidence.count!==credit.length||!Number.isFinite(Number(evidence.principal))||
+       !Number.isFinite(computed)||Math.abs(Number(evidence.principal)-computed)>Math.max(1,computed*.001))
+      push('warning',scope,'SBI建玉の明細件数・建代金の手動照合記録がありません、または現在の登録値と一致しません');
+
    }
    accountReports.push({name:scope,positions:own.length,credit:credit.length});
   }
