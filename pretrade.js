@@ -176,7 +176,13 @@
   if(PretradeQuick.FOR_NEW_TRADE.includes(ev.target?.name)&&inputStarted===null)inputStarted=stamp();
   calculate();
  });
- form.addEventListener('change',calculate);
+ // Text/number fields already re-calculate on input. A second change event
+ // fires on blur (pointerdown) and may remove the button being tapped before
+ // the browser dispatches click — especially on touch/mobile browsers.
+ form.addEventListener('change',event=>{
+  if(['text','number'].includes(event.target?.type))return;
+  calculate();
+ });
  document.addEventListener('trade-risk-portfolio-change',refreshAccounts);
  refreshAccounts();
 })();
