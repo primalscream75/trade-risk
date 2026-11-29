@@ -18,6 +18,7 @@
   const rate=form.elements.namedItem('sbiDisplayedRate'),confirmed=form.elements.namedItem('sbiConfirmed');
   if(rate)rate.value='';
   if(confirmed)confirmed.checked=false;
+  const basis=form.elements.namedItem('sbiRateBasis');if(basis)basis.value='unknown';
   calculate();
  }
  function calculate(){
@@ -42,7 +43,7 @@
   const box=document.createElement('div');box.className='result';
   const title=document.createElement('h3');title.textContent='注文追加後の信用維持率ストレス（実際のSBI判定ではありません）';box.append(title);
   const account=state.accounts.find(a=>a.id===data.account);
-  const crosscheck=SbiCompare.check(account,data.sbiDisplayedRate,form.elements.namedItem('sbiConfirmed')?.checked||false);
+  const crosscheck=SbiCompare.check(account,data.sbiDisplayedRate,form.elements.namedItem('sbiConfirmed')?.checked||false,{basis:data.sbiRateBasis});
   const margin=result.status==='invalid'
    ?{valid:false,reason:'注文条件の入力不正を解消してから試算してください'}
    :!crosscheck.matched
@@ -79,6 +80,12 @@
  form.elements.namedItem('account')?.addEventListener('change',()=>{
    const rate=form.elements.namedItem('sbiDisplayedRate'),confirmed=form.elements.namedItem('sbiConfirmed');
    if(rate)rate.value='';
+   if(confirmed)confirmed.checked=false;
+   const basis=form.elements.namedItem('sbiRateBasis');if(basis)basis.value='unknown';
+   calculate();
+ });
+ form.elements.namedItem('sbiRateBasis')?.addEventListener('change',()=>{
+   const confirmed=form.elements.namedItem('sbiConfirmed');
    if(confirmed)confirmed.checked=false;
    calculate();
  });
