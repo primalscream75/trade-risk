@@ -38,11 +38,15 @@ async function scenario(engine,name,url,width=390){
    const box=await locator.boundingBox();assert.ok(box&&box.height>=44,name+' critical touch target should be >=44px');
   }
   await page.locator('#pretradeForm [name="account"]').selectOption('husband');
-  await page.locator('#pretradeForm input[name="theme"]').fill('半導体');
+  await page.locator('#pretradeThemeButtons').getByRole('button',{name:'半導体',exact:true}).click();
+  assert.equal(await page.locator('#pretradeForm input[name="theme"]').inputValue(),'半導体','one tap registered theme');
   await page.locator('#pretradeForm input[name="entry"]').fill('5000');
-  await page.locator('#pretradeForm input[name="qty"]').fill('100');
+  await page.locator('[data-qty-pick="100"]').click();
+  assert.equal(await page.locator('#pretradeForm input[name="qty"]').inputValue(),'100','one tap quantity');
   await page.locator('[data-stop-percent="3"]').click();
   assert.equal(await page.locator('#pretradeForm input[name="stop"]').inputValue(),'4850','one-tap stop');
+  assert.ok((await page.locator('#pretradeFocus').innerText()).includes('まずここを確認'),'primary risk focus visible');
+  assert.ok((await page.locator('#pretradeFocus').innerText()).includes('39,250円'),'gap loss visible without opening details');
   const headline=await page.locator('#pretradeResult h3').innerText();
   assert.ok(headline.includes('損失予算内'),name+' budget result '+headline);
   assert.ok((await page.locator('#pretradeResult').innerText()).includes('15,000円'),'new-order risk correct');
@@ -74,7 +78,7 @@ async function scenario(engine,name,url,width=390){
   assert.equal(await page.locator('#pretradeForm [name="theme"]').inputValue(),'','switch account clears draft theme');
   const choices=await page.locator('#pretradeThemes option').evaluateAll(xs=>xs.map(x=>x.value));
   assert.deepEqual(choices,['防衛'],'themes scoped to selected account');
-  await page.locator('#pretradeForm [name="direction"]').selectOption('short');
+  await page.locator('[data-direction-pick="short"]').click();
   await page.locator('#pretradeForm [name="entry"]').fill('5000');
   await page.locator('[data-stop-percent="5"]').click();
   assert.equal(await page.locator('#pretradeForm [name="stop"]').inputValue(),'5250','sell stop above entry');
