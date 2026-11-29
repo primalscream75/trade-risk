@@ -99,7 +99,8 @@ async function scenario(engine,name,url,width=390){
   await page.locator('[data-stop-percent="3"]').click();
   const verdict=await page.locator('#pretradeResult h3').innerText();
   assert.ok(!verdict.includes('入力上は損失予算内'),name+' corrupted holdings cannot show clean budget within');
-  assert.ok((await page.locator('#pretradeResult').innerText()).includes('重複'),name+' duplicate holdings warning');
+  const warningText=await page.locator('#pretradeResult').innerText();
+  assert.ok(warningText.includes('重複'),name+' duplicate holdings warning: '+warningText.slice(0,750));
   assert.equal(await page.getByRole('button',{name:'建玉・口座データを確認'}).isVisible(),true,'actionable warning shortcut visible');
   await page.getByRole('button',{name:'建玉・口座データを確認'}).click();
   assert.equal(await page.locator('section#portfolio').isVisible(),true,'warning shortcut goes to holdings');
