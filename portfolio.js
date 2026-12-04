@@ -49,6 +49,7 @@ document.addEventListener('trade-risk-import',event=>{
 });
 const bulkAccount=get('bulkPriceAccount'),bulkRows=get('bulkPriceRows'),bulkTime=get('bulkPriceTime'),bulkInfo=get('bulkPriceInfo');
 function refreshBulkPrices(){
+ get('bulkPricePaste').value='';
  const old=bulkAccount.value;bulkAccount.replaceChildren(new Option('口座を選択',''));
  for(const a of state.accounts)bulkAccount.append(new Option(a.name,a.id));
  bulkAccount.value=state.accounts.some(a=>a.id===old)?old:'';
@@ -62,6 +63,7 @@ function renderBulkRows(){
  }
 }
 bulkAccount.onchange=()=>{get('bulkPricePaste').value='';bulkInfo.textContent='';renderBulkRows();};
+get('bulkPriceRequest').onclick=async()=>{const codes=PriceUpdate.symbols(state.positions,bulkAccount.value);if(!codes.length){bulkInfo.textContent='口座を選択し、銘柄コードを登録してください。';return;}const request='次の日本株の確認可能な最新価格を取得してください。出典、価格の時点（日本時間）、遅延の有無を明記し、取得不能な銘柄は除外してください。異なる価格時点は別々の一覧にし、各一覧は銘柄コード,価格 の形式で出力してください。\n'+codes.join('、');try{await navigator.clipboard.writeText(request);bulkInfo.textContent='銘柄コードだけの取得依頼をコピーしました。';}catch(e){get('bulkPricePaste').value=request;bulkInfo.textContent='コピーできませんでした。表示した取得依頼を手動でコピーしてください。';}};
 get('bulkPriceFill').onclick=()=>{const result=PriceUpdate.parseQuotes(get('bulkPricePaste').value,state.positions,bulkAccount.value);if(!result.valid){bulkInfo.textContent=result.reason;return;}const map=new Map(result.rows.map(x=>[x.id,x.price]));for(const input of bulkRows.querySelectorAll('input'))input.value=map.has(input.dataset.priceId)?String(map.get(input.dataset.priceId)):'';bulkInfo.textContent=result.rows.length+'件を入力しました。価格時刻を確認して保存してください。'+(result.unmatched.length?' 対象外：'+result.unmatched.join('、'):'');};
 get('bulkPriceSave').onclick=()=>{
  const rows=[...bulkRows.querySelectorAll('input')].filter(x=>x.value!=='').map(x=>({id:x.dataset.priceId,price:x.value}));

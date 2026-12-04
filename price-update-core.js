@@ -15,6 +15,8 @@ const PriceUpdate=(()=>{
   }
   return {valid:true,updates};
  }
+ function codeOf(p){return String(p.code||String(p.name||'').match(/\[([0-9]{4}|[0-9]{3}[A-Z])\]/)?.[1]||'').normalize('NFKC').trim().toUpperCase();}
+ function symbols(positions,account){return [...new Set(positions.filter(p=>p.account===account).map(codeOf).filter(c=>/^(\d{4}|\d{3}[A-Z])$/.test(c)))].sort();}
  function parseQuotes(text,positions,account){
   const lines=String(text||'').trim().split(/\r?\n/).filter(x=>x.trim()),quotes=new Map();
   if(!lines.length||!lines[0].trim())return {valid:false,reason:'価格一覧が空です'};
@@ -26,12 +28,12 @@ const PriceUpdate=(()=>{
   }
   const rows=[],matched=new Set();
   for(const p of positions.filter(p=>p.account===account)){
-   const code=String(p.code||String(p.name||'').match(/\[([0-9]{4}|[0-9]{3}[A-Z])\]/)?.[1]||'').toUpperCase();
+   const code=codeOf(p);
    if(quotes.has(code)){rows.push({id:p.id,price:quotes.get(code)});matched.add(code);}
   }
   if(!rows.length)return {valid:false,reason:'対象口座に一致する銘柄がありません'};
   return {valid:true,rows,unmatched:[...quotes.keys()].filter(c=>!matched.has(c))};
  }
- return {plan,parseQuotes};
+ return {plan,parseQuotes,symbols};
 })();
 if(typeof module!=='undefined')module.exports=PriceUpdate;

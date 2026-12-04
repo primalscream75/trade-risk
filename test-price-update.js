@@ -13,3 +13,5 @@ const q=P.parseQuotes('code,price\n5803,123.5\n7011,456',[{id:'a',account:'one',
 A.deepEqual(q.rows,[{id:'a',price:123.5},{id:'c',price:123.5}]);A.deepEqual(q.unmatched,['7011']);
 A.equal(P.parseQuotes('5803,1\n5803,2',positions,'one').valid,false);
 A.equal(P.parseQuotes('5803,0',positions,'one').valid,false);
+
+A.deepEqual(P.symbols([{account:'a',code:'5803'},{account:'a',name:'銘柄 [5803]'},{account:'a',code:'285A'},{account:'b',code:'7011'},{account:'a',name:'不明'}],'a'),['285A','5803']);
