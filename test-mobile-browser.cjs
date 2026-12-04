@@ -52,6 +52,8 @@ async function scenario(engine,name,url,width=390){
   assert.ok((await page.locator('#pretradeFocus').innerText()).includes('急落仮定では許容損失額を超過'),'standalone gap breach warning');
   await page.locator('#pretradeForm [name="lossBudget"]').fill('50000');
   assert.ok((await page.locator('#pretradeFocus').innerText()).includes('300株'),'standalone budget cap');
+  await page.locator('#pretradeNewOrder').click();
+  assert.equal(await page.locator('#pretradeForm [name="lossBudget"]').inputValue(),'','new order clears previous loss budget');
   await page.locator('#pretradeForm [name="account"]').selectOption('husband');
   await page.locator('#pretradeForm [name="securityCode"]').fill('5803');
   await page.locator('#pretradeThemeCandidates').getByRole('button',{name:'光通信',exact:true}).click();

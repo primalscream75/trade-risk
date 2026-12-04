@@ -15,3 +15,6 @@ A.equal(P.parseQuotes('5803,1\n5803,2',positions,'one').valid,false);
 A.equal(P.parseQuotes('5803,0',positions,'one').valid,false);
 
 A.deepEqual(P.symbols([{account:'a',code:'5803'},{account:'a',name:'銘柄 [5803]'},{account:'a',code:'285A'},{account:'b',code:'7011'},{account:'a',name:'不明'}],'a'),['285A','5803']);
+
+A.equal(P.plan(positions,'one',[{id:'a',price:true}],t,now).valid,false);
+A.equal(P.plan(positions,'one',[{id:'a',price:null}],t,now).valid,false);
