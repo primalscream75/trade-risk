@@ -35,6 +35,7 @@ const PretradeCore=(()=>{
   const selectedThemes=PretradeThemeTags.list(theme),themeRisks=new Map(selectedThemes.map(t=>[t,0]));
   const reasons=[];
   const validOrder=finitePositive(entry)&&finitePositive(stop)&&positiveInt(qty)&&['long','short','cash'].includes(direction)&&(direction==='short'?stop>entry:stop<entry);
+  if(validOrder&&(!Number.isFinite(entry*qty)||!Number.isFinite(Math.abs(entry-stop)*qty)))reasons.push('新規注文の金額が計算範囲を超えています');
   if(!validOrder)reasons.push('新規注文の価格・株数・撤退方向を確認してください');
   if(!selectedThemes.length)reasons.push('銘柄テーマを入力してください');
   if(!positiveInt(lotSize)||qty%lotSize!==0)reasons.push('株数は売買単位の整数倍にしてください');
@@ -63,7 +64,7 @@ const PretradeCore=(()=>{
   for(const g of lotGroups.values())if(g.aggregate>1||g.repeated||(g.aggregate>0&&g.detail.size>0))collision=true;
   if(collision)reasons.push('同一銘柄の集約・明細建玉または明細IDに重複があります。二重計上の可能性があるため要照合');
 
-  let existingRisk=0,themeRisk=0,missing=0,stale=0;
+  let existingRisk=0,themeRisk=0,missing=0,stale=0,unclassified=0;
   for(const p of existing){
    const current=Number(p.current),exit=Number(p.stop),n=Number(p.qty);
    const updated=time(p.updatedAt);
@@ -72,11 +73,14 @@ const PretradeCore=(()=>{
    const distance=p.kind==='short'?exit-current:current-exit;
    if(!finitePositive(exit)||!finitePositive(distance)){missing++;continue;}
    const r=distance*n;
+   if(!Number.isFinite(r)||!Number.isFinite(existingRisk+r)){missing++;continue;}
    existingRisk+=r;
+   const tags=PretradeThemeTags.list(p.theme);if(!tags.length||tags.includes('未分類'))unclassified++;
    for(const tag of PretradeThemeTags.list(p.theme||'未分類'))if(themeRisks.has(tag))themeRisks.set(tag,themeRisks.get(tag)+r);
   }
   const themeBreakdown=[...themeRisks].map(([name,risk])=>({name,risk})).sort((a,b)=>b.risk-a.risk);themeRisk=themeBreakdown[0]?.risk||0;
   if(missing)reasons.push('既存建玉の撤退価格が未設定・突破済み・不正：'+missing+'件');
+  if(unclassified)reasons.push('テーマ未分類の既存建玉：'+unclassified+'件。テーマ集中リスクは未確認');
   if(stale)reasons.push('既存建玉の価格更新が24時間以内と確認できない：'+stale+'件');
   const credit=existing.filter(p=>p.kind==='long'||p.kind==='short');
   if(credit.length){
@@ -105,8 +109,9 @@ const PretradeCore=(()=>{
   const total=orderRisk===null?null:existingRisk+orderRisk;
   const remaining=accountBudgetValid?Math.max(0,budget-existingRisk):null;
   const themeRemaining=themeBudgetValid?Math.max(0,themeBudget-themeRisk):null;
-  const accountUpperQty=validOrder&&accountBudgetValid?Math.floor(remaining/riskPerShare/lotSize)*lotSize:null;
-  const themeUpperQty=validOrder&&themeBudgetValid?Math.floor(themeRemaining/riskPerShare/lotSize)*lotSize:null;
+  function cap(left){if(!validOrder||!positiveInt(lotSize)||!finitePositive(riskPerShare)||!Number.isFinite(left))return null;let n=Math.floor(left/riskPerShare/lotSize)*lotSize;if(!Number.isSafeInteger(n)||n<0)return null;if(n*riskPerShare>left)n=Math.max(0,n-lotSize);return n;}
+  const accountUpperQty=accountBudgetValid?cap(remaining):null;
+  const themeUpperQty=themeBudgetValid?cap(themeRemaining):null;
   const upperQty=accountUpperQty!==null&&themeUpperQty!==null?Math.min(accountUpperQty,themeUpperQty):null;
   const exceeds=total!==null&&accountBudgetValid&&total>budget;
   const themeExceeds=orderRisk!==null&&themeBudgetValid&&themeRisk+orderRisk>themeBudget;

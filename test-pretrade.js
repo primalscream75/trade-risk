@@ -79,3 +79,7 @@ check(solo.standaloneCap===200&&solo.standaloneGapCap===100,'standalone budget c
 check(P.assess([],[],{direction:'short',entry:5000,stop:5200,qty:100}).newRisk===20000,'standalone short');
 check(P.assess([],[],{direction:'long',entry:5000,stop:5200,qty:100}).status==='invalid','standalone invalid stop');
 check(P.assess([],[],{direction:'long',entry:5000,stop:4800,qty:100,lossBudget:-1}).status==='invalid','standalone invalid budget');
+
+{const unknown=P.assess(accounts,[{...positions[0],theme:'未分類'},positions[1]],{...order,qty:100});check(!unknown.complete&&unknown.reasons.some(x=>x.includes('テーマ未分類')),'unclassified holding cannot imply complete theme risk');}
+{const huge=P.assess(accounts,positions,{...order,entry:1e308,stop:1,qty:100});check(huge.status==='invalid','overflow order rejected');}
+{const bad=P.assess(accounts,positions,{...order,lotSize:0});check(bad.upperQty===null,'invalid lot never generates cap');}

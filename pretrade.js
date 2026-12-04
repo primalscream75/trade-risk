@@ -75,13 +75,13 @@
    const valid=Number.isFinite(result.newRisk)&&result.status!=='invalid';
    if(valid&&result.standalone){
     const over=result.lossBudget!==null&&(result.newRisk>result.lossBudget||(result.gapLoss!==null&&result.gapLoss>result.lossBudget));
-    focus.dataset.kind=over?'danger':'neutral';
+    focus.dataset.kind=over?'danger':result.gapLoss===null?'unknown':'neutral';
     const h=document.createElement('h3');h.textContent='注文単体の参考試算';focus.append(h);
     if(over){const p=document.createElement('p');p.className='attention';p.textContent=result.newRisk>result.lossBudget?'通常撤退でも許容損失額を超過':'急落仮定では許容損失額を超過';focus.append(p);}
     row(focus,'予定建代金',money(result.notional));
     row(focus,'今回の撤退損失',money(result.newRisk));
     row(focus,'建値からの撤退幅',result.stopRate.toFixed(2)+'%');
-    row(focus,'急落時の仮定損失（今回）',money(result.gapLoss));
+    row(focus,'急落時の仮定損失（今回）',money(result.gapLoss),result.gapLoss===null);
     row(focus,result.shock+'%逆行時の損失',money(result.newShock));
     if(result.lossBudget!==null){
      row(focus,'今回の許容損失額',money(result.lossBudget));
@@ -282,7 +282,7 @@
   for(const [field,id,customId] of [['theme','pretradeThemePicker','pretradeCustomTheme'],['qty','pretradeQtyPicker','pretradeCustomQty']]){
    const picker=byId(id),custom=byId(customId);if(!picker||!custom)continue;
    const value=String(data[field]||'');
-   if(field==='theme'){const tags=ThemeCore.list(value);const summary=byId('pretradeSelectedThemes');summary.replaceChildren();for(const tag of tags){const b=document.createElement('button');b.type='button';b.textContent=tag+' ×';b.setAttribute('aria-label',tag+'を解除');b.onclick=()=>{form.elements.namedItem('theme').value=tags.filter(x=>x!==tag).join('、');calculate();};summary.append(b);}if(tags.length>1&&picker.value!=='__custom__'){picker.value='';custom.hidden=true;continue;}}
+   if(field==='theme'){const tags=ThemeCore.list(value);const summary=byId('pretradeSelectedThemes');summary.replaceChildren();for(const tag of tags){const b=document.createElement('button');b.type='button';b.textContent=tag+' ×';b.setAttribute('aria-label',tag+'を解除');b.onclick=()=>{form.elements.namedItem('theme').value=tags.filter(x=>x!==tag).join('、');discardBrokerConfirmation();calculate();};summary.append(b);}if(tags.length>1&&picker.value!=='__custom__'){picker.value='';custom.hidden=true;continue;}}
    if(value&&!(field==='theme'&&picker.value==='__custom__'&&!custom.hidden)){picker.value=[...picker.options].some(o=>o.value===value&&value!=='__custom__')?value:'__custom__';}
    else if(picker.value!=='__custom__'||custom.hidden)picker.value='';
    custom.hidden=picker.value!=='__custom__';
@@ -298,7 +298,7 @@
   });
  }
  byId('pretradeAddTheme').addEventListener('change',()=>{const picker=byId('pretradeAddTheme'),field=form.elements.namedItem('theme');if(picker.value)field.value=ThemeCore.list([field.value,picker.value].filter(Boolean).join('、')).join('、');byId('pretradeThemePicker').value='';picker.value='';discardBrokerConfirmation();calculate();});
- form.elements.namedItem('lotSize')?.addEventListener('change',()=>{refreshQuantities();calculate();});
+ form.elements.namedItem('lotSize')?.addEventListener('change',()=>{refreshQuantities();discardBrokerConfirmation();calculate();});
  refreshQuantities();
  form.elements.namedItem('account')?.addEventListener('change',()=>{
    // Never carry a proposed order into a different brokerage account.
@@ -335,10 +335,10 @@
   for(const [key,name] of picks){if(b.dataset[key]!==undefined){
    const field=form.elements.namedItem(name);
    if(name==='direction'&&field.value!==b.dataset[key])form.elements.namedItem('stop').value='';
-   if(name==='theme'){const tags=ThemeCore.list(field.value),tag=b.dataset[key];field.value=(tags.includes(tag)?tags.filter(t=>t!==tag):[...tags,tag]).join('、');}else field.value=b.dataset[key];if(inputStarted===null)inputStarted=stamp();calculate();return;
+   if(name==='theme'){const tags=ThemeCore.list(field.value),tag=b.dataset[key];field.value=(tags.includes(tag)?tags.filter(t=>t!==tag):[...tags,tag]).join('、');}else field.value=b.dataset[key];discardBrokerConfirmation();if(inputStarted===null)inputStarted=stamp();calculate();return;
   }}
  });
- form.elements.namedItem('direction')?.addEventListener('change',()=>{form.elements.namedItem('stop').value='';calculate();});
+ form.elements.namedItem('direction')?.addEventListener('change',()=>{form.elements.namedItem('stop').value='';discardBrokerConfirmation();calculate();});
  byId('pretradeNewOrder')?.addEventListener('click',newOrder);
  form.addEventListener('input',ev=>{
   if(['pretradeThemePicker','pretradeQtyPicker','pretradeAddTheme'].includes(ev.target?.id))return;
