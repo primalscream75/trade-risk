@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),P=require('./portfolio-core');let n=0
 const ok=(v,s)=>{assert.ok(v,s);n++};
 const now=Date.parse('2026-11-29T04:00:00Z');
 const stamp=new Date(now-60000).toISOString();
-const account={id:'a',equity:10000000,margin:{principal:500000,effective:200000,collateral:100000,threshold:20},marginUpdatedAt:stamp,reconciledAt:stamp};
+const account={id:'a',equity:10000000,margin:{principal:500000,effective:200000,collateral:100000,threshold:20},marginUpdatedAt:stamp,reconciledAt:stamp,reconciliationEvidence:{source:'manual-comparison',verifiedAt:stamp,count:1,principal:500000}};
 const p={id:'p',account:'a',kind:'long',entry:5000,current:5100,qty:100,stop:4900,updatedAt:new Date(now-120000).toISOString()};
 ok(P.marginGate(account,[p],now).valid,'fresh and reconciled');
 ok(!P.marginGate({...account,reconciledAt:null},[p],now).valid,'reconciliation mandatory');
@@ -19,3 +19,8 @@ ok(!P.marginGate(account,[{...p,account:'b'}],now).valid,'other account excluded
 ok(P.marginGate(account,[p,{...p,account:'b',entry:999999}],now).valid,'other account cannot cause mismatch');
 const outcome=P.margin(account.margin,51000,10);ok(Math.abs(outcome.before-40)<1e-6,'math unchanged');
 console.log('PASS '+n+' margin eligibility assertions');
+
+ok(!P.marginGate({...account,reconciliationEvidence:null},[p],now).valid,'timestamp alone insufficient');
+ok(!P.marginGate({...account,reconciliationEvidence:{...account.reconciliationEvidence,count:2}},[p],now).valid,'wrong count blocked');
+ok(!P.marginGate(account,[{...p,updatedAt:null}],now).valid,'OCR price without timestamp blocked');
+ok(!P.marginGate(account,[{...p,updatedAt:new Date(now-90000000).toISOString()}],now).valid,'old price blocked');

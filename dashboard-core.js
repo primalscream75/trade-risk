@@ -1,4 +1,5 @@
 'use strict';
+const DashboardPortfolio=typeof module!=='undefined'?require('./portfolio-core'):Portfolio;
 const DashboardThemeTags=typeof module!=='undefined'?require('./theme-core'):ThemeCore;
 /* Pure calculations. No persisted data is changed. */
 const RiskDashboard = (() => {
@@ -38,7 +39,8 @@ const RiskDashboard = (() => {
         const matched=Math.abs(principal-creditPrincipal)<=Math.max(1,principal*0.001)&&row.invalid===0;
         const complete=!!(a.reconciledAt && (!row.lastPositionChange || Date.parse(a.reconciledAt)>=Date.parse(row.lastPositionChange)));
         const marginFresh=!!(a.marginUpdatedAt && Number.isFinite(Date.parse(a.marginUpdatedAt)) && Date.now()-Date.parse(a.marginUpdatedAt)>=-300000 && Date.now()-Date.parse(a.marginUpdatedAt)<86400000);
-        if(matched && complete && marginFresh){
+        const gate=DashboardPortfolio.marginGate(a,subset);
+        if(matched && complete && marginFresh && gate.valid){
           const stressed=effective-row.creditStress-collateral*collateralShock/100;
           row.margin={valid:true,before:effective/principal*100,after:stressed/principal*100,threshold,
            buffer:effective-principal*threshold/100,
@@ -46,7 +48,7 @@ const RiskDashboard = (() => {
            currentShortfall:Math.max(0,principal*threshold/100-effective),
            effectiveAfter:stressed,creditLoss:row.creditStress,collateralLoss:collateral*collateralShock/100};
           marginEligible++;
-        }else{row.margin={valid:false,reason:!matched?'登録信用建玉の建代金が保証金画面と一致しません':!complete?'全信用建玉の照合完了が未確認です（SBI画面で全件照合してください）':'保証金情報が24時間以上前、または更新時刻不明です'};marginUnknown++;}
+        }else{row.margin={valid:false,reason:!gate.valid?gate.reason:!matched?'登録信用建玉の建代金が保証金画面と一致しません':!complete?'全信用建玉の照合完了が未確認です（SBI画面で全件照合してください）':'保証金情報が24時間以上前、または更新時刻不明です'};marginUnknown++;}
       }else if(row.credit>0){row.margin={valid:false,reason:'保証金情報が未登録または不正です'};marginUnknown++;}
       byAccount.push(row);
     }

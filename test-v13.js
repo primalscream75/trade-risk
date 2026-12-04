@@ -7,7 +7,7 @@ const position=(account,id='p')=>({id,account,code:'5803',kind:'long',name:'samp
 const a=account('a'),p=position('a');
 let z=R.calculate([a],[p],10,10);
 check(z.totalGross===5200000,'total gross');check(z.totalUnrealized===200000,'pnl');check(z.totalRisk===400000,'risk');check(z.totalStopPnl===-200000,'stop pnl');check(z.totalStress===520000,'stress');check(z.totalCreditStress===520000,'credit stress');check(z.byAccount[0].margin.valid===false,'unverified no margin');check(Q.audit([a],[p],now).accounts[0].messages.some(x=>x.includes('照合')),'audit unverified');
-a.reconciledAt=stamp;z=R.calculate([a],[p],10,10);check(z.byAccount[0].margin.valid===true,'verified margin');check(Math.abs(z.byAccount[0].margin.after-28.6)<1e-9,'stressed margin');check(z.byAccount[0].margin.buffer===1000000,'margin buffer');
+a.reconciledAt=stamp;a.reconciliationEvidence={source:'manual-comparison',verifiedAt:stamp,count:1,principal:5000000};z=R.calculate([a],[p],10,10);check(z.byAccount[0].margin.valid===true,'verified margin');check(Math.abs(z.byAccount[0].margin.after-28.6)<1e-9,'stressed margin');check(z.byAccount[0].margin.buffer===1000000,'margin buffer');
 p.updatedAt=new Date(now+1000).toISOString();z=R.calculate([a],[p],10,10);check(!z.byAccount[0].margin.valid,'edit invalidates');p.updatedAt=stamp;
 a.marginUpdatedAt=old;z=R.calculate([a],[p],10,10);check(!z.byAccount[0].margin.valid,'stale margin');a.marginUpdatedAt=stamp;
 a.margin.principal=5400000;z=R.calculate([a],[p],10,10);check(!z.byAccount[0].margin.valid,'principal mismatch');a.margin.principal=5000000;

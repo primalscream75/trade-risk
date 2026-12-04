@@ -12,7 +12,10 @@ const Portfolio={
   const stamp=x=>typeof x==='string'&&Number.isFinite(Date.parse(x))?Date.parse(x):null;
   const reconciled=stamp(account.reconciledAt);
   const latest=credit.reduce((n,p)=>Math.max(n,stamp(p.updatedAt)||0),0);
-  if(!reconciled||reconciled<latest||reconciled>now+300000)return {valid:false,reason:'信用建玉の全件照合が未完了、または照合時刻が不正です'};
+  if(!reconciled||reconciled<latest||reconciled>now+300000||now-reconciled>=86400000)return {valid:false,reason:'信用建玉の全件照合が未完了、または照合時刻が不正です'};
+  const ev=account.reconciliationEvidence;
+  if(!ev||ev.source!=='manual-comparison'||stamp(ev.verifiedAt)!==reconciled||ev.count!==credit.length||!Number.isFinite(ev.principal)||Math.abs(ev.principal-expected)>Math.max(1,expected*.001))return {valid:false,reason:'SBI明細件数・建代金の照合記録がありません、または一致しません'};
+  if(credit.some(p=>!['long','short'].includes(p.kind)||!Number.isFinite(Number(p.current))||Number(p.current)<=0||!stamp(p.updatedAt)||now-stamp(p.updatedAt)>=86400000||stamp(p.updatedAt)>now+300000))return {valid:false,reason:'信用建玉の価格時点が未確認または古いです'};
   const marginAt=stamp(account.marginUpdatedAt);
   if(!marginAt||marginAt>now+300000||now-marginAt>=86400000)return {valid:false,reason:'保証金の更新が24時間以内と確認できません'};
   return {valid:true};
