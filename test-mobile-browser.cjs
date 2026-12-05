@@ -192,6 +192,39 @@ async function scenario(engine,name,url,width=390){
   await page.getByRole('button',{name:'建玉・口座データを確認'}).click();
   assert.equal(await page.locator('section#portfolio').isVisible(),true,'warning shortcut goes to holdings');
   await page.screenshot({path:path.join(screenshotDir,name+'-duplicate-warning.png'),fullPage:true});
+  // Browser-level restore with synthetic data, never broker information.
+  await page.evaluate(()=>{const b=BackupCore.make({accounts:[{id:'restored',name:'試験口座',equity:1000000,reconciledAt:new Date().toISOString()}],positions:[{id:'r1',account:'restored',kind:'long',entry:1000,current:1100,qty:100,stop:950,updatedAt:new Date().toISOString()}]},null);window.__fixtureBackup=JSON.stringify(b);});
+  const backupText=await page.evaluate(()=>window.__fixtureBackup);
+  await page.evaluate(()=>{document.querySelector('[data-tab="settings"]').click();});
+  await page.locator('#backupFile').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(backupText)});
+  page.once('dialog',async d=>d.accept());
+  await page.locator('#backupImport').click();
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).accounts[0]?.id==='restored');
+  await page.waitForLoadState('load');
+  const recovered=await page.evaluate(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')));
+  assert.equal(recovered.positions[0].stop,950,'restore retains stop');
+  assert.equal(recovered.positions[0].updatedAt,null,'restore invalidates price time');
+  assert.equal(recovered.accounts[0].reconciledAt,null,'restore invalidates reconciliation');
+  await page.evaluate(()=>document.querySelector('[data-tab="settings"]').click());
+  await page.locator('#backupDeleteAll').evaluate(b=>b.closest('details').open=true);
+  const accept=d=>d.accept();page.on('dialog',accept);
+  await page.locator('#backupDeleteAll').click();
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).accounts.length===0);
+  await page.waitForLoadState('load');page.off('dialog',accept);
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).positions.length),0,'all positions erased');
+  // Chromium's service-worker support can be reliably exercised in this runner.
+  if(engine===chromium){
+   await page.evaluate(()=>navigator.serviceWorker.ready);
+   await page.reload({waitUntil:'load'});
+   await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+   await context.setOffline(true);
+   await page.reload({waitUntil:'load'});
+   await page.locator('#pretradeForm input[name="entry"]').fill('5000');
+   await page.locator('#pretradeQtyPicker').selectOption('100');
+   await page.locator('[data-stop-percent="7"]').click();
+   assert.ok((await page.locator('#pretradeFocus').innerText()).includes('35,000円'),'offline standalone calculation');
+   await context.setOffline(false);
+  }
   console.log('PASS '+name+' '+width+'px touch-screen browser scenario');
   await context.close();
  }finally{await browser.close();}

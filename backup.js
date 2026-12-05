@@ -7,6 +7,11 @@
   try{const b=getData(),blob=new Blob([JSON.stringify(b,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='trade-risk-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);inform('バックアップを生成しました。iPhoneの「ファイル」に保存されたか確認してください。');}
   catch(e){inform('バックアップできません：'+e.message);}
  };
+ $('backupDeleteAll').onclick=()=>{
+  if(!confirm('この端末の口座・建玉と基本設定をすべて削除します。バックアップがない場合は復元できません。続行しますか？'))return;
+  if(!confirm('最終確認：口座・建玉を含む全保存データを削除しますか？'))return;
+  try{BackupCore.restore(localStorage,BackupCore.make({accounts:[],positions:[]},null));location.reload();}catch(e){inform('削除できません：'+e.message);}
+ };
  $('backupImport').onclick=async()=>{
   const f=$('backupFile').files?.[0];if(!f){inform('先にバックアップJSONを選んでください。');return;}
   if(f.size>8*1024*1024){inform('ファイルが大きすぎます（最大8MB）。');return;}
