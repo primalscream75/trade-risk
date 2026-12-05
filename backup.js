@@ -11,7 +11,7 @@
   const f=$('backupFile').files?.[0];if(!f){inform('先にバックアップJSONを選んでください。');return;}
   if(f.size>8*1024*1024){inform('ファイルが大きすぎます（最大8MB）。');return;}
   try{let raw=await f.text(),b=JSON.parse(raw),n=BackupCore.check(b);
-   if(!confirm(`バックアップ：口座${n.accounts}件・建玉${n.positions}件を復元します。現在の口座・建玉情報は置き換わります。続行しますか？`))return;
+   if(!confirm(`バックアップ：口座${n.accounts}件・建玉${n.positions}件を復元します。現在の口座・建玉情報は置き換わります。復元した価格・保証金の時点とSBI照合は未確認になります。先に現在のデータをバックアップすることを推奨します。続行しますか？`))return;
    BackupCore.restore(localStorage,b);
    inform('復元しました。画面を再読み込みします。');location.reload();
   }catch(e){inform('復元できません：'+e.message);}

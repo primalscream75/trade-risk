@@ -37,7 +37,9 @@ const BackupCore=(()=>{
   check(s);
   const before=new Map([[PORTFOLIO_KEY,storage.getItem(PORTFOLIO_KEY)],[SETTINGS_KEY,storage.getItem(SETTINGS_KEY)]]);
   const apply=(key,value)=>value===null?storage.removeItem(key):storage.setItem(key,value);
-  const afterPortfolio=JSON.stringify(s.portfolio),afterSettings=s.settings===null||s.settings===undefined?null:JSON.stringify(s.settings);
+  // Restored broker evidence is historical, not a current verification.
+  const restored={...s.portfolio,accounts:s.portfolio.accounts.map(a=>({...a,reconciledAt:null,reconciliationEvidence:null,marginUpdatedAt:null})),positions:s.portfolio.positions.map(p=>({...p,updatedAt:null}))};
+  const afterPortfolio=JSON.stringify(restored),afterSettings=s.settings===null||s.settings===undefined?null:JSON.stringify(s.settings);
   try{
    apply(PORTFOLIO_KEY,afterPortfolio);
    // null means no settings in the backup. Do not keep stale settings.

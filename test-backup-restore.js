@@ -24,3 +24,8 @@ assert.throws(()=>B.check({...backup,portfolio:{...p,positions:[{...p.positions[
 assert.throws(()=>B.check({...backup,portfolio:{...p,accounts:[{...p.accounts[0],equity:-1},...p.accounts.slice(1)]}}),/口座/);n++;
 assert.throws(()=>B.check({...backup,portfolio:{...p,accounts:[{...p.accounts[0],margin:{principal:1000,effective:1,collateral:-2,threshold:20}},...p.accounts.slice(1)]}}),/信用保証金/);n++;
 console.log('PASS '+n+' backup restore safety tests');
+
+const verified=B.make({accounts:[{id:'a',name:'検証用',equity:1000000,reconciledAt:'2026-12-05T01:00:00Z',marginUpdatedAt:'2026-12-05T01:00:00Z',reconciliationEvidence:{count:1}}],positions:[{id:'p',account:'a',kind:'long',entry:1000,current:1100,qty:100,stop:900,updatedAt:'2026-12-05T01:00:00Z'}]},null);
+B.restore(s,verified);const recovered=JSON.parse(s.getItem(B.PORTFOLIO_KEY));
+ok(recovered.accounts[0].reconciliationEvidence===null&&recovered.accounts[0].marginUpdatedAt===null&&recovered.accounts[0].reconciledAt===null,'restored broker evidence invalidated');
+ok(recovered.positions[0].updatedAt===null&&recovered.positions[0].stop===900,'restored position remains but quote freshness invalidated');
