@@ -198,20 +198,28 @@ async function scenario(engine,name,url,width=390){
   await page.evaluate(()=>{document.querySelector('[data-tab="settings"]').click();});
   await page.locator('#backupFile').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(backupText)});
   page.once('dialog',async d=>d.accept());
-  await page.locator('#backupImport').click();
-  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).accounts[0]?.id==='restored');
-  await page.waitForLoadState('load');
+  // The handlers write storage before reloading; inspect only the new document.
+  const clickAndWaitForReload=async locator=>{
+   await Promise.all([
+    page.waitForEvent('framenavigated',{predicate:frame=>frame===page.mainFrame(),timeout:10000}),
+    locator.click()
+   ]);
+   await page.waitForLoadState('load');
+  };
+  await clickAndWaitForReload(page.locator('#backupImport'));
   const recovered=await page.evaluate(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')));
+  assert.equal(recovered.accounts[0]?.id,'restored','restored account survives reload');
   assert.equal(recovered.positions[0].stop,950,'restore retains stop');
   assert.equal(recovered.positions[0].updatedAt,null,'restore invalidates price time');
   assert.equal(recovered.accounts[0].reconciledAt,null,'restore invalidates reconciliation');
   await page.evaluate(()=>document.querySelector('[data-tab="settings"]').click());
   await page.locator('#backupDeleteAll').evaluate(b=>b.closest('details').open=true);
   const accept=d=>d.accept();page.on('dialog',accept);
-  await page.locator('#backupDeleteAll').click();
-  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).accounts.length===0);
-  await page.waitForLoadState('load');page.off('dialog',accept);
-  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).positions.length),0,'all positions erased');
+  try{await clickAndWaitForReload(page.locator('#backupDeleteAll'));}
+  finally{page.off('dialog',accept);}
+  const erased=await page.evaluate(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')));
+  assert.equal(erased.accounts.length,0,'all accounts erased');
+  assert.equal(erased.positions.length,0,'all positions erased');
   // Chromium's service-worker support can be reliably exercised in this runner.
   if(engine===chromium){
    await page.evaluate(()=>navigator.serviceWorker.ready);
