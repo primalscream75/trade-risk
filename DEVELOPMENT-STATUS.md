@@ -5,7 +5,7 @@
 
 ## 基準版と候補
 - 公開main: 1.33.0 RC1、commit `74e835d33129230a714ee59e4a78895e9c2036d9` (2026-12-06 14:44 JST)。
-- 最新保全候補: 1.33.1 RC20（画像OCR安全停止、独立確認・全CI成功）。次候補RC24（信用履歴保全・旧復元引継ぎ。RC23独立合格・CIモバイル依存導入中止、RC24独立/CI待ち）。いずれもmain・Pagesには未反映。現行mainと端末データは変更していない。
+- 最新保全候補: 1.33.1 RC25（信用履歴保全・旧復元引継ぎ・単一lock統合、独立確認・全CI成功。画像OCRの安全停止を維持）。いずれもmain・Pagesには未反映。現行mainと端末データは変更していない。
 - ソース、README、PRODUCT-BRIEF、PRODUCT-DIRECTION、PRODUCT-REVIEW、RELEASE-CHECKLIST、FIELD-TESTを確認。製品目的は注文前の損失予算の判断補助。証券会社への発注許可・信用余力・追証の正規判定を置き換えない。銘柄推奨や実発注も行わない。
 
 ## 最優先CI：既修正・確認済み
@@ -335,3 +335,8 @@ RC24主要8blob一致、独立審査は実backup.js+GuardedStorage+StorageGuard+
 RC24の実ブラウザCIで先行restore→後続exportの順序回帰を確認し、別枝で根本修正。GuardedStorageの既存write共通処理writeOperationに同期prepared builderを追加（writePrepared(target,prepare)）。対象鍵の明示/重複/未知・戻り値の鍵/文字列またはnullを検査。既存排他ロック内でStorageFence.coherent→期待rawとrevision照合→確証済みbefore snapshotの凍結コピーから同期prepare→既存StorageGuard.commitLocked→fingerprint advanceを通す。同じロックを解放せず、prepare拒否/不正な現行rawならcommit前に停止、従来の競合・失敗rollback・no-lock/IDBの未判定を保持。通常write・全消去・export readConsistentは従来共通経路のまま、復元の外側readConsistentは除去。backup.jsから同一ロック内のbefore rawでBackupCore.prepare(backup,currentPortfolio)し、同ID信用markerの引継ぎ/別ID分離/旧形式/取消/全消去・時点の失効を維持。独立したread/writeの割込を解消し、先にロック待ちした復元の後には確定した新状態のexport、逆順では旧状態のexportを保証する設計。
 - 軽量合成は実GuardedStorage/backup.js/StorageGuard/BackupCoreを2つの独立VMコンテキストで共通FIFOロック・合成fence・storageと接続して実施。先行restore→後続exportと逆順の両方で値が一致、各操作lock1回のみ、同IDmarker carry、準備例外/不正対象/破損raw拒否、取消、期待revision競合、fence失敗両鍵rollback、明示全消去を確認。合成fenceは実IndexedDB/ブラウザの証拠ではない。既存本物test-two-tab-storage.cjsの強制順序・renderer遅延・原assertは一切変更せず、RC24実同ID復元mobile回帰も保持。全旧軽量Node・JS/CJS構文・静的212合格。CIは独立再レビューまで起動しない。
 RC25コード8602e7f0e7f41b582c0ebb5ae4313c77a2cb3046 development/rc25-atomic-prepared-restore。RC24は保全、最終公開未承認・実iPhone/SBI未確認、main/Pages不変、実口座や注文外部送信なし。
+
+## RC25基準凍結：独立再審査・専用CI全合格（正式公開ではない）
+RC25コード8602e7f0e7f41b582c0ebb5ae4313c77a2cb3046／前記docs644550b6cde6187161d0a14fcb5d2bff4de5b6ef。独立審査は主要8blob一致、既存2タブ実assert同一、実backup handlerで両順序1lockずつ、4口座同IDcarry/別ID分離、CAS競合、fence失敗rollback、非同期builder拒否・raw不変を合格判定。重大新規欠陥なし。
+[専用CI51954109023](https://github.com/primalscream75/trade-risk/actions/runs/51954109023)（ci/verify-rc25-8602e7、2dbbb120a8ba8ee0985a0d56d3f5b2fa9b9f9ebe、workflow push対象1行のみ）verify160632417451/mobile_smoke160632417717両success。直接実ログで同IDcarry・歴史marker・実prepared restore FIFO/例外/取消/競合/rollback/削除のNode、静的212、Chromium/WebKit320/390のモバイル（不正資料/明示0/旧復元価格再確認でも未判定の実操作含む）、PWA48 exact旧公開版→RC25更新/失敗保全/全タブ閉じ/raw保持/offline、RC24で失敗した両engine実2タブrestore/export両順序・強制renderer遅延・永久不整合時保留・競合/復元/全消去/rollback/no-lockが同assertで合格、期間予算/保有縮小/撤退履歴全回帰成功。CIは1回のみ。
+RC25を次の保全基準として凍結する。旧公開版の画像OCR無通信は未監査、RC25は画像OCR停止中。実iPhone・SBI同時点の実値照合・操作60/20/60秒・実利用受入・正式2.0/公開は未確認/未承認。現行main74e835d/Pagesは変更せず、実口座・取引・外部送信なし。次はRELEASE-2.0-ACCEPTANCE.mdの合成実機受入と安全・操作性の未達を優先し、不要な機能数・反復テストを成果にしない。
