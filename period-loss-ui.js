@@ -1,0 +1,71 @@
+'use strict';
+const PeriodLossUI=(()=>{
+ const $=id=>document.getElementById(id),panel=$('periodPanel'),summary=$('periodSummary'),snapshot=$('periodSnapshotForm'),limits=$('periodLimitForm'),confirm=$('periodHoldingsConfirm'),status=$('periodStatus');
+ let view=null,key=null,confirmKey=null,saving=false;
+ const yen=x=>Number.isFinite(x)?Math.round(x).toLocaleString('ja-JP')+'円':'未確認';
+ const field=(f,k)=>f.elements.namedItem(k);
+ const val=x=>x.trim()===''?null:Number(x);
+ function rows(raw,cols){
+  const result=[];
+  for(const l of raw.trim().split(/\r?\n/).filter(l=>l.trim())){
+   const a=l.split(':').map(s=>s.trim());if(a.length!==cols||!a[0]||result.some(r=>r[0]===a[0]))throw Error('テーマの書式または重複を確認してください');
+   result.push(a);
+  }return result;
+ }
+ function render(){
+  if(!view)return;const {state,accountId,result}=view;
+  summary.replaceChildren();if(!accountId)return;
+  const check=PeriodLossIntegration.check(state);
+  if(!check.valid){summary.textContent=check.reason+'。期間予算は未確認です。';return;}
+  const now=Date.now(),today=PeriodLossCore.dateJST(now),record=check.ledger.snapshots[PeriodLossCore.key(accountId,today)];
+  const proof=JSON.stringify([accountId,today,record?.observedAt,record?.scope]);
+  if(confirmKey!==proof)confirm.checked=false;
+  const requiredObservedAt=PeriodLossIntegration.requiredObservedAt(state,accountId);
+  const currentEnough=requiredObservedAt===null||(Number.isFinite(Date.parse(requiredObservedAt))&&Date.parse(requiredObservedAt)<=now&&Date.parse(record?.observedAt)>=Date.parse(requiredObservedAt));
+  const model=PeriodLossCore.assess({requiredObservedAt,ledger:check.ledger,accountIds:state.accounts.map(a=>a.id),accountId,now,openRisk:{...result,accountId},positionsAfterRealizedConfirmed:confirm.checked&&!!record&&record.scope!=='incomplete'&&currentEnough});
+  if(!model.valid){summary.textContent='期間予算未確認：'+model.reason;return;}
+  const line=(parent,label,text,warning)=>{const d=document.createElement('div');d.className='metric';const l=document.createElement('span'),b=document.createElement('b');l.textContent=label;b.textContent=text;if(warning)b.className='warn';d.append(l,b);parent.append(d);};
+  function show(parent,m,label){
+   const realized=m.realizedLoss===null?'未確認'+(m.knownLoss!==null?'（既知 '+yen(m.knownLoss)+'）':''):yen(m.realizedLoss);
+   line(parent,label+' 確定損失',realized+(m.limit===null?' / 上限未設定':' / '+yen(m.limit))+(m.realizedExceeded?' 超過':''),m.realizedExceeded||m.realizedStatus==='unverified');
+   if(m.limit!==null){
+    line(parent,label+' 今後の撤退想定',yen(m.futureRisk),false);
+    line(parent,label+' 合成参考',m.combinedLoss!==null?yen(m.combinedLoss)+(m.combinedExceeded?' 仮定超過':''):(m.combinedExceeded?'既知の範囲でも仮定超過':'未確認'),m.combinedExceeded);
+   }
+   if(m.missingDates.length){const p=document.createElement('p');p.className='note';p.textContent='未確認日：'+m.missingDates.map(d=>d.slice(5)).join('、');parent.append(p);}
+  }
+  if(!Object.keys(check.ledger.limits).includes(accountId)&&!Object.values(check.ledger.snapshots).some(s=>s.accountId===accountId)){summary.textContent='未設定。必要な場合だけ設定してください。';return;}
+  show(summary,model.account.day,'本日');show(summary,model.account.week,'今週');
+  if(record){const p=document.createElement('p');p.className='note';p.textContent='本日の確認時点：'+new Date(record.observedAt).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'});summary.append(p);}
+  if(model.themes.length){const details=document.createElement('details'),head=document.createElement('summary');head.textContent='テーマ別内訳';details.append(head);for(const t of model.themes){const h=document.createElement('h4');h.textContent=t.theme;details.append(h);show(details,t.day,'本日');show(details,t.week,'今週');}summary.append(details);}
+ }
+ function loadSnapshot(){
+  for(const n of ['observed','scope','loss','themes'])field(snapshot,n).value='';field(snapshot,'themesComplete').checked=false;
+  if(!view)return;const c=PeriodLossIntegration.check(view.state);const s=c.valid?c.ledger.snapshots[PeriodLossCore.key(key,field(snapshot,'date').value)]:null;if(!s)return;
+  field(snapshot,'observed').value=new Date(Date.parse(s.observedAt)+9*3600000).toISOString().slice(0,23);field(snapshot,'scope').value=s.scope;field(snapshot,'loss').value=s.loss??'';field(snapshot,'themes').value=Object.entries(s.themeLosses).map(([t,n])=>t+':'+n).join('\n');field(snapshot,'themesComplete').checked=s.themesComplete;
+ }
+ field(snapshot,'date').addEventListener('change',loadSnapshot);
+ function update(state,accountId,result){
+  panel.hidden=!state.accounts.some(a=>a.id===accountId);
+  if(panel.hidden){view=null;key=null;confirmKey=null;confirm.checked=false;return;}
+  view={state,accountId,result};
+  if(key!==accountId){
+   key=accountId;confirmKey=null;confirm.checked=false;snapshot.reset();limits.reset();status.textContent='';
+   field(snapshot,'date').value=PeriodLossCore.dateJST(Date.now());loadSnapshot();
+   const c=PeriodLossIntegration.check(state),l=c.valid?c.ledger.limits[accountId]:null;
+   if(l){field(limits,'day').value=l.day??'';field(limits,'week').value=l.week??'';field(limits,'themes').value=Object.entries(l.themes).map(([t,v])=>[t,v.day??'',v.week??''].join(':')).join('\n');}
+  }
+  render();
+ }
+ async function submit(action){if(saving||!view)return;saving=true;const selected=key;try{const r=await TradeRiskPortfolio.updatePeriod(selected,action);if(selected===key)status.textContent=r.valid?'保存しました。':'未保存：'+r.reason;}catch(e){status.textContent='未保存：'+e.message;}finally{saving=false;}}
+ confirm.addEventListener('change',()=>{if(!view)return;const now=Date.now(),today=PeriodLossCore.dateJST(now),c=PeriodLossIntegration.check(view.state),s=c.valid?c.ledger.snapshots[PeriodLossCore.key(key,today)]:null;confirmKey=confirm.checked?JSON.stringify([key,today,s?.observedAt,s?.scope]):null;render();});
+ document.addEventListener('trade-risk-portfolio-change',()=>{confirmKey=null;confirm.checked=false;});
+ limits.onsubmit=e=>{e.preventDefault();try{const themes=Object.fromEntries(rows(field(limits,'themes').value,3).map(([t,d,w])=>[t,{day:val(d),week:val(w)}]));submit({kind:'limits',value:{day:val(field(limits,'day').value),week:val(field(limits,'week').value),themes}});}catch(err){status.textContent=err.message;}};
+ snapshot.onsubmit=e=>{e.preventDefault();try{
+  const raw=field(snapshot,'observed').value,time=Date.parse(raw+'+09:00');
+  const loss=val(field(snapshot,'loss').value),scope=field(snapshot,'scope').value;
+  const themeLosses=Object.fromEntries(rows(field(snapshot,'themes').value,2).map(([t,n])=>[t,val(n)]));
+  submit({kind:'snapshot',value:{accountId:key,dateJST:field(snapshot,'date').value,loss,scope,basis:loss===null?'unknown':'gross-loss',observedAt:Number.isFinite(time)?new Date(time).toISOString():'',themesComplete:field(snapshot,'themesComplete').checked,themeLosses}});
+ }catch(err){status.textContent=err.message;}};
+ return {update};
+})();
