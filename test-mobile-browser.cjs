@@ -230,6 +230,19 @@ async function scenario(engine,name,url,width=390){
   assert.match(await page.locator('#dashboardStopProximity').innerText(),/指定幅外（登録時点） 1件/);
   assert.doesNotMatch(await page.locator('#dashboardStopProximity').innerText(),/銘柄B/);
   assert.deepEqual(await page.evaluate(()=>['trade-risk-portfolio-v1','trade-risk-v01','trade-risk-revision:trade-risk-portfolio-v1','trade-risk-revision:trade-risk-v01'].map(k=>localStorage.getItem(k))),beforeProximity,'distance input is read-only');
+  // A different setting really commits, without including the transient threshold.
+  await page.locator('#dashboardShock').fill('11');
+  await page.waitForFunction(previous=>{
+    const saved=JSON.parse(localStorage.getItem('trade-risk-v01')||'{}');
+    return saved.dashboardShock==='11'&&!Object.hasOwn(saved,'dashboardStopDistance')&&localStorage.getItem('trade-risk-revision:trade-risk-v01')!==previous&&!GuardedStorage.isBusy();
+  },beforeProximity[3]);
+  assert.equal(await page.locator('#dashboardStopDistance').inputValue(),'1','transient threshold remains only in the current UI');
+  const revision11=await page.evaluate(()=>localStorage.getItem('trade-risk-revision:trade-risk-v01'));
+  await page.locator('#dashboardShock').fill('10');
+  await page.waitForFunction(previous=>{
+    const saved=JSON.parse(localStorage.getItem('trade-risk-v01')||'{}');
+    return saved.dashboardShock==='10'&&!Object.hasOwn(saved,'dashboardStopDistance')&&localStorage.getItem('trade-risk-revision:trade-risk-v01')!==previous&&!GuardedStorage.isBusy();
+  },revision11);
   // Keep the transient threshold populated across other tab operations and reload.
   await page.locator('[data-tab="home"]').click();
   assert.ok((await page.locator('#homeIssues').innerText()).includes('信用建玉が未登録'),'home shows missing credit issue');
