@@ -10,7 +10,7 @@ ok(S.gap({entry:5000,stop:4800,qty:100,direction:'short'},5)===null,'invalid sto
 ok(S.gap({entry:5000,stop:4800,qty:100,direction:'long'},'')===null,'blank gap rejected');
 const now=Date.parse('2026-11-29T03:00:00Z'),ts=new Date(now).toISOString();
 const a={id:'a',margin:{principal:1000000,effective:600000,collateral:100000,threshold:20},marginUpdatedAt:ts,reconciledAt:ts,reconciliationEvidence:{source:'manual-comparison',verifiedAt:ts,count:2,principal:1000000}};
-const p=[{account:'a',kind:'long',entry:5000,current:5000,qty:100,updatedAt:ts},{account:'a',kind:'short',entry:5000,current:5000,qty:100,updatedAt:ts}];
+const p=[{account:'a',kind:'long',entry:5000,current:5000,qty:100,updatedAt:ts,quoteObservedAt:ts,quoteSource:'manual-confirmation'},{account:'a',kind:'short',entry:5000,current:5000,qty:100,updatedAt:ts,quoteObservedAt:ts,quoteSource:'manual-confirmation'}];
 const order={entry:5000,qty:100,direction:'short',shock:10,collateralShock:10};
 const m=M.calculate(a,p,order,now);
 ok(m.valid,'mixed direction scenario valid');

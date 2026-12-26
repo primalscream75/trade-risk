@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),M=require('./pretrade-margin');let n=
 const ok=(condition,label)=>{assert.ok(condition,label);n++;};
 const now=Date.parse('2026-11-29T03:00:00Z'),recent=new Date(now-60000).toISOString(),posTime=new Date(now-120000).toISOString();
 const a={id:'a',name:'本人',margin:{principal:500000,effective:200000,collateral:100000,threshold:20},marginUpdatedAt:recent,reconciledAt:recent,reconciliationEvidence:{source:'manual-comparison',verifiedAt:recent,count:1,principal:500000}};
-const p={account:'a',kind:'long',entry:5000,current:5100,qty:100,updatedAt:posTime};
+const p={account:'a',kind:'long',entry:5000,current:5100,qty:100,updatedAt:posTime,quoteObservedAt:posTime,quoteSource:'manual-confirmation'};
 const order={direction:'long',entry:6000,qty:100,shock:10,collateralShock:10};
 let x=M.calculate(a,[p],order,now);
 ok(x.valid,'all reconciled inputs allow hypothetical calculation');
@@ -24,8 +24,8 @@ ok(!M.calculate({...a,reconciledAt:null},[p],order,now).valid,'reconciliation ma
 ok(!M.calculate({...a,marginUpdatedAt:null},[p],order,now).valid,'margin timestamp mandatory');
 ok(!M.calculate({...a,marginUpdatedAt:new Date(now-86400000).toISOString()},[p],order,now).valid,'old margin excluded');
 ok(!M.calculate({...a,margin:{...a.margin,principal:600000}},[p],order,now).valid,'principal mismatch excluded');
-ok(!M.calculate(a,[{...p,updatedAt:null}],order,now).valid,'OCR-unverified price excluded');
-ok(!M.calculate(a,[{...p,updatedAt:new Date(now+600000).toISOString()}],order,now).valid,'future price excluded');
+ok(!M.calculate(a,[{...p,quoteObservedAt:null,quoteSource:null}],order,now).valid,'OCR-unverified price excluded');
+ok(!M.calculate(a,[{...p,quoteObservedAt:new Date(now+600000).toISOString()}],order,now).valid,'future price excluded');
 ok(!M.calculate({...a,reconciledAt:new Date(now-180000).toISOString()},[p],order,now).valid,'reconciled before position update excluded');
 ok(!M.calculate(a,[{...p,account:'b'}],order,now).valid,'other account does not authorize');
 ok(M.calculate(a,[p,{...p,account:'b'}],order,now).valid,'other account excluded from denominator');

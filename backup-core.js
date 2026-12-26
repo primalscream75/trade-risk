@@ -38,7 +38,7 @@ const BackupCore=(()=>{
   const before=new Map([[PORTFOLIO_KEY,storage.getItem(PORTFOLIO_KEY)],[SETTINGS_KEY,storage.getItem(SETTINGS_KEY)]]);
   const apply=(key,value)=>value===null?storage.removeItem(key):storage.setItem(key,value);
   // Restored broker evidence is historical, not a current verification.
-  const restored={...s.portfolio,accounts:s.portfolio.accounts.map(a=>({...a,reconciledAt:null,reconciliationEvidence:null,marginUpdatedAt:null})),positions:s.portfolio.positions.map(p=>({...p,updatedAt:null}))};
+  const restored={...s.portfolio,accounts:s.portfolio.accounts.map(a=>({...a,reconciledAt:null,reconciliationEvidence:null,marginUpdatedAt:null})),positions:s.portfolio.positions.map(p=>({...p,updatedAt:null,quoteObservedAt:null,quoteSource:null}))};
   const afterPortfolio=JSON.stringify(restored),afterSettings=s.settings===null||s.settings===undefined?null:JSON.stringify(s.settings);
   try{
    apply(PORTFOLIO_KEY,afterPortfolio);

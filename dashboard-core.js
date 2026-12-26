@@ -1,4 +1,5 @@
 'use strict';
+const DashboardQuote=typeof module!=='undefined'?require('./price-update-core'):PriceUpdate;
 const DashboardPortfolio=typeof module!=='undefined'?require('./portfolio-core'):Portfolio;
 const DashboardThemeTags=typeof module!=='undefined'?require('./theme-core'):ThemeCore;
 /* Pure calculations. No persisted data is changed. */
@@ -6,15 +7,16 @@ const RiskDashboard = (() => {
   const finitePositive=x=>Number.isFinite(x)&&x>0;
   function calculate(accounts,positions,shock=10,collateralShock=10){
     if(!Array.isArray(accounts)||!Array.isArray(positions)||!Number.isFinite(shock)||shock<0||shock>99||!Number.isFinite(collateralShock)||collateralShock<0||collateralShock>100)throw Error('試算条件が不正です');
-    let totalEquity=0,totalGross=0,totalCredit=0,totalRisk=0,totalStress=0,totalCreditStress=0,totalUnrealized=0,totalStopPnl=0,missing=0,breached=0,invalid=0,unmatched=0,marginEligible=0,marginUnknown=0;
+    let totalEquity=0,totalGross=0,totalCredit=0,totalRisk=0,totalStress=0,totalCreditStress=0,totalUnrealized=0,totalStopPnl=0,missing=0,breached=0,invalid=0,stale=0,unmatched=0,marginEligible=0,marginUnknown=0;
     const byAccount=[],themeMap=new Map(),accountIds=new Set(accounts.map(a=>a.id));
     for(const p of positions)if(!accountIds.has(p.account))unmatched++;
     for(const a of accounts){
       const equity=Number(a.equity),limit=Number(a.limit),themeLimit=Number(a.themeLimit),subset=positions.filter(p=>p.account===a.id);
-      const row={id:a.id,name:String(a.name||'無名口座'),equity:finitePositive(equity)?equity:0,gross:0,credit:0,risk:0,stress:0,creditStress:0,unrealized:0,stopPnl:0,missing:0,breached:0,invalid:0,limit,themeLimit,margin:null,positionCount:subset.length,updatedAt:a.updatedAt||null,marginUpdatedAt:a.marginUpdatedAt||null,reconciledAt:a.reconciledAt||null,lastPositionChange:subset.reduce((last,p)=>!last||p.updatedAt>last?p.updatedAt:last,null)};
+      const row={id:a.id,name:String(a.name||'無名口座'),equity:finitePositive(equity)?equity:0,gross:0,credit:0,risk:0,stress:0,creditStress:0,unrealized:0,stopPnl:0,missing:0,breached:0,invalid:0,stale:0,limit,themeLimit,margin:null,positionCount:subset.length,updatedAt:a.updatedAt||null,marginUpdatedAt:a.marginUpdatedAt||null,reconciledAt:a.reconciledAt||null,lastPositionChange:subset.reduce((last,p)=>!last||p.updatedAt>last?p.updatedAt:last,null)};
       totalEquity+=row.equity;
       let creditPrincipal=0;
       for(const p of subset){
+        const stalePrice=!DashboardQuote.fresh(p);if(stalePrice){stale++;row.stale++;}
         const qty=Number(p.qty),entry=Number(p.entry),current=Number(p.current),stop=Number(p.stop),kind=p.kind;
         if(!finitePositive(qty)||!Number.isInteger(qty)||!finitePositive(entry)||!finitePositive(current)||!['cash','long','short'].includes(kind)){invalid++;row.invalid++;continue;}
         const val=qty*current,credit=kind!=='cash',loss=val*shock/100; if(p.updatedAt&&(!row.updatedAt||p.updatedAt>row.updatedAt))row.updatedAt=p.updatedAt;
@@ -24,7 +26,7 @@ const RiskDashboard = (() => {
         row.unrealized+=unrealized;totalUnrealized+=unrealized;
         if(credit){row.credit+=val;row.creditStress+=loss;totalCredit+=val;totalCreditStress+=loss;creditPrincipal+=entry*qty;}
         const tags=DashboardThemeTags.list(p.theme||'未分類');
-        const ts=(tags.length?tags:['未分類']).map(theme=>{if(!themeMap.has(theme))themeMap.set(theme,{name:theme,gross:0,risk:0,missing:0,breached:0,count:0,stress:0});const t=themeMap.get(theme);t.gross+=val;t.count++;t.stress+=loss;return t;});
+        const ts=(tags.length?tags:['未分類']).map(theme=>{if(!themeMap.has(theme))themeMap.set(theme,{name:theme,gross:0,risk:0,missing:0,breached:0,stale:0,count:0,stress:0});const t=themeMap.get(theme);t.gross+=val;t.count++;t.stress+=loss;if(stalePrice)t.stale++;return t;});
         const sign=direction;
         if(!finitePositive(stop)){missing++;row.missing++;ts.forEach(t=>t.missing++);continue;}
         const distance=(current-stop)*sign;
@@ -53,7 +55,7 @@ const RiskDashboard = (() => {
       byAccount.push(row);
     }
     const themes=[...themeMap.values()].sort((a,b)=>b.gross-a.gross);
-    return {totalEquity,totalGross,totalCredit,totalRisk,totalStress,totalCreditStress,totalUnrealized,totalStopPnl,missing,breached,invalid,unmatched,marginEligible,marginUnknown,byAccount,themes,positionCount:byAccount.reduce((n,a)=>n+a.positionCount,0),riskComplete:missing+breached+invalid+unmatched===0,hasAssets:totalEquity>0,shock,collateralShock};
+    return {totalEquity,totalGross,totalCredit,totalRisk,totalStress,totalCreditStress,totalUnrealized,totalStopPnl,missing,breached,invalid,stale,unmatched,marginEligible,marginUnknown,byAccount,themes,positionCount:byAccount.reduce((n,a)=>n+a.positionCount,0),riskComplete:missing+breached+invalid+stale+unmatched===0&&positions.length>0,hasAssets:totalEquity>0,shock,collateralShock};
   }
   return {calculate};
 })();

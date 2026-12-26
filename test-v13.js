@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),R=require('./dashboard-core'),Q=requi
 let count=0;const check=(condition,msg)=>{assert.ok(condition,msg);count++;};
 const now=Date.now(), stamp=new Date(now).toISOString(), old=new Date(now-2*86400000).toISOString();
 const account=(id)=>({id,name:id,equity:1e7,limit:2,themeLimit:1,margin:{principal:5e6,effective:2e6,collateral:5e5,threshold:20},marginUpdatedAt:stamp});
-const position=(account,id='p')=>({id,account,code:'5803',kind:'long',name:'sample',entry:5000,current:5200,stop:4800,qty:1000,theme:'AI',updatedAt:stamp});
+const position=(account,id='p')=>({id,account,code:'5803',kind:'long',name:'sample',entry:5000,current:5200,stop:4800,qty:1000,theme:'AI',updatedAt:stamp,quoteObservedAt:stamp,quoteSource:'manual-confirmation'});
 const a=account('a'),p=position('a');
 let z=R.calculate([a],[p],10,10);
 check(z.totalGross===5200000,'total gross');check(z.totalUnrealized===200000,'pnl');check(z.totalRisk===400000,'risk');check(z.totalStopPnl===-200000,'stop pnl');check(z.totalStress===520000,'stress');check(z.totalCreditStress===520000,'credit stress');check(z.byAccount[0].margin.valid===false,'unverified no margin');check(Q.audit([a],[p],now).accounts[0].messages.some(x=>x.includes('照合')),'audit unverified');

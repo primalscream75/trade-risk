@@ -1,4 +1,5 @@
 'use strict';
+const PretradeQuote=typeof module!=='undefined'?require('./price-update-core'):PriceUpdate;
 const PretradeThemeTags=typeof module!=='undefined'?require('./theme-core'):ThemeCore;
 /* Pre-trade risk budget calculator. No advice, broker margin confirmation or live data. */
 const PretradeCore=(()=>{
@@ -67,8 +68,7 @@ const PretradeCore=(()=>{
   let existingRisk=0,themeRisk=0,missing=0,stale=0,unclassified=0;
   for(const p of existing){
    const current=Number(p.current),exit=Number(p.stop),n=Number(p.qty);
-   const updated=time(p.updatedAt);
-   if(!updated||now-updated>=86400000||updated>now+300000)stale++;
+   if(!PretradeQuote.fresh(p,now))stale++;
    if(!finitePositive(current)||!positiveInt(n)||!['cash','long','short'].includes(p.kind)){missing++;continue;}
    const distance=p.kind==='short'?exit-current:current-exit;
    if(!finitePositive(exit)||!finitePositive(distance)){missing++;continue;}
@@ -81,7 +81,7 @@ const PretradeCore=(()=>{
   const themeBreakdown=[...themeRisks].map(([name,risk])=>({name,risk})).sort((a,b)=>b.risk-a.risk);themeRisk=themeBreakdown[0]?.risk||0;
   if(missing)reasons.push('既存建玉の撤退価格が未設定・突破済み・不正：'+missing+'件');
   if(unclassified)reasons.push('テーマ未分類の既存建玉：'+unclassified+'件。テーマ集中リスクは未確認');
-  if(stale)reasons.push('既存建玉の価格更新が24時間以内と確認できない：'+stale+'件');
+  if(stale)reasons.push('既存建玉の価格更新（実際の価格時点）が24時間以内と確認できない：'+stale+'件');
   const credit=existing.filter(p=>p.kind==='long'||p.kind==='short');
   // A remaining positive credit balance is evidence of missing credit rows.
   // Cash holdings must not make an incomplete account look fully reconciled.
@@ -92,7 +92,7 @@ const PretradeCore=(()=>{
    if(!marginTime||marginTime>now+300000||now-marginTime>=86400000)
     reasons.push('登録されたSBI保証金画面の更新時刻が24時間以内と確認できません');
    const reconciled=time(a.reconciledAt);
-   const newest=credit.reduce((n,p)=>Math.max(n,time(p.updatedAt)||0),0);
+   const newest=credit.reduce((n,p)=>Math.max(n,PretradeQuote.latestChange(p)),0);
    if(!reconciled||reconciled>now+300000||now-reconciled>=86400000||(newest&&reconciled<newest))
     reasons.push('SBIの全信用建玉との照合が24時間以内・登録更新後に確認されていません');
    // Old checkboxes from previous app versions carry no count/notional proof.

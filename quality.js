@@ -18,8 +18,8 @@
   const s=window.TradeRiskPortfolio?.snapshot?.();if(!s)return;
   if(!confirm('口座名・銘柄・価格・株数を含む機密CSVを端末に保存します。安全な保存先を確認しましたか？'))return;
   const a=new Map(s.accounts.map(x=>[x.id,x.name]));
-  const header=['口座名','銘柄名','銘柄コード','テーマ','取引種類','明細ID','株数','建単価','現在値','撤退価格','更新日時'];
-  const rows=s.positions.map(x=>[safeText(a.get(x.account)||'不明'),safeText(x.name),safeText(x.code||''),safeText(x.theme||''),x.kind,safeText(x.lotKey||''),x.qty,x.entry,x.current,x.stop||'',x.updatedAt||'']);
+  const header=['口座名','銘柄名','銘柄コード','テーマ','取引種類','明細ID','株数','建単価','現在値','撤退価格','建玉編集日時','実際の価格時点（自己確認）'];
+  const rows=s.positions.map(x=>[safeText(a.get(x.account)||'不明'),safeText(x.name),safeText(x.code||''),safeText(x.theme||''),x.kind,safeText(x.lotKey||''),x.qty,x.entry,x.current,x.stop||'',x.updatedAt||'',PriceUpdate.observedTime(x)===null?'':new Date(PriceUpdate.observedTime(x)).toISOString()]);
   download('trade-risk-positions-'+new Date().toISOString().slice(0,10)+'.csv','\ufeff'+[header,...rows].map(r=>r.map(csvCell).join(',')).join('\r\n'),'text/csv;charset=utf-8');
  };
  document.getElementById('exportPositionsCSV')?.addEventListener('click',exportCSV);

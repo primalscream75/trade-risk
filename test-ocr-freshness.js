@@ -2,9 +2,9 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
 const portfolio=fs.readFileSync('portfolio.js','utf8'),html=fs.readFileSync('index.html','utf8');
 let n=0;const ok=(x,msg)=>{assert.ok(x,msg);n++;};
-ok(portfolio.includes('updatedAt:null,importedAt:now'), 'OCR timestamp not promoted to market quote');
-ok(!portfolio.includes('stop:old.stop||0,updatedAt:now'), 'existing holdings not marked fresh by OCR');
-ok(!portfolio.includes('id:id(),updatedAt:now});inserted++'), 'new holdings not marked fresh by OCR');
-ok(portfolio.includes('updatedAt:new Date().toISOString()'), 'manual edit updates verified timestamp');
+ok(portfolio.includes('updatedAt:now,quoteObservedAt:null,quoteSource:null,importedAt:now'), 'OCR timestamp not promoted to market quote');
+ok(portfolio.includes('stop:old.stop||0,theme:old.theme||d.theme,updatedAt:now,quoteObservedAt:null,quoteSource:null'), 'existing holdings quote provenance invalidated by OCR');
+ok(portfolio.includes('id:id(),updatedAt:now,quoteObservedAt:null,quoteSource:null'), 'new holdings quote provenance not inferred from OCR');
+ok(portfolio.includes('PriceUpdate.manualEdit(previous,d,observation)'), 'manual edit delegates to explicit observation provenance');
 ok(html.includes('OCRの時刻'), 'UX warns about image time provenance');
 console.log('PASS '+n+' OCR timestamp provenance checks');

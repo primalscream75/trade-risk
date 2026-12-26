@@ -13,6 +13,8 @@ const cached=[...service.matchAll(/'\.\/([^']+)'/g)].map(m=>m[1]);
 for(const file of cached){check(fs.existsSync(path.join(__dirname,file)),'PWA listed file exists '+file);}
 check(src.indexOf('sbi-cash.js')<src.indexOf('sbi-image-ocr.js'),'cash parser loads before OCR');
 check(src.indexOf('portfolio.js')<src.indexOf('import.js'),'portfolio API initialized before import');
+check(src.indexOf('price-update-core.js')<src.indexOf('portfolio-core.js'),'quote provenance helper initialized before consumers');
+check(html.includes('name="quoteObservation"'),'explicit manual price observation input');
 check(html.includes('id="qualityReport"'),'quality report panel exists');
 check(service.includes("CACHE='trade-risk-v"+version.slice(1,4).join('')+'rc'+version[4]+"'"),'PWA cache version agrees with UI');
 check(service.includes("new Request(f,{cache:'reload'})"),'precache bypasses stale browser HTTP cache on app-shell updates');

@@ -1,4 +1,5 @@
 'use strict';
+const QualityQuote=typeof module!=='undefined'?require('./price-update-core'):PriceUpdate;
 /* Data completeness review; never asserts live account safety. Pure and deterministic. */
 const TradeRiskQuality=(()=>{
  const ts=x=>typeof x==='string'&&Number.isFinite(Date.parse(x))?Date.parse(x):null;
@@ -37,8 +38,7 @@ const TradeRiskQuality=(()=>{
     if(!pos(p.entry)||!pos(p.current)||!Number.isInteger(Number(p.qty))||Number(p.qty)<=0||!['cash','long','short'].includes(p.kind))push('error',scope,'建玉の種類・株数・価格が不正です');
     if(!pos(p.stop))push('warning',scope,`${p.name||'銘柄名不明'}：撤退価格が未設定です`);
     else if((p.kind==='short' && Number(p.stop)<=Number(p.current))||(p.kind!=='short'&&Number(p.stop)>=Number(p.current)))push('warning',scope,`${p.name||'銘柄名不明'}：撤退価格が既に突破または方向不整合です`);
-    const upd=ts(p.updatedAt);
-    if(!upd||now-upd>86400000||upd>now+300000)push('warning',scope,`${p.name||'銘柄名不明'}：価格/建玉の更新時刻が24時間以内と確認できません`);
+    if(!QualityQuote.fresh(p,now))push('warning',scope,`${p.name||'銘柄名不明'}：実際の価格時点が24時間以内と確認できません`);
    }
    if(credit.length){
     const m=a.margin,mt=ts(a.marginUpdatedAt),rt=ts(a.reconciledAt);
@@ -49,7 +49,7 @@ const TradeRiskQuality=(()=>{
      if(Number(m.effective)/Number(m.principal)*100<=Number(m.threshold||20))push('warning',scope,'入力値に基づく保証金率が追証基準以下です（SBIで要確認）');
     }
     if(!mt||now-mt>86400000||mt>now+300000)push('warning',scope,'保証金情報が24時間以内と確認できません');
-    const newest=credit.reduce((n,p)=>Math.max(n,ts(p.updatedAt)||0),0);
+    const newest=credit.reduce((n,p)=>Math.max(n,QualityQuote.latestChange(p)),0);
     if(!rt||(newest&&rt<newest))push('warning',scope,'SBI信用建玉全件との照合が未確認です');
     const evidence=a.reconciliationEvidence;
     const computed=credit.reduce((sum,p)=>sum+Number(p.entry)*Number(p.qty),0);

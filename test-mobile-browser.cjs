@@ -14,8 +14,8 @@ const server=http.createServer((req,res)=>{
 });
 const now=new Date().toISOString();
 const portfolio={accounts:[{id:'husband',name:'本人',equity:10000000,limit:2,themeLimit:1,reconciledAt:now,margin:{principal:500000,effective:300000,collateral:0,threshold:20},marginUpdatedAt:now,reconciliationEvidence:{source:'manual-comparison',verifiedAt:now,count:1,principal:500000}},{id:'wife',name:'妻',equity:10000000,limit:2,themeLimit:1,reconciledAt:now,margin:{principal:200000,effective:180000,collateral:0,threshold:20},marginUpdatedAt:now,reconciliationEvidence:{source:'manual-comparison',verifiedAt:now,count:1,principal:200000}}],positions:[
- {id:'h1',account:'husband',code:'5803',name:'銘柄A',kind:'long',entry:5000,current:5100,qty:100,stop:4900,theme:'半導体',updatedAt:now},
- {id:'w1',account:'wife',code:'7011',name:'銘柄B',kind:'long',entry:2000,current:2200,qty:100,stop:2100,theme:'防衛',updatedAt:now}
+ {id:'h1',account:'husband',code:'5803',name:'銘柄A',kind:'long',entry:5000,current:5100,qty:100,stop:4900,theme:'半導体',updatedAt:now,quoteObservedAt:now,quoteSource:'manual-confirmation'},
+ {id:'w1',account:'wife',code:'7011',name:'銘柄B',kind:'long',entry:2000,current:2200,qty:100,stop:2100,theme:'防衛',updatedAt:now,quoteObservedAt:now,quoteSource:'manual-confirmation'}
 ]};
 let errors=[];
 async function scenario(engine,name,url,width=390){
@@ -209,6 +209,76 @@ async function scenario(engine,name,url,width=390){
   assert.equal(await page.locator('#pretradeResult h3').textContent(),'情報不足で未判定','cash order with missing credit rows remains unverified');
   assert.ok((await page.locator('#pretradeResult').innerText()).includes('信用建玉が未登録'),'missing credit warning visible');
   assert.equal(await page.locator('#pretradeFocus .risk-scenarios').count(),0,'no stock sizing suggestion for incomplete account');
+  // Quote freshness is independent from metadata edits. Use a synthetic
+  // 48h-old cash holding and a second account as an isolation control.
+  const oldQuote=new Date(Date.now()-48*3600000).toISOString();
+  await page.evaluate(oldQuote=>{
+   const data=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1'));
+   const h=data.accounts.find(a=>a.id==='husband');h.margin=null;h.reconciledAt=null;h.reconciliationEvidence=null;
+   Object.assign(data.positions.find(p=>p.account==='husband'),{updatedAt:oldQuote,quoteObservedAt:oldQuote,quoteSource:'manual-confirmation'});
+   localStorage.setItem('trade-risk-portfolio-v1',JSON.stringify(data));
+  },oldQuote);
+  await page.reload({waitUntil:'load'});
+  const secondBefore=await page.evaluate(()=>JSON.stringify(JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).positions.find(p=>p.account==='wife')));
+  const editHolding=async updates=>{
+   await page.locator('[data-tab="portfolio"]').click();
+   await page.locator('#positionsList > .result').first().getByRole('button',{name:'編集',exact:true}).click();
+   for(const [key,value] of Object.entries(updates))await page.locator('#positionForm [name="'+key+'"]').fill(value);
+   await page.locator('#positionForm button.primary').click();
+   return page.evaluate(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).positions.find(p=>p.account==='husband'));
+  };
+  const quoteOrder=async()=>{
+   await page.locator('[data-tab="pretrade"]').click();
+   await page.locator('#pretradeForm [name="account"]').selectOption('husband');
+   await page.locator('[data-direction-pick="cash"]').click();
+   await page.locator('#pretradeThemePicker').selectOption('半導体');
+   await page.locator('#pretradeForm [name="entry"]').fill('5000');
+   await page.locator('#pretradeQtyPicker').selectOption('100');
+   await page.locator('[data-stop-percent="3"]').click();
+   return page.locator('#pretradeResult h3').textContent();
+  };
+  const edited=await editHolding({theme:'半導体、光通信',stop:'4950'});
+  assert.equal(edited.quoteObservedAt,oldQuote,'metadata edit keeps real 48h-old quote');
+  assert.ok(edited.updatedAt>oldQuote,'editing time advances independently');
+  assert.equal(await quoteOrder(),'情報不足で未判定','metadata edit cannot make old quote fresh');
+  assert.ok((await page.locator('#pretradeResult').innerText()).includes('価格時点'),'real price time warning');
+  const changed=await editHolding({current:'5150'});
+  assert.equal(changed.quoteSource,null,'price changed without observation invalidates provenance');
+  assert.equal(changed.quoteObservedAt,null,'price changed cannot inherit timestamp');
+  assert.equal(await quoteOrder(),'情報不足で未判定','unobserved price change remains unverified');
+  // Legacy updatedAt is also never trusted, even if apparently recent.
+  await page.evaluate(()=>{
+   const d=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1'));const p=d.positions.find(p=>p.account==='husband');delete p.quoteObservedAt;delete p.quoteSource;localStorage.setItem('trade-risk-portfolio-v1',JSON.stringify(d));
+  });
+  await page.reload({waitUntil:'load'});
+  assert.equal(await quoteOrder(),'情報不足で未判定','legacy recent edit timestamp cannot establish price provenance');
+  const localTime=await page.evaluate(()=>{const d=new Date(Date.now()-2*60000);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);});
+  const confirmed=await editHolding({quoteObservation:localTime});
+  assert.equal(confirmed.quoteSource,'manual-confirmation','explicit observed time sets provenance');
+  assert.ok(confirmed.quoteObservedAt&&confirmed.quoteObservedAt!==confirmed.updatedAt,'explicit observed time distinct from edit');
+  assert.equal(await quoteOrder(),'入力上は損失予算内','verified quote can restore risk calculation');
+  await page.locator('[data-tab="portfolio"]').click();
+  await page.locator('#bulkPricePanel > summary').click();
+  await page.locator('#bulkPriceAccount').selectOption('husband');
+  await page.locator('#bulkPriceRows [data-price-id="h1"]').fill('5160');
+  const bulkTime=await page.evaluate(()=>{const d=new Date(Date.now()-60000);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);});
+  await page.locator('#bulkPriceTime').fill(bulkTime);
+  page.once('dialog',async d=>d.accept());
+  await page.locator('#bulkPriceSave').click();
+  const bulk=await page.evaluate(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).positions.find(p=>p.account==='husband'));
+  assert.equal(bulk.current,5160,'confirmed bulk quote writes price');
+  assert.equal(bulk.quoteSource,'manual-confirmation','confirmed bulk price uses independent provenance');
+  assert.ok(bulk.quoteObservedAt>confirmed.quoteObservedAt,'bulk observation time advances separately');
+  // Exercise the real import event handler with synthetic OCR output, not real images.
+  page.once('dialog',async d=>d.accept());
+  await page.evaluate(()=>document.dispatchEvent(new CustomEvent('trade-risk-import',{detail:{positions:[{account:'husband',code:'5803',name:'銘柄A',kind:'cash',entry:5000,current:5170,qty:100,theme:'半導体'}]}})));
+  const imported=await page.evaluate(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).positions.find(p=>p.account==='husband'));
+  assert.equal(imported.current,5170,'synthetic OCR import updates matching holding');
+  assert.equal(imported.quoteSource,null,'OCR import cannot establish quote provenance');
+  assert.equal(imported.quoteObservedAt,null,'OCR import clears prior observation time');
+  assert.equal(imported.stop,4950,'OCR update retains stop');
+  assert.equal(await quoteOrder(),'情報不足で未判定','OCR updated price remains unverified');
+  assert.equal(await page.evaluate(()=>JSON.stringify(JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).positions.find(p=>p.account==='wife'))),secondBefore,'other account unmodified');
   // Browser-level restore with synthetic data, never broker information.
   await page.evaluate(()=>{const b=BackupCore.make({accounts:[{id:'restored',name:'試験口座',equity:1000000,reconciledAt:new Date().toISOString()}],positions:[{id:'r1',account:'restored',kind:'long',entry:1000,current:1100,qty:100,stop:950,updatedAt:new Date().toISOString()}]},null);window.__fixtureBackup=JSON.stringify(b);});
   const backupText=await page.evaluate(()=>window.__fixtureBackup);
@@ -227,7 +297,9 @@ async function scenario(engine,name,url,width=390){
   const recovered=await page.evaluate(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')));
   assert.equal(recovered.accounts[0]?.id,'restored','restored account survives reload');
   assert.equal(recovered.positions[0].stop,950,'restore retains stop');
-  assert.equal(recovered.positions[0].updatedAt,null,'restore invalidates price time');
+  assert.equal(recovered.positions[0].updatedAt,null,'restore invalidates edit timestamp');
+  assert.equal(recovered.positions[0].quoteObservedAt,null,'restore invalidates real price observation time');
+  assert.equal(recovered.positions[0].quoteSource,null,'restore invalidates price provenance');
   assert.equal(recovered.accounts[0].reconciledAt,null,'restore invalidates reconciliation');
   await page.evaluate(()=>document.querySelector('[data-tab="settings"]').click());
   await page.locator('#backupDeleteAll').evaluate(b=>b.closest('details').open=true);

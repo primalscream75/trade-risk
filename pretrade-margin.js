@@ -1,4 +1,5 @@
 'use strict';
+const MarginQuote=typeof module!=='undefined'?require('./price-update-core'):PriceUpdate;
 /* Conservative hypothetical margin-impact display; not an SBI margin-call calculation.
  * No guarantees about execution, cash collateral, regulatory initial margin, or broker adjustments.
  */
@@ -27,7 +28,7 @@ const PretradeMargin=(()=>{
     ev.count!==credit.length||!Number.isFinite(numeric(ev.principal))||
     Math.abs(numeric(ev.principal)-basis)>Math.max(1,basis*.001))
     return unavailable('SBI信用建玉の明細件数・建代金の手動照合記録が未確認、または不一致です');
-  const bad=credit.some(p=>{const d=stamp(p.updatedAt);return !d||d>now+300000||now-d>=86400000||reconciled<d;});
+  const bad=credit.some(p=>{return !MarginQuote.fresh(p,now)||reconciled<MarginQuote.latestChange(p);});
   if(bad)return unavailable('既存信用建玉の価格が古い、またはSBI全件照合後に変更されています');
   const collateralShock=numeric(order.collateralShock??0);
   if(!valid(collateralShock)||collateralShock<0||collateralShock>100)return unavailable('担保逆行率が不正です');
