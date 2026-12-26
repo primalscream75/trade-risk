@@ -15,3 +15,38 @@ const b=account('b');b.reconciledAt=stamp;const short={...position('b','s'),kind
 check(Q.audit([account('c')],[],now).accounts[0].messages.some(x=>x.includes('未登録')),'empty not safe');
 check(Q.audit([a],[{...p,stop:0}],now).accounts[0].messages.some(x=>x.includes('損切り')),'missing stop');
 console.log(`PASS ${count} regression assertions`);
+
+// Observation-only exit approach for registered holdings: no live claims or
+// unknown-as-safe, no account mixing, no persistence or mutation.
+const recent=new Date(now-60000).toISOString(),at24h=new Date(now-86400000).toISOString(),future=new Date(now+1000).toISOString();
+const qbase={...position('a'),current:1000,stop:980,quoteObservedAt:recent};
+const qrows=[
+ {...qbase,id:'long-near'},
+ {...qbase,id:'short-near',kind:'short',stop:1020},
+ {...qbase,id:'cash-reached',kind:'cash',stop:1000},
+ {...qbase,id:'short-past',kind:'short',stop:990},
+ {...qbase,id:'outside',stop:970},
+ {...qbase,id:'stale-breach',stop:1010,quoteObservedAt:at24h},
+ {...qbase,id:'future',quoteObservedAt:future},
+ {...qbase,id:'legacy',quoteObservedAt:null,quoteSource:null,updatedAt:stamp},
+ {...qbase,id:'missing',stop:0},
+ {...qbase,id:'invalid',current:true},
+ {...qbase,id:'unknown-kind',kind:'other'},
+ {...qbase,id:'other',account:'b'}
+];
+const before=JSON.stringify(qrows),q=R.stopProximity([a],qrows,'2',now);
+assert.deepEqual(q.counts,{registered:11,reached:2,near:2,outside:1,unconfigured:0,unknown:6});
+assert.equal(q.rows.find(x=>x.id==='short-near').distance,2);
+assert.equal(q.rows.find(x=>x.id==='stale-breach').status,'unknown');
+assert.equal(q.rows.find(x=>x.id==='stale-breach').registeredReached,true);
+assert.equal(q.rows.find(x=>x.id==='future').status,'unknown');
+assert.equal(q.rows.find(x=>x.id==='legacy').status,'unknown');
+assert.equal(q.rows.some(x=>x.id==='other'),false);
+assert.equal(q.neverLive,true);assert.equal(JSON.stringify(qrows),before);
+for(const raw of ['',0,-1,101,true,'Infinity','1e1','not a number']){
+ const x=R.stopProximity([a],qrows,raw,now);
+ assert.equal(x.configured,false);assert.equal(x.counts.near,0);assert.equal(x.counts.reached,2);assert.equal(x.counts.unknown,6);assert.equal(x.counts.unconfigured,3);
+}
+assert.equal(R.stopProximity([b],qrows,'2',now).counts.near,1);
+assert.equal(R.stopProximity([a],[],'2',now).counts.registered,0);
+console.log('PASS observation-only stop proximity, threshold, long/short/cash, reached, stale/future/unknown, account isolation and no mutation');

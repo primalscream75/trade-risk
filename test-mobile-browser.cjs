@@ -218,6 +218,18 @@ async function scenario(engine,name,url,width=390){
   assert.equal(await page.locator('#dashboardAccounts > .result').first().locator('.metric').filter({hasText:'口座リスク予算超過'}).locator('b').innerText(),'未判定','account dashboard cannot report clean budget');
   await page.locator('#dashboardScope').selectOption('wife');
   assert.ok(!(await page.locator('#dashboardAlerts').innerText()).includes('信用建玉が未登録の矛盾 1口座'),'other account isolated');
+  const beforeProximity=await page.evaluate(()=>['trade-risk-portfolio-v1','trade-risk-v01','trade-risk-revision:trade-risk-portfolio-v1','trade-risk-revision:trade-risk-v01'].map(k=>localStorage.getItem(k)));
+  assert.match(await page.locator('#dashboardStopProximity').innerText(),/距離未設定/);
+  await page.locator('#dashboardStopDistance').fill('6');
+  assert.match(await page.locator('#dashboardStopProximity').innerText(),/銘柄B/);
+  assert.match(await page.locator('#dashboardStopProximity').innerText(),/接近（登録値）/);
+  assert.doesNotMatch(await page.locator('#dashboardStopProximity').innerText(),/銘柄A/);
+  await page.locator('#dashboardStopDistance').fill('1');
+  assert.match(await page.locator('#dashboardStopProximity').innerText(),/指定幅外（登録時点） 1件/);
+  assert.doesNotMatch(await page.locator('#dashboardStopProximity').innerText(),/銘柄B/);
+  assert.deepEqual(await page.evaluate(()=>['trade-risk-portfolio-v1','trade-risk-v01','trade-risk-revision:trade-risk-portfolio-v1','trade-risk-revision:trade-risk-v01'].map(k=>localStorage.getItem(k))),beforeProximity,'distance input is read-only');
+  await page.locator('#dashboardStopDistance').fill('');
+
   await page.locator('[data-tab="home"]').click();
   assert.ok((await page.locator('#homeIssues').innerText()).includes('信用建玉が未登録'),'home shows missing credit issue');
   await page.locator('[data-tab="stress"]').click();

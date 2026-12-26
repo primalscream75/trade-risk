@@ -5,7 +5,37 @@
  const metric=(parent,label,value,bad=false)=>{let d=el('div','','metric');d.append(el('span',label),el('b',value,bad?'warn':''));parent.append(d);};
  const note=(parent,text)=>parent.append(el('p',text,'note'));
  const when=stamp=>stamp&&Number.isFinite(Date.parse(stamp))?new Date(stamp).toLocaleString('ja-JP'):'更新時刻の記録なし';
+ let expiryTimer;
+ function refreshStopProximity(){
+  const state=window.TradeRiskPortfolio?.snapshot?.();if(!state)return;
+  const scope=get('dashboardScope').value;
+  renderStopProximity(scope==='all'?state.accounts:state.accounts.filter(a=>a.id===scope),state.positions);
+ }
+ function renderStopProximity(selected,positions){
+  clearTimeout(expiryTimer);
+  const box=get('dashboardStopProximity');box.replaceChildren();
+  const result=RiskDashboard.stopProximity(selected,positions,get('dashboardStopDistance').value);
+  const expires=result.rows.filter(r=>r.fresh&&r.observed!==null).map(r=>r.observed+86400000);
+  if(expires.length)expiryTimer=setTimeout(refreshStopProximity,Math.max(1,Math.min(...expires)-Date.now()+1));
+  const c=result.counts;
+  if(!c.registered){note(box,'対象口座の登録建玉がありません。保有なし・安全とは判定できません。');return;}
+  metric(box,'登録明細 / 到達・突破相当（登録値）',c.registered+'件 / '+c.reached+'件',c.reached>0);
+  metric(box,'接近（指定幅内・登録値）',result.configured?c.near+'件':'距離未設定・不正のため未判定',result.configured&&c.near>0);
+  metric(box,'価格・撤退条件未確認',c.unknown+'件',c.unknown>0);
+  if(result.configured)note(box,'指定幅外（登録時点） '+c.outside+'件。安全・現在の状況を意味しません。');
+  for(const row of result.rows.filter(r=>['reached','near','unknown'].includes(r.status))){
+   const item=el('div','','result');const label=row.status==='reached'?'到達・突破相当（登録値）':row.status==='near'?'接近（登録値）':'未判定：'+row.reason;
+   item.append(el('h4',row.account+' / '+row.name+' / '+({cash:'現物',long:'信用買い',short:'信用売り'}[row.kind]||'区分不明')+(row.lotKey?' / '+row.lotKey:'')));
+   note(item,label+(row.status==='unknown'&&row.registeredReached?'。時点未確認の登録値では到達・突破相当':''));
+   note(item,'登録価格 '+(row.current===null?'不明':String(row.current)+'円')+' ／ 撤退価格 '+(row.stop===null?'未設定・不正':String(row.stop)+'円'));
+   if(row.status==='near')note(item,'不利方向に残り '+pct(row.distance));
+   note(item,'価格時点：'+(row.observed===null?'未確認':new Date(row.observed).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'})+' JST'));
+   box.append(item);
+  }
+  note(box,'登録済み明細のみの参考表示です。未登録・照合不足の保有や価格変動は反映しません。');
+ }
  function render(){const state=window.TradeRiskPortfolio?.snapshot?.();if(!state)return;const choice=get('dashboardScope'),old=choice.value;choice.replaceChildren();const all=el('option','4口座など全口座合算');all.value='all';choice.append(all);for(const a of state.accounts){const x=el('option',a.name);x.value=a.id;choice.append(x);}choice.value=[...choice.options].some(o=>o.value===old)?old:'all';const selected=choice.value==='all'?state.accounts:state.accounts.filter(a=>a.id===choice.value);
+ renderStopProximity(selected,state.positions);
  const shockRaw=get('dashboardShock').value,collRaw=get('dashboardCollateralShock').value;
  const summary=get('dashboardTotals'),accountList=get('dashboardAccounts'),themes=get('dashboardThemes'),alerts=get('dashboardAlerts'),audit=get('dashboardAudit');[summary,accountList,themes,alerts,audit].forEach(x=>x.replaceChildren());
  if(shockRaw.trim()===''||collRaw.trim()===''){note(alerts,'逆行率・代用担保下落率を入力してください。未入力は0%とみなしません。');return;}
@@ -24,6 +54,8 @@
  note(themes,'複数テーマの建玉は各テーマに全額計上。テーマ別割合の合計は100%を超えることがあります。口座全体では重複計上しません。');
  for(const t of result.themes){let c=el('div','','result');c.append(el('h3',t.name));metric(c,'建玉時価 / 件数',fmt(t.gross)+' / '+t.count+'件');metric(c,'全建玉に占める割合',result.totalGross?pct(t.gross/result.totalGross*100):'未判定');metric(c,'撤退リスク',t.missing+t.breached+t.stale+Number(t.reconcileMissing)?fmt(t.risk)+'（未判定あり）':fmt(t.risk),!!(t.missing+t.breached+t.stale+Number(t.reconcileMissing)));metric(c,'同時逆行試算',fmt(t.stress));const containing=selected.filter(a=>a.equity>0);if(containing.length===1){const a=containing[0];if(a.themeLimit>0&&a.themeLimit<=100){const budget=a.equity*a.themeLimit/100;metric(c,'テーマ撤退リスク上限',fmt(budget));metric(c,'テーマ上限判定',t.missing+t.breached+t.stale+Number(t.reconcileMissing)?(t.risk>budget?'登録値では超過／未判定':'未判定'):(t.risk>budget?'超過':'超過なし'),!!(t.missing+t.breached+t.stale+Number(t.reconcileMissing)||t.risk>budget));}}themes.append(c);}
  }
- get('dashboardScope').addEventListener('change',render);for(const id of ['dashboardShock','dashboardCollateralShock'])get(id).addEventListener('input',render);
+ get('dashboardScope').addEventListener('change',render);for(const id of ['dashboardShock','dashboardCollateralShock','dashboardStopDistance'])get(id).addEventListener('input',render);
+ document.querySelector('[data-tab="dashboard"]').addEventListener('click',refreshStopProximity);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshStopProximity();});
  document.addEventListener('trade-risk-portfolio-change',render);window.TradeRiskDashboard={render};render();
 })();

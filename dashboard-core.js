@@ -59,6 +59,36 @@ const RiskDashboard = (() => {
     const themes=[...themeMap.values()].map(t=>({...t,coverageMissing:coverageMissing>0,reconcileMissing:reconcileMissing>0})).sort((a,b)=>b.gross-a.gross);
     return {totalEquity,totalGross,totalCredit,totalRisk,totalStress,totalCreditStress,totalUnrealized,totalStopPnl,missing,breached,invalid,stale,unmatched,coverageMissing,reconcileMissing,marginEligible,marginUnknown,byAccount,themes,positionCount:byAccount.reduce((n,a)=>n+a.positionCount,0),riskComplete:missing+breached+invalid+stale+unmatched+reconcileMissing===0&&positions.length>0,hasAssets:totalEquity>0,shock,collateralShock};
   }
-  return {calculate};
+  // Observation-only proximity. A numeric result never asserts current safety;
+  // the user chooses the distance and the quote must have explicit provenance.
+  function stopProximity(accounts,positions,thresholdRaw,now=Date.now()){
+    const input=typeof thresholdRaw==='string'?thresholdRaw.trim():thresholdRaw;
+    const threshold=typeof input==='number'||(typeof input==='string'&&input!==''&&/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(input))?Number(input):NaN;
+    const configured=Number.isFinite(threshold)&&threshold>0&&threshold<=100;
+    const byId=new Map(accounts.map(a=>[a.id,a]));
+    const rows=[],counts={registered:0,reached:0,near:0,outside:0,unconfigured:0,unknown:0};
+    for(const p of positions){
+      const a=byId.get(p.account);if(!a)continue;
+      counts.registered++;
+      const validNumber=x=>(typeof x==='number'||(typeof x==='string'&&x.trim()!==''))&&Number.isFinite(Number(x))&&Number(x)>0;
+      const current=validNumber(p.current)?Number(p.current):null,stop=validNumber(p.stop)?Number(p.stop):null;
+      const direction=p.kind==='short'?-1:['cash','long'].includes(p.kind)?1:null;
+      const observed=DashboardQuote.observedTime(p),fresh=DashboardQuote.fresh(p,now);
+      const delta=current!==null&&stop!==null&&direction!==null?(current-stop)*direction:null;
+      const distance=delta===null?null:delta/current*100;
+      const registeredReached=distance!==null&&Number.isFinite(distance)&&distance<=0;
+      const row={id:p.id,account:String(a.name||'無名口座'),name:String(p.name||p.code||'名称不明'),kind:p.kind,lotKey:String(p.lotKey||''),current,stop,observed,fresh,distance,registeredReached,status:'unknown',reason:''};
+      if(distance===null||!Number.isFinite(distance)){row.reason=stop===null?'撤退価格が未設定または不正':'価格・売買区分が不正';}
+      else if(!fresh){row.reason=observed===null?'実際の価格時点が未確認':observed>now?'価格時点が未来':'価格時点が24時間以上前';}
+      else if(registeredReached){row.status='reached';}
+      else if(!configured){row.status='unconfigured';}
+      else{row.status=distance<=threshold?'near':'outside';}
+      counts[row.status]++;rows.push(row);
+    }
+    const severity={reached:0,unknown:1,near:2,outside:3,unconfigured:4};
+    rows.sort((x,y)=>severity[x.status]-severity[y.status]||(x.distance??Infinity)-(y.distance??Infinity));
+    return {configured,threshold:configured?threshold:null,counts,rows,neverLive:true};
+  }
+  return {calculate,stopProximity};
 })();
 if(typeof module!=='undefined')module.exports=RiskDashboard;
