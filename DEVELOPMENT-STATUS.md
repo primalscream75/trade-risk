@@ -5,7 +5,7 @@
 
 ## 基準版と候補
 - 公開main: 1.33.0 RC1、commit `74e835d33129230a714ee59e4a78895e9c2036d9` (2026-12-06 14:44 JST)。
-- 新候補: 1.33.1 RC4（独立検証ブランチ、main・Pagesには未反映）。現行mainと端末データは変更していない。
+- 最新保全候補: 1.33.1 RC20（画像OCR安全停止、独立確認・全CI成功）。次候補RC21（信用0件の不正資料・復元の安全ゲート、独立/CI待ち）。いずれもmain・Pagesには未反映。現行mainと端末データは変更していない。
 - ソース、README、PRODUCT-BRIEF、PRODUCT-DIRECTION、PRODUCT-REVIEW、RELEASE-CHECKLIST、FIELD-TESTを確認。製品目的は注文前の損失予算の判断補助。証券会社への発注許可・信用余力・追証の正規判定を置き換えない。銘柄推奨や実発注も行わない。
 
 ## 最優先CI：既修正・確認済み
@@ -283,3 +283,16 @@ RC19候補コード61eb0b2e1cee863ffe135d72851a201254883f95 development/rc19-ocr
 RC19独立審査合格：強制画像イベントでもFile read/network/saveが0で、手動候補維持、端末内の合成文字貼付正常。RC19コード61eb0b2e1cee863ffe135d72851a201254883f95を保全。追加の実行面縮小としてRC20ではsbi-image-ocr.jsをHTML scriptとPWA precacheから除外し、ソースファイル自体は残して既存の純粋OCR価格解析テストを保持。既存SbiCash/text importerのロード順は保持。追加の静的テストで実行/キャッシュ除外・ソース保持、ブラウザでグローバルSbiImageOcr未実行を確認する。PWA48資産・RC20識別。軽量Node全PASS、静的210（除外資産に伴うチェック数差）。
 [専用CI 51940962550](https://github.com/primalscream75/trade-risk/actions/runs/51940962550)（ci/verify-rc20-e1473c、0f39fe4be93e9aadb3234564c25a4aa9532445de、workflow push対象1行のみ）verify160591177944/mobile_smoke160591177664両success。直接実ログで既存純粋OCR/cash/draft/時点検証・静的210。Chromium/WebKit320/390で画像選択と起動無効、合成File強制イベントでもTesseract/SbiImageOcr未実行、手動候補保全・端末内合成文字から候補、外部requestゼロ、既存保存ゲートなどを確認。PWA48 exact旧公開版→RC20・失敗保全・旧タブ閉じ・raw保持/offline、両engine実2タブ競合/restore/export/rollback、期間予算、縮小、撤退履歴もPASS。
 RC20候補コードe1473c36110f53da826fe3f42b6f51d3a8f84de8 development/rc20-ocr-module-isolationを保全基準とする。画像OCRを正式版から恒久削除する判断は行わない。現在公開main74e835d/Pagesは旧版のままで未監査外部OCRの無送信を保証しない。画像OCR再開はOCR-SAFETY-REVIEW.mdの許諾/hash/同梱/無通信合成認識の条件を満たして独立審査後。実画像・SBI・iPhone・操作時間・公開は未確認、実注文・外部送信・追加契約なし。
+
+## OCR安全再開の実現性調査（別研究枝・実装なし）
+RC20保全 e2a8d17c08819759371edce62ea0afca66381b78。OCR-OFFLINE-REOPEN-DESIGN.md に公式Tesseract.js 5.1.1/同core、英日言語NPM1.0.0 / 4.0.0_best_int、package SRIとライセンス、必要資産の公開metadata（個別core未取得）・同梱/版管理・CSP/sandbox/Pages配信制約・無料代替を記録。npm registryとjsDelivr公開metadataだけ取得し、実ファイル・巨大依存DLや実画像・口座・注文・外部送信はなし。
+- 候補必要資産は本体/worker約190KB、英日圧縮辞書約4.98MB、core個別未確認（全package上限30.5MB）、既存資産約0.33MBを含む概算上限36MB、旧新OCRキャッシュ併存72MB程度＋動作メモリ。展開package全体64.0MB。実サイズ/RAM/iPhone quota未測定。依存を取得してLICENSE/NOTICE/manifest実SHA-256を検証するまでは再開不可。
+- 技術的には同一origin版固定・ローカルworker/core/langPath・版別staging cache/失敗時保全・外部fallbackなしでオフライン候補を作成できる見込みだが、別workerのCSP/隔離、GitHub Pagesのworker response CSP、実ブラウザの初回オフラインと破損時、実機容量・精度は未確認。半日以上の作業見積り、実機/安全ゲートで終了未確定。正式版の再開を決めない。
+- 無料代替はApple公式テキスト認識表示。本人が合成画像でオフライン（Wi-Fiも切断）コピーの確認、実用途・データ許諾とiCloud等の条件を確認できる場合に限り端末内の文字貼付/候補確認を検討。オンライン送信・共有せず、うまくいかなければ手入力。OCR起動は保留、現公開版の安全性を保証しない。今回CI/実装/公開変更なし、戦国優先。
+
+## 2.0受入の棚卸し・RC21共通信用ゲート修正候補
+RC20保全 e2a8d17c08819759371edce62ea0afca66381b78。RELEASE-2.0-ACCEPTANCE.mdにPRODUCT-BRIEF/DIRECTION/REVIEW/RELEASE-CHECKLIST/FIELD-TESTと最新実装に基づく全S/A棚卸し、合成4口座・信用買売・複数テーマ/ロット・予算・接近/履歴・縮小・バックアップ/競合/PWA・価格時点不明・OCR停止の実機受入17項目、予想数値、60/20/60秒目標を整理。実機/実SBIは未実施。正式2.0/公開は別承認。Aイベント/全憲法点検未実装、TradingView等の自動取得は規約により保留、関連現物の全件性/明示信用0の実証は別残課題。
+- RC20合成再現：現物1件・信用建玉0件、明示されている保証金建代金-1または「不明」でcreditCoverage=正値なし→creditReconciliation valid→pretrade within-budget。資料無し/明示0とは異なる。共通creditReconciliationの0件分岐で存在するmargin/evidenceの建代金・件数が欠落・非数・負・boolean・不正構造なら照合未判定。正値の既存信用建玉欠落判定・明示0かつ整合・資料なし現物口座と、信用ありの既存件数/建代金/時点ゲートを維持。
+- BackupCoreでは信用0件で正値/不正証跡を伴う通常バックアップ作成・復元を拒否。旧prepareが証跡をnullへ失効することで信用情報欠落が隠れることを防ぐ。既存不正margin拒否にも元rawの別形式救済を案内。正当信用あり、資料なし/明示整合0、旧バックアップの時点失効・ロット/撤退/履歴保全を維持。通常復元不可の元raw救済は既存導線を利用。合成テストで通常作成/復元拒否と2鍵raw不変を確認。
+- 共通合成回帰で15不正例、買/売、口座隔離、Dashboard/Readiness/Quality/Home/Portfolio/pretradeの未判定、株数縮小提案抑止、既知超過保持、明示0/資料無しを確認。全旧軽量Node/構文合格。実モバイル回帰に合成負建代金の未判定と不正証跡backup拒否/raw不変を追加。PWA RC21識別、画像OCR停止維持。独立再審査と実CI未実施、公開main/Pages不変、実口座・注文・外部送信なし。
+RC21候補コード591d942a12585e82c3d9697288f8676a022c3fa6 development/rc21-malformed-credit-evidence。
