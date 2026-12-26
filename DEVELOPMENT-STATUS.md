@@ -129,3 +129,12 @@ RC6コード基準：63c6c463038abc805551f39be10c9f3cdecc235a（development/rc6-
 
 ## S次工程：日週確定損失予算
 [PERIOD-LOSS-BUDGET-DESIGN.md](PERIOD-LOSS-BUDGET-DESIGN.md) に一案を具体化。既に実装済の単体許容損失・口座/テーマ開放建玉予算・既存/予定リスク・急落/株数縮小を重複実装しない。日別・口座別の確定損失集計スナップショットを上書き更新し、同じ日の二重加算を防止。確定・想定・合成参考を分け、日週上限、任意テーマ上限、JST日週境界、明示0と未確認、複数テーマの重複、保存・復元・削除・別タブ保護を設計。次にpureモデルと合成fixtureで独立レビューし、その後UI/保存統合。未実装・未公開。
+
+## S期間損失予算：純粋モデル試作（独立枝、UI/保存未統合）
+RC6安全性のコード63c6c463038abc805551f39be10c9f3cdecc235a／独立審査・設計記録86914648c4f03c78ea36699c8b82096b24cfd6d0を保全。PERIOD-LOSS-BUDGET-DESIGN.mdの一案に沿いperiod-loss-core.jsとtest-period-loss-core.jsのみ追加、既存アプリ・PWA・保存guard・main/Pagesは変更しない。
+- accountIdとJST暦日の1レコード、キーは曖昧な区切り衝突を避けるJSON tuple。既存データを変更せず純粋upsertで置換、以前より古い確認時刻の修正を拒否。同じ確認時点の訂正は可能。snapshotsの別名重複、不正日付、未来/不明確認時刻、非整数負数/巨大値、未知損失基準、100テーマ/100口座/10,000記録範囲を検査。
+- 期間はJST月曜から今日まで。取引なし確認の明示0と、欠落・不完全・不明基準は区別。今日の実際の確認時刻を残し、呼出側が後日の照合/建玉変更時点（requiredObservedAt）を指定してそれより古い場合は未確認へ。実口座の最新性は自動保証しない。過去日途中のみでは週確定を出さない。
+- 確定損失（gross-loss自己申告）のknownLoss/realizedLossと今後の通常撤退想定futureRiskを区別し、完全時のみcombinedLoss。未確認ならcombinedLowerBoundを参考にし、確定超過と仮定超過を別状態。既知超過は欠落や合計オーバーフローで隠さない。未設定・不正上限は判定対象外。テーマ多重タグは各テーマに全額、口座合計は一回。
+- RC6実ソースのPretradeCore.assessの合成結果を利用してexistingRisk/newRisk/themeBreakdownのshape確認。口座ID一致、complete真、決済後の建玉確認（positionsAfterRealizedConfirmed真）がなければ期間の合成を出さない。テーマ別riskが全口座riskを超える異常、テーマ選択不明・重複明細は未確認。急落損失・既存株数上限・既存リスク判定を作り替えない。
+- 合成Node試験合格。JST0時、月曜/年跨ぎ、日週上限独立、訂正置換、0/欠落/古い、未来、不明基準、過去途中、選択口座分離、テーマ重複/口座一回、合成例21,000円vs20,000円、既知確定超過＋未確認、オーバーフロー、異常テーマ/実PretradeCore interfaceの回帰を実施。
+- 次工程：別担当のpure model独立レビュー。UI/保存schema/バックアップで実現したことにはしない。合格後に設定・日別入力・注文前表示・保存guard/復元/全消去の統合、ブラウザ実機検査を段階実施。実データ、SBI接続、注文、有料、公開main/Pages変更はなし。
