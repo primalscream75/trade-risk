@@ -244,3 +244,7 @@ RC14では旧未保存入力1000,125→旧時点→新重複一覧1000,130/1000,
 - textareaのinput（貼替・追記）時、一覧入力ボタンでparseする前（成功・失敗共通）、クリップボードの取得依頼fallbackで未保存候補価格を全消去し時点もクリア。失敗時も以前の候補は残さず、登録済データ・時点に変更なしと表示。手入力は本人が新価格を入力することで可能だが、手入力変更時も時点再入力を要求。既存の対象口座、入力範囲、明示確認・保存ゲートを維持。
 - 合成軽量VMで実portfolio.js一括更新ハンドラを実行：旧125→textarea差替だけで候補/時点空、新時点手入力で旧価格を保存できず、重複parse失敗後でも新時点だけではconfirm/save呼出なし・登録価格120と時点不変、本人の新手入力131で時点再入力後だけ保存成功を確認。モバイル実操作回帰にも同じ経路を追加し既存チェック維持。軽量Node全suite・構文・静的整合合格。版とPWA cacheをRC15へ更新。独立再審査、専用CIの実ブラウザ回帰確認まで候補、main/Pages/実口座/外部送信/注文変更なし。実iPhone/SBI・UI秒数は未確認。
 RC15修正候補f23febe30c007b231488c4385d5c50b206106761 development/rc15-bulk-draft-invalidation。
+
+## RC15基準凍結：独立再審査・専用CI合格（正式公開ではない）
+RC15コードf23febe30c007b231488c4385d5c50b206106761、前記docs9c315e5f57a069e23add473cd820b15c9fb95cd9。独立再審査は主要5blob一致、実ハンドラVMで旧値再認証・重複入力・clipboard fallback経路の遮断、正常3ロットと未入力/別口座保持、明示新手入力の時刻再入力を合格判定。
+[専用CI 51937696373](https://github.com/primalscream75/trade-risk/actions/runs/51937696373)（ci/verify-rc15-f23feb、88fce3e69fe6a875f74c55a9a2c9bc8e07305afa、workflow push対象1行のみ）verify160580921848/mobile_smoke160580922246両success。直接ログで純粋価格coverageと実ハンドラVM、Chromium/WebKit320/390のモバイル（新一覧/重複エラーで旧候補と時点消去、時点なし/新時点だけで保存不可、手入力の新候補再登録）、PWA49 exact旧版更新・失敗保全・all-tabs-close/raw保持/offline、両Engineの実2タブ・restore/export/rollback、期間予算、縮小UI、撤退履歴UI全回帰合格。RC15を次工程基準として凍結。main74e835d/Pagesは不変。実iPhone、実SBI、実操作60/20/60秒、ユーザー受入、正式公開は未確認・未承認。実注文や外部送信は行わない。
