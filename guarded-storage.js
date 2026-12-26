@@ -6,13 +6,15 @@ const GuardedStorage=(()=>{
  let expected={},pending=Promise.resolve(),busy=false,critical=false,initializing=canWrite();
  try{expected=StorageGuard.capture(localStorage,keys);}catch{for(const k of keys)blocked.add(k);}
  const el=id=>document.getElementById(id);
+ function accountDataAllowed(){return canWrite()&&!blocked.has(P)&&!critical;}
  function show(){
   const banner=el('storageConflict'),msg=el('storageConflictText'),reload=el('storageConflictReload'),main=document.querySelector('main');
   if(main){main.inert=initializing||busy||blocked.has(P)||critical;main.hidden=blocked.has(P)||critical;}
+  for(const b of document.querySelectorAll('[data-tab]'))if(['portfolio','import','home','dashboard','stress'].includes(b.dataset.tab)){b.hidden=!canWrite();b.disabled=!canWrite();}
   if(!banner||!msg)return;
   const problem=critical||blocked.size||!canWrite();
   banner.hidden=!problem;
-  msg.textContent=critical?'保存と復旧に失敗。再読み込みせずデータを保全してください':blocked.has(P)?'別タブの更新を検出しました。保存と建玉の判定を停止しました。保存済みデータを守るため再読み込みしてください。':blocked.has(S)?'別タブで基本設定が変更されました。設定保存は停止しています。再読み込みしてください。':!canWrite()?'このブラウザでは排他ロックと保存整合性を確認できません。保存はできません。単体の参考計算は利用できます。':'';
+  msg.textContent=critical?'保存と復旧に失敗。再読み込みせずデータを保全してください':blocked.has(P)?'別タブの更新を検出しました。保存と建玉の判定を停止しました。保存済みデータを守るため再読み込みしてください。':blocked.has(S)?'別タブで基本設定が変更されました。設定保存は停止しています。再読み込みしてください。':!canWrite()?'このブラウザでは排他ロックと保存整合性を確認できません。口座・建玉・期間の判定と保存は停止しました。単体の参考計算だけ利用できます。':'';
   reload.hidden=critical||!blocked.size;
  }
  el('storageConflictReload')?.addEventListener('click',()=>location.reload());
@@ -21,7 +23,12 @@ const GuardedStorage=(()=>{
   if(e.storageArea!==localStorage)return;
   for(const k of keys)if(e.key===null||e.key===k||e.key===StorageGuard.revisionKey(k))mark(k);
  });
- function read(k){return expected[k]?.raw??null;}
+ // Do not initialize account or settings UI from unchecked raw values.
+ function read(k){return canWrite()?expected[k]?.raw??null:null;}
+ function recoveryRaw(){
+  const entries=[];for(const k of keys.flatMap(k=>[k,StorageGuard.revisionKey(k)])){try{entries.push({key:k,raw:localStorage.getItem(k),readAt:new Date().toISOString()});}catch{entries.push({key:k,error:'読み取り失敗',readAt:new Date().toISOString()});}}
+  return {format:'trade-risk-unverified-recovery',version:1,coherent:false,notice:'未照合の個別raw。別時点が混在する可能性があり、通常バックアップとして復元不可。',entries};
+ }
  function isBlocked(k){return critical||blocked.has(k);}
  function write(updates){
   const run=async()=>{
@@ -68,5 +75,5 @@ const GuardedStorage=(()=>{
  function setBusy(v){busy=Boolean(v);show();}
  if(initializing){pending=navigator.locks.request(StorageGuard.lockName,{mode:'exclusive'},async()=>{const now=await StorageFence.coherent(localStorage,keys,{initialize:true});for(const k of keys)if(now[k].raw!==expected[k]?.raw||now[k].revision!==expected[k]?.revision)mark(k);}).catch(()=>{for(const k of keys)mark(k);}).finally(()=>{initializing=false;show();});}
  show();
- return {P,S,read,readConsistent,write,isBlocked,setBusy,isBusy:()=>busy||initializing};
+ return {P,S,read,readConsistent,recoveryRaw,accountDataAllowed,write,isBlocked,setBusy,isBusy:()=>busy||initializing};
 })();

@@ -143,9 +143,11 @@ const importRow=(page,code='2000')=>page.evaluate(async c=>{const row={account:'
  const readOnly=await browser.newContext({viewport:{width:390,height:844}});
  await readOnly.addInitScript(()=>Object.defineProperty(navigator,'locks',{value:undefined,configurable:true}));
  const ro=await readOnly.newPage();ro.on('dialog',d=>d.accept());ro.on('pageerror',e=>errors.push(e.message));
- await ro.goto(url,{waitUntil:'load'});await ro.evaluate(({key,fixture})=>localStorage.setItem(key,JSON.stringify(fixture)),{key,fixture});await ro.reload({waitUntil:'load'});
+ await ro.goto(url,{waitUntil:'load'});await ro.evaluate(({key,fixture})=>{localStorage.setItem(key,JSON.stringify(fixture));localStorage.setItem('trade-risk-revision:'+key,'fence-v1:synthetic');},{key,fixture});await ro.reload({waitUntil:'load'});
  A.equal(await ro.evaluate(()=>typeof navigator.locks),'undefined','test removed Web Locks');
  A.ok((await ro.locator('#storageConflictText').innerText()).includes('排他ロック'));
+ A.equal(await ro.evaluate(()=>TradeRiskPortfolio.snapshot().accounts.length),0,'unchecked fenced accounts must not enter risk calculations');
+ A.equal(await ro.locator('[data-tab=portfolio]').isVisible(),false);A.equal(await ro.locator('#periodPanel').isVisible(),false);
  const readonlyBefore=await exact(ro);A.equal((await importRow(ro,'8000')).valid,false,'read-only import refused');
  A.deepEqual(await exact(ro),readonlyBefore,'unsupported-lock storage is unchanged');
  await ro.locator('#pretradeForm [name="entry"]').fill('5000');await ro.locator('#pretradeQtyPicker').selectOption('100');await ro.locator('[data-stop-percent="7"]').click();
@@ -153,7 +155,20 @@ const importRow=(page,code='2000')=>page.evaluate(async c=>{const row={account:'
  A.deepEqual(await exact(ro),readonlyBefore,'read-only settings/portfolio keys unchanged after input');
  const readOnlySnapshot=await ro.evaluate(()=>GuardedStorage.readConsistent());
  A.equal(readOnlySnapshot.valid,true);A.equal(readOnlySnapshot.coherent,false,'no-lock backup snapshot never promises atomic consistency');
+ await ro.locator('[data-tab=settings]').evaluate(b=>b.click());await ro.locator('#backupExport').click();
+ A.match(await ro.locator('#backupStatus').textContent(),/通常バックアップ/);
+ const [recovery]=await Promise.all([ro.waitForEvent('download'),ro.locator('#storageRecoveryExport').click()]);
+ const recoveryData=await documentFromDownload(Promise.resolve(recovery));
+ A.equal(recoveryData.format,'trade-risk-unverified-recovery');A.equal(recoveryData.coherent,false);A.equal(recoveryData.entries.find(x=>x.key===key).raw,readonlyBefore[0]);
+ A.deepEqual(await exact(ro),readonlyBefore,'recovery preserves raw without writing');
  await readOnly.close();
+ const noIDB=await browser.newContext({viewport:{width:390,height:844}});
+ await noIDB.addInitScript(({key,fixture})=>{Object.defineProperty(globalThis,'indexedDB',{value:undefined,configurable:true});if(!localStorage.getItem(key)){localStorage.setItem(key,JSON.stringify(fixture));localStorage.setItem('trade-risk-revision:'+key,'fence-v1:synthetic');}},{key,fixture});
+ const noDBPage=await noIDB.newPage();noDBPage.on('pageerror',e=>errors.push(e.message));await noDBPage.goto(url);
+ A.equal(await noDBPage.evaluate(()=>TradeRiskPortfolio.snapshot().accounts.length),0,'unavailable IDB must isolate fenced holdings');
+ A.equal(await noDBPage.locator('[data-tab=portfolio]').isVisible(),false);A.equal(await noDBPage.locator('#pretradeForm').isVisible(),true);
+ A.equal((await noDBPage.evaluate(()=>GuardedStorage.write({'trade-risk-portfolio-v1':'bad'}))).valid,false);
+ await noIDB.close();
  // Losing the IDB fence after a successful fenced write is not a fresh legacy migration.
  await writer.evaluate(()=>new Promise((resolve,reject)=>{const req=indexedDB.open('trade-risk-storage-fence-v1',1);req.onsuccess=()=>{const db=req.result,tx=db.transaction('commit','readwrite');tx.objectStore('commit').delete('pair');tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>reject(tx.error);};req.onerror=()=>reject(req.error);}));
  const lastRaw=await exact(writer);

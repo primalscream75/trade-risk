@@ -1,5 +1,5 @@
 'use strict';(()=>{const key='trade-risk-portfolio-v1', get=id=>document.getElementById(id), money=x=>Math.round(x).toLocaleString('ja-JP')+'円', percent=x=>x.toFixed(2)+'%', id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2);let state={accounts:[],positions:[]};try{const s=JSON.parse(GuardedStorage.read(key)||'null');if(s&&Array.isArray(s.accounts)&&Array.isArray(s.positions))state=s;}catch(e){alert('口座データの読み込みに失敗しました');}const invalidateReconciliation=accountId=>{const a=state.accounts.find(x=>x.id===accountId);if(a){a.reconciledAt=null;a.reconciliationEvidence=null;}};let committed=JSON.parse(JSON.stringify(state)),saving=false;
-const readyToSave=()=>!saving&&!GuardedStorage.isBusy()&&!GuardedStorage.isBlocked(key);
+const readyToSave=()=>GuardedStorage.accountDataAllowed()&&!saving&&!GuardedStorage.isBusy()&&!GuardedStorage.isBlocked(key);
 const save=async()=>{
  if(!readyToSave()){state=JSON.parse(JSON.stringify(committed));return false;}
  const periodCheck=PeriodLossIntegration.onPortfolioChange(committed,state);
@@ -88,4 +88,4 @@ get('bulkPriceSave').onclick=async()=>{if(!readyToSave())return;
  invalidateReconciliation(bulkAccount.value);if(await save()){render();bulkInfo.textContent=plan.updates.length+'件を更新しました。SBI信用建玉は再照合してください。';}else bulkInfo.textContent='価格更新は保存できませんでした。';
 };
 async function updatePeriod(accountId,action){if(!readyToSave())return {valid:false,reason:'保存または再読み込みを確認してください'};const r=PeriodLossIntegration.change(state,accountId,action);if(!r.valid)return r;state.periodLossBudget=r.ledger;return (await save())?{valid:true}:{valid:false,reason:'保存できませんでした。入力内容を確認してください'};}
-window.TradeRiskPortfolio={updatePeriod,accounts:()=>committed.accounts.map(a=>({id:a.id,name:a.name})),snapshot:()=>JSON.parse(JSON.stringify(committed)),importPositions};render();})();
+window.TradeRiskPortfolio={updatePeriod,accounts:()=>GuardedStorage.accountDataAllowed()?committed.accounts.map(a=>({id:a.id,name:a.name})):[],snapshot:()=>GuardedStorage.accountDataAllowed()?JSON.parse(JSON.stringify(committed)):{accounts:[],positions:[]},importPositions};render();})();

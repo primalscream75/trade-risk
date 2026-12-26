@@ -2,12 +2,13 @@
 (()=>{
  const $=id=>document.getElementById(id), status=$('backupStatus');
  function inform(s){status.textContent=s;}
- async function getData(){const result=await GuardedStorage.readConsistent();if(!result.valid)throw Error(result.reason);const raw=result.snapshot[BackupCore.PORTFOLIO_KEY].raw,p=raw?JSON.parse(raw):{accounts:[],positions:[]};const settingsRaw=result.snapshot[BackupCore.SETTINGS_KEY].raw,settings=settingsRaw?JSON.parse(settingsRaw):null;return {data:BackupCore.make(p,settings),coherent:result.coherent};}
+ async function getData(){const result=await GuardedStorage.readConsistent();if(!result.valid)throw Error(result.reason);if(!result.coherent)throw Error('未照合データを通常バックアップにはできません。復旧用の元データ保全を利用してください。');const raw=result.snapshot[BackupCore.PORTFOLIO_KEY].raw,p=raw?JSON.parse(raw):{accounts:[],positions:[]};const settingsRaw=result.snapshot[BackupCore.SETTINGS_KEY].raw,settings=settingsRaw?JSON.parse(settingsRaw):null;return {data:BackupCore.make(p,settings),coherent:result.coherent};}
  $('backupExport').onclick=async()=>{
   if(GuardedStorage.isBusy())return;
-  try{const result=await getData();if(!result.coherent&&!confirm('排他ロックが使えないためバックアップの一括整合性は未確認です。他のタブを閉じている場合にだけ保存してください。続行しますか？'))return;const b=result.data,blob=new Blob([JSON.stringify(b,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='trade-risk-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);inform((result.coherent?'バックアップを生成しました。':'整合性未確認のバックアップを生成しました。')+'iPhoneの「ファイル」に保存されたか確認してください。');}
+  try{const result=await getData();const b=result.data,blob=new Blob([JSON.stringify(b,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='trade-risk-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);inform((result.coherent?'バックアップを生成しました。':'整合性未確認のバックアップを生成しました。')+'iPhoneの「ファイル」に保存されたか確認してください。');}
   catch(e){inform('バックアップできません：'+e.message);}
  };
+ $('storageRecoveryExport').onclick=()=>{if(!confirm('未照合の保存データを別形式で保全します。口座情報などの個人情報を含む可能性があり、通常バックアップとして復元できません。外部へ共有せず端末内で保管してください。続けますか？'))return;try{const b=GuardedStorage.recoveryRaw(),blob=new Blob([JSON.stringify(b,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='trade-risk-UNVERIFIED-recovery-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);$('storageRecoveryStatus').textContent='未照合の復旧用ファイルを生成しました。通常の復元には使用できません。';}catch(e){$('storageRecoveryStatus').textContent='元データを保全できません：'+e.message;}};
  $('backupDeleteAll').onclick=async()=>{
   if(GuardedStorage.isBusy())return;
   if(!confirm('この端末の口座・建玉と基本設定をすべて削除します。バックアップがない場合は復元できません。続行しますか？'))return;
