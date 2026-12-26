@@ -122,3 +122,10 @@ RC5統合draft基準024b8514aa84e9a3ab8c59f26fe06681a462c365は保全。専用Ci
 RC6最終ローカル追加：実同一origin 2タブで共通ロックを握り、復元処理を先・export処理を後に待機2件の順でキューへ投入。解放後の合成export JSONは復元後の口座／設定2鍵と完全一致。反対にexport先・全消去後を強制キューに入れた場合、合成export JSONは消去前の2鍵と完全一致し、その後の全消去も成功。ロック下の読み取りで混成ペアを作らないことを確認。復元・削除・単体部分書込失敗時の保存raw/revision・コミット済みメモリ復旧、真同時2書込の1勝1拒否、no-lock参照試算/保存拒否を同じChromium通し試験で全合格。アプリ実端末・SBIデータ・第三者のRC6審査は未確認。
 
 RC6コード基準：63c6c463038abc805551f39be10c9f3cdecc235a（development/rc6-storage-hardening）。[専用CI 51926977824](https://github.com/primalscream75/trade-risk/actions/runs/51926977824) はコード基準との差分がverify.yml push対象1行のみ。18:17 JST時点でverify成功、mobile_smokeブラウザ依存関係インストール中。追加WebKitを含む最終CIは未確認、公開不可。次の担当は同runの全ステップ/実ログを読み、WebKit起動・4幅・PWA40資産・同時保存/rollback/バックアップ競合/非lockの全テストを確認する。公開main74e835d、RC4docs961fc22、RC5コード024b8514はいずれも変更していない。
+
+## RC6限定安全性ゲート：CIと独立審査合格（正式版・公開承認ではない）
+コード基準 63c6c463038abc805551f39be10c9f3cdecc235a。独立レビュアーは指定主要12blobの一致を確認。実Chromiumで競合、復旧、強制順序バックアップ出力、ロックなし保存拒否を再確認し限定安全性合格。実iPhone／実SBIの照合や正式版の受入条件は未確認。
+[CI 51926977824](https://github.com/primalscream75/trade-risk/actions/runs/51926977824) verify(job160547085114)、mobile_smoke(job160547084761) 共にsuccessを直接確認。ログでChromium390/WebKit390/Chromium320/WebKit320、旧1.33.0→1.33.1-rc6 PWA40 exact cached assets・503失敗保持／全タブ閉じ移行／保存保持／offline、ChromiumとWebKit双方の実2タブ試験（真同時保存、rollback、強制順序export/restore/delete、no-lock書込拒否）全合格。CI枝との差分はpush対象1行のみ。実装コード基準を保全し、この記録追加は文書のみ。main/Pages変更なし。複数タブ旧版混在を避け、実口座照合は利用者自身が確認。
+
+## S次工程：日週確定損失予算
+[PERIOD-LOSS-BUDGET-DESIGN.md](PERIOD-LOSS-BUDGET-DESIGN.md) に一案を具体化。既に実装済の単体許容損失・口座/テーマ開放建玉予算・既存/予定リスク・急落/株数縮小を重複実装しない。日別・口座別の確定損失集計スナップショットを上書き更新し、同じ日の二重加算を防止。確定・想定・合成参考を分け、日週上限、任意テーマ上限、JST日週境界、明示0と未確認、複数テーマの重複、保存・復元・削除・別タブ保護を設計。次にpureモデルと合成fixtureで独立レビューし、その後UI/保存統合。未実装・未公開。
