@@ -261,3 +261,8 @@ RC16の浮動小数点distance<=thresholdで、現物/信用買100→93・7%、�
 - 有限正数として扱う価格/閾値をNumberの正規10進表記（指数表記含む）から桁揃えした整数へ変換し、BigIntで(価格−撤退)×方向×100 <= 価格×指定幅を厳密比較。小数％計算の丸めで境界を取りこぼさず、任意の許容幅で真の幅外を含めない。実数表示は従来通り、注文や価格の無限精度保証ではない。0.01〜100%以外は接近未設定/不正扱いとし、到達・未確認の既存表示を維持。
 - 合成Nodeで現物/信用買/信用売の整数7%、小数2%、各直外、等号と突破方向、0.01%ちょうど、.009/.001未判定、指数表記、24h期限/未来時点の未判定を回帰。全軽量Node合格、mobile CJS構文、静的207合格。モバイル回帰に画面最小値未満の未設定表示も追加。PWA RC17版識別。独立再審査と専用CIまでは候補、実iPhone/SBI/公開/注文なし。
 RC17コードe176618f11642340ac4655d0e575cf03c0702b34 development/rc17-stop-proximity-boundary。
+
+## RC18候補：専用CIで発見した一時入力の設定保存を修正
+RC17独立再審査は主要5blob一致、現物/信用買/売の7/2/0.01%境界と直外、指数表記、時点ゲート、不正幅拒否合格。専用CI51939385018（ci/verify-rc17-e17661、9d26daafef43b3272513c8118d3dbb7ed2ccecd6）verify160586200921 success、mobile160586201288は初回mobile smokeの「distance input is read-only」失敗、後続PWA/2タブ/期間/縮小/履歴は未実施。直接ログで設定rawにdashboardStopDistance:""→"1"が保存されていた。既存app.jsがinput[id],select[id]を一括で設定保存・復元するため新規一時入力も自動対象だった。登録口座/建玉は変わっていないが一時入力仕様を破る実装の問題。テストを弱めず修正。
+- app.jsの一括保存・hydration対象からdashboardStopDistanceのみ明示除外、その他の設定入力・保存経路不変。版/PWA cache RC18。既存軽量Node全PASS、静的208（除外確認追加）。従来の4鍵raw/revision不変assert維持。他設定保存後もキーなし、幅を非空のままreloadで初期空欄を確認するブラウザ回帰を追加。
+- RC18 appコード65495b6e55fd9c770cc9990a289f6a7ad87003a0、ブラウザテスト追加35df17939f720fcf0df108c093db729ebea5ef25、development/rc18-transient-proximity。独立確認・専用CI全合格前は未採用。main/Pages不変、実iPhone/SBI/操作時間/注文未確認・未実施。
