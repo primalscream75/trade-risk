@@ -278,3 +278,8 @@ RC18凍結1765b17bf37671d4aa72e68890a5098dd9780024。OCR-SAFETY-REVIEW.mdにTess
 - 軽量Node全PASS、静的212（初期無効/動的外部/画像処理経路なし/強制click停止/手動テキスト/検証維持）、JS/CJS構文確認。実mobile回帰に合成file強制clickでloader未起動・手動候補保持、端末内合成テキストから候補生成、外部requestゼロを追加。実実行は独立確認・次回まとまったCI前で未確認。PWA版RC19、資産49。実機/実SBI/操作時間未確認。
 - 再開条件：Tesseract本体・worker・WASM/core・英日辞書等を許諾/ライセンス/hash固定、外部fallback禁止、CSPと隔離ローカルworker、ネットワーク遮断で初回から合成認識と欠落/重複/口座分離/更新回帰を検証。依存ファイル取得・外部通信・追加契約は今回なし。従来のOCRソースは旧branch保全。実画像使用は別確認。
 RC19候補コード61eb0b2e1cee863ffe135d72851a201254883f95 development/rc19-ocr-safety-gate。
+
+## RC20安全ゲート候補：独立確認・専用CI合格
+RC19独立審査合格：強制画像イベントでもFile read/network/saveが0で、手動候補維持、端末内の合成文字貼付正常。RC19コード61eb0b2e1cee863ffe135d72851a201254883f95を保全。追加の実行面縮小としてRC20ではsbi-image-ocr.jsをHTML scriptとPWA precacheから除外し、ソースファイル自体は残して既存の純粋OCR価格解析テストを保持。既存SbiCash/text importerのロード順は保持。追加の静的テストで実行/キャッシュ除外・ソース保持、ブラウザでグローバルSbiImageOcr未実行を確認する。PWA48資産・RC20識別。軽量Node全PASS、静的210（除外資産に伴うチェック数差）。
+[専用CI 51940962550](https://github.com/primalscream75/trade-risk/actions/runs/51940962550)（ci/verify-rc20-e1473c、0f39fe4be93e9aadb3234564c25a4aa9532445de、workflow push対象1行のみ）verify160591177944/mobile_smoke160591177664両success。直接実ログで既存純粋OCR/cash/draft/時点検証・静的210。Chromium/WebKit320/390で画像選択と起動無効、合成File強制イベントでもTesseract/SbiImageOcr未実行、手動候補保全・端末内合成文字から候補、外部requestゼロ、既存保存ゲートなどを確認。PWA48 exact旧公開版→RC20・失敗保全・旧タブ閉じ・raw保持/offline、両engine実2タブ競合/restore/export/rollback、期間予算、縮小、撤退履歴もPASS。
+RC20候補コードe1473c36110f53da826fe3f42b6f51d3a8f84de8 development/rc20-ocr-module-isolationを保全基準とする。画像OCRを正式版から恒久削除する判断は行わない。現在公開main74e835d/Pagesは旧版のままで未監査外部OCRの無送信を保証しない。画像OCR再開はOCR-SAFETY-REVIEW.mdの許諾/hash/同梱/無通信合成認識の条件を満たして独立審査後。実画像・SBI・iPhone・操作時間・公開は未確認、実注文・外部送信・追加契約なし。
