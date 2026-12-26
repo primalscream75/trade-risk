@@ -29,5 +29,17 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
  A.equal(await page.evaluate(k=>localStorage.getItem(k),key),after);
  A.equal(await page.evaluate(()=>TradeRiskPortfolio.snapshot().periodLossBudget.limits.a.day),10000);
  await page.locator('#pretradeForm [name=account]').selectOption('b');A.doesNotMatch(await page.locator('#periodSummary').innerText(),/13,000円/);
- A.deepEqual(errs,[]);console.log('PASS actual browser 390 period save/known warning, other account, stale 2-tab rejected, revision-write rollback');
+ await page.locator('#pretradeForm [name=account]').selectOption('a');
+ await page.evaluate(async()=>{const s=TradeRiskPortfolio.snapshot(),d=Object.values(s.periodLossBudget.snapshots)[0];await TradeRiskPortfolio.updatePeriod('a',{kind:'limits',value:{day:100000,week:100000,themes:{AI:{day:10000,week:20000}}}});await TradeRiskPortfolio.updatePeriod('a',{kind:'snapshot',value:{...d,loss:12000,themeLosses:{AI:12000},themesComplete:true,observedAt:new Date().toISOString()}});});
+ await page.evaluate(()=>{const f=document.querySelector('#pretradeForm');for(const [n,v] of Object.entries({direction:'cash',entry:'1000',qty:'100',stop:'970',theme:'AI'}))f.elements.namedItem(n).value=v;f.elements.namedItem('entry').dispatchEvent(new Event('input',{bubbles:true})); document.querySelector('#periodDetails').open=false;});
+ await page.locator('#periodAlert').waitFor({state:'visible',timeout:2000});
+ A.match(await page.locator('#periodAlert').innerText(),/AI.*確定.*超過/);
+ A.match(await page.locator('#pretradeFocus').innerText(),/AI.*確定.*超過/);
+ A.match(await page.locator('#pretradeFocus').innerText(),/上限株数.*従来予算のみ/);
+ A.match(await page.locator('#pretradeFocus').innerText(),/期間予算.*考慮していません/);
+ await page.evaluate(async()=>{await TradeRiskPortfolio.updatePeriod('a',{kind:'limits',value:{day:100000,week:100000,themes:{AI:{day:30000,week:40000}}}});});
+ A.match(await page.locator('#periodAlert').innerText(),/未確認/);
+ A.match(await page.locator('#pretradeFocus').innerText(),/期間予算.*考慮していません/);
+ const rollover=await page.evaluate(()=>{const C=PeriodLossCore,ids=['a'],mon=Date.parse('2026-12-21T09:00:00+09:00'),tue=Date.parse('2026-12-22T09:00:00+09:00'),snap=(d,when)=>({accountId:'a',dateJST:d,loss:0,scope:'none',basis:'gross-loss',observedAt:new Date(when).toISOString(),themesComplete:false,themeLosses:{}});let l=C.setLimits(C.empty(),ids,'a',{day:10000,week:20000,themes:{}}).state;l=C.upsert(l,ids,snap('2026-12-21',mon),mon).state;l=C.upsert(l,ids,snap('2026-12-22',tue),tue).state;const p=C.assess({ledger:l,accountIds:ids,accountId:'a',now:tue});l=C.upsert(l,ids,snap('2026-12-21',tue),tue).state;const q=C.assess({ledger:l,accountIds:ids,accountId:'a',now:tue});return [p.account.week.realizedLoss,p.account.week.missingDates,q.account.week.realizedLoss];});A.deepEqual(rollover,[null,['2026-12-21'],0]);
+ A.deepEqual(errs,[]);console.log('PASS actual browser 390 period save/known theme warning visible when collapsed, unknown/legacy cap disclaimer, other account, stale 2-tab rejected, revision-write rollback');
  }finally{await browser?.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

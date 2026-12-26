@@ -11,7 +11,7 @@ const aLimit={day:20000,week:50000,themes:{'半導体':{day:12000,week:20000},'A
 let state=M.setLimits(M.empty(),ids,'a',aLimit).state;
 A.ok(state);A.equal(M.setLimits(state,ids,'a',{...aLimit,day:0}).valid,false,'explicit invalid limit is not silently defaulted');
 A.equal(M.setLimits(state,ids,'missing',aLimit).valid,false);
-const snap=(date,loss,opts={})=>({accountId:'a',dateJST:date,loss,scope:date===today?'through':'closed',basis:'gross-loss',observedAt:date===today?iso(now-60000):new Date(date+'T20:00:00+09:00').toISOString(),themesComplete:true,themeLosses:{},...opts});
+const snap=(date,loss,opts={})=>({accountId:'a',dateJST:date,loss,scope:date===today?'through':'closed',basis:'gross-loss',observedAt:date===today?iso(now-60000):iso(Date.parse(date+'T00:00:00+09:00')+86400000),themesComplete:true,themeLosses:{},...opts});
 const put=(s,x)=>{const r=M.upsert(s,ids,x,now);A.ok(r.valid,r.reason);return r.state;};
 for(const d of M.weekDates(now).slice(0,-1))state=put(state,snap(d,d==='2026-12-21'?15000:0,{scope:d==='2026-12-21'?'closed':'none',themeLosses:d==='2026-12-21'?{'半導体':5000,'AI':5000,'その他':5000}:{}}));
 state=put(state,snap(today,8000,{themeLosses:{'半導体':5000,'AI':5000}}));
@@ -79,7 +79,8 @@ r=assess(state,{openRisk:{...real,accountId:'a'},orderThemes:[]});
 A.equal(r.themes[0].day.futureRisk,13000,'duplicated caller tag list is ignored');
 r=assess(state,{openRisk:{...real,accountId:'a',themeBreakdown:[{name:'半導体',risk:9500}]},orderThemes:['半導体']});
 A.equal(r.themes.find(x=>x.theme==='半導体').day.futureRisk,null,'invalid theme open risk cannot exceed account');
-const pastPartial=put(state,snap('2026-12-23',2000,{scope:'through'}));r=assess(pastPartial);
+const partialRecord=snap('2026-12-23',2000,{scope:'through',observedAt:'2026-12-23T11:00:00.000Z'});A.equal(M.upsert(state,ids,partialRecord,now).valid,false,'older observation cannot replace later whole-day confirmation');
+const pastPartial={...state,snapshots:{...state.snapshots,[M.key('a','2026-12-23')]:partialRecord}};r=assess(pastPartial);
 A.equal(r.account.week.realizedLoss,null);A.equal(r.account.week.knownLoss,25000);A.ok(r.account.week.missingDates.includes('2026-12-23'));
 A.equal(M.upsert(state,ids,snap(today,8000,{observedAt:'2026-12-25T14:00:00.000Z'}),now).valid,false,'confirmation predating JST date rejected');
 A.equal(M.upsert(state,ids,snap(today,0,{observedAt:'2026-02-30T12:00:00.000Z'}),now).valid,false,'invalid calendar timestamp rejected');
@@ -127,3 +128,23 @@ for(const rows of [[...reviewReal.themeBreakdown,reviewReal.themeBreakdown[0]],[
  A.equal(rr.account.day.futureRisk,11000);
 }
 console.log('PASS explicit unclassified, overflow-safe overlapping tags, configured/unconfigured actual tag visibility, malformed rows');
+
+// A day-in-progress zero cannot become an end-of-day confirmation at midnight.
+const mon=Date.parse('2026-12-21T09:00:00+09:00'),tue=Date.parse('2026-12-22T09:00:00+09:00');
+const mono=M.setLimits(M.empty(),ids,'a',{day:10000,week:20000,themes:{AI:{day:10000,week:20000}}}).state;
+const morningNone={accountId:'a',dateJST:'2026-12-21',loss:0,scope:'none',basis:'gross-loss',observedAt:iso(mon),themesComplete:false,themeLosses:{}};
+const m1=M.upsert(mono,ids,morningNone,mon).state;
+const monday=M.assess({ledger:m1,accountIds:ids,accountId:'a',now:mon});
+A.equal(monday.account.day.realizedLoss,0);
+const tuesNone={...morningNone,dateJST:'2026-12-22',observedAt:iso(tue)};
+const m2=M.upsert(m1,ids,tuesNone,tue).state;
+const tues=M.assess({ledger:m2,accountIds:ids,accountId:'a',now:tue});
+A.equal(tues.account.week.realizedLoss,null,'same-day zero does not prove completed prior day');
+A.ok(tues.account.week.missingDates.includes('2026-12-21'));
+A.equal(tues.themes[0].week.realizedLoss,null);
+const m3=M.upsert(m2,ids,{...morningNone,observedAt:iso(tue)},tue).state;
+A.equal(M.assess({ledger:m3,accountIds:ids,accountId:'a',now:tue}).account.week.realizedLoss,0,'explicit no trades after calendar day ended');
+const oldClosed={...m2,snapshots:{...m2.snapshots,[M.key('a','2026-12-21')]:{...morningNone,scope:'closed',loss:9000}}};
+const rr=M.assess({ledger:oldClosed,accountIds:ids,accountId:'a',now:tue});
+A.equal(rr.account.week.realizedLoss,null);A.equal(rr.account.week.knownLoss,9000,'old formerly closed record stays known partial');
+console.log('PASS same-day none expiry, historical explicit zero, older closed snapshot safe');

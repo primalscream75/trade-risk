@@ -84,7 +84,10 @@ const PeriodLossCore=(()=>{
   if(theme!==null&&!validateSnapshot(s,accountIds,now).valid)return unknown('テーマ記録不正');
   if(s.basis!=='gross-loss'||!yen(s.loss))return unknown('損失基準または金額未確認');
   const today=dateJST(now),obs=stamp(s.observedAt);
-  let complete=s.scope==='none'||s.scope==='closed'||(s.scope==='through'&&d===today),reason=complete?null:'当日全件未確認';
+  // Historical whole-day coverage needs explicit closed/none observation after
+  // the JST calendar day ended. Same-day confirmation is as-of only.
+  const finalScope=s.scope==='none'||s.scope==='closed';
+  let complete=(d===today&&(finalScope||s.scope==='through'))||(finalScope&&dateJST(obs)>d),reason=complete?null:'当日全件未確認';
   // If a known later reconciliation/position-edit timestamp is supplied,
   // an earlier today snapshot cannot establish a combined current period.
   if(d===today&&requireObservedAt!==undefined&&requireObservedAt!==null){
