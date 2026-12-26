@@ -206,3 +206,7 @@ RC12コード基準126bec875372351da904b1b33fd94525f47cb18b（development/rc12-h
 
 ## RC12基準凍結：縮小SIM独立VM・専用CI合格（正式公開ではない）
 RC12コード126bec875372351da904b1b33fd94525f47cb18b／前記docs3ccdf754。独立VMは選択口座と明細、比較のみ・未確認保持、口座切替、保存情報を操作しないことを合格判定。[CI 51933242534](https://github.com/primalscream75/trade-risk/actions/runs/51933242534) verify160566857852、mobile_smoke160566857566ともsuccess。直接実ログでChromium/WebKit320/390、PWA46 exact旧版更新・503失敗保全・全タブ閉じ・raw保持・offline、既存保存2タブ両engine、既存期間UI両engine、新縮小UI両engine×320/390で選択口座、read-only前後比較、未知保持、横溢れなしを全確認。RC12を次工程基準として凍結しmain74e835dを変更しない。実iPhone/実SBI・日常操作秒数/受入・正式公開は未確認。取引は行わない。
+
+
+## データ入力負担軽減・公開公式資料調査（別研究枝）
+[DATA-ENTRY-REDUCTION-DESIGN.md](DATA-ENTRY-REDUCTION-DESIGN.md) を作成（2026-12-26）。SBI公式株アプリ画面/PC信用建玉CSV表示/前日までのMy資産実現損益CSV、当日画面は概算あり、TradingView公式MCPのアプリ/DBへの転用不可条件・旧プラン等の日次枠/東証20分遅延、Appleローカル画像整理、既存OCRのCDN依存と実無送信監査未達を確認。既存手動入力・価格時点・日別損失置換・個別口座/明細照合を再利用する最小フロー。実CSV仕様/権限・実iPhone/操作時間は未確認。外部送信・本人認証・実資産/画像・新規API/契約・取引なし。公式条件を確認するまで新自動データ取得/CSV解析を採用しない。RC12アプリ全コードは変更なし。main/Pages変更なし。
