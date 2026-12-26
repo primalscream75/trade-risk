@@ -1,0 +1,2 @@
+# RC5 storage guard proof only
+Unintegrated prototype. Do not release this branch. Node synthetic mock-lock tests pass stale tab, competing writes, ABA, missing lock and rollback. Browser Web Locks capability, integration with portfolio.js/app.js and backup/restore, storage listeners, conflict UI and real two-tab tests all pending. Run `node prototype/rc5/test-storage-guard.js`. RC4 parent remains unmodified. No real data.
