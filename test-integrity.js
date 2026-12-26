@@ -15,6 +15,7 @@ check(src.indexOf('sbi-cash.js')<src.indexOf('sbi-image-ocr.js'),'cash parser lo
 check(src.indexOf('portfolio.js')<src.indexOf('import.js'),'portfolio API initialized before import');
 check(html.includes('id="qualityReport"'),'quality report panel exists');
 check(service.includes("CACHE='trade-risk-v"+version.slice(1,4).join('')+'rc'+version[4]+"'"),'PWA cache version agrees with UI');
+check(service.includes("new Request(f,{cache:'reload'})"),'precache bypasses stale browser HTTP cache on app-shell updates');
 check(html.includes('name="sbiDisplayedRate"'),'manual SBI ratio form');
 check(html.includes('name="sbiRateBasis"'),'rate-type selector exists');
 check(html.includes('id="pretradeDetailsContent"'),'detail panel exists');

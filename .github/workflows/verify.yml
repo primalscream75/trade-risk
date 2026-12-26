@@ -32,6 +32,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # pinned old baseline for PWA update test
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -41,6 +43,8 @@ jobs:
           npx playwright install --with-deps chromium webkit
       - name: Simulated mobile browser interaction smoke test
         run: node test-mobile-browser.cjs
+      - name: PWA coherent upgrade with warm HTTP cache and synthetic storage
+        run: node test-pwa-upgrade.cjs
       - name: Upload synthetic mobile screenshots
         if: always()
         uses: actions/upload-artifact@v4
