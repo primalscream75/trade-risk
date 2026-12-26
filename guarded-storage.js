@@ -32,9 +32,8 @@ const GuardedStorage=(()=>{
   return {format:'trade-risk-unverified-recovery',version:1,coherent:false,notice:'未照合の個別raw。別時点が混在する可能性があり、通常バックアップとして復元不可。',entries};
  }
  function isBlocked(k){return critical||blocked.has(k);}
- function write(updates){
+ function writeOperation(target,prepare){
   const run=async()=>{
-   const target=Object.keys(updates);
    if(target.some(isBlocked))return {valid:false,conflict:true,reason:'別タブの変更または保存不整合のため未保存。再読み込みしてください'};
    if(!canWrite())return {valid:false,reason:'排他ロック・保存整合性確認が利用できません'};
    let result;
@@ -42,6 +41,15 @@ const GuardedStorage=(()=>{
     let before;
     try{before=await StorageFence.coherent(localStorage,keys);}catch(e){return {valid:false,conflict:true,allConflict:true,reason:e.message};}
     if(target.some(k=>!expected[k]||before[k].raw!==expected[k].raw||before[k].revision!==expected[k].revision))return {valid:false,conflict:true,reason:'別タブの更新を検出しました。保存せず再読み込みしてください'};
+    // Build restore changes from the exact coherent state while retaining
+    // the same lock and expected-revision lease through commit/fence advance.
+    // The builder is synchronous and receives a detached read-only value copy.
+    let updates;
+    try{
+     const snapshot=Object.freeze(Object.fromEntries(keys.map(k=>[k,Object.freeze({...before[k]})])));
+     updates=prepare(snapshot);
+     if(!updates||typeof updates!=='object'||Array.isArray(updates)||Object.keys(updates).length!==target.length||target.some(k=>!Object.prototype.hasOwnProperty.call(updates,k)||(updates[k]!==null&&typeof updates[k]!=='string')))throw Error('保存予定データの形式が不正です');
+    }catch(e){return {valid:false,reason:String(e?.message||'復元データの準備に失敗しました')};}
     const written=StorageGuard.commitLocked(localStorage,expected,updates,()=> 'fence-v1:'+crypto.randomUUID());
     if(!written.valid)return written;
     const after={...before,...written.snapshot};
@@ -57,6 +65,11 @@ const GuardedStorage=(()=>{
    return result;
   };
   const result=pending.then(run,run);pending=result.catch(()=>{});return result;
+ }
+ function write(updates){return writeOperation(Object.keys(updates),()=>updates);}
+ function writePrepared(target,prepare){
+  if(!Array.isArray(target)||!target.length||target.some(k=>!keys.includes(k))||new Set(target).size!==target.length||typeof prepare!=='function')return Promise.resolve({valid:false,reason:'保存対象または準備処理が不正です'});
+  return writeOperation([...target],prepare);
  }
  async function readConsistent(){
   const run=async()=>{
@@ -82,5 +95,5 @@ const GuardedStorage=(()=>{
   show();
  });}
  show();
- return {P,S,read,readConsistent,recoveryRaw,accountDataAllowed,blockPortfolio,write,isBlocked,setBusy,isBusy:()=>busy||initializing};
+ return {P,S,read,readConsistent,recoveryRaw,accountDataAllowed,blockPortfolio,write,writePrepared,isBlocked,setBusy,isBusy:()=>busy||initializing};
 })();
