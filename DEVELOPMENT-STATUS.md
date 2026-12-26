@@ -5,7 +5,7 @@
 
 ## 基準版と候補
 - 公開main: 1.33.0 RC1、commit `74e835d33129230a714ee59e4a78895e9c2036d9` (2026-12-06 14:44 JST)。
-- 最新保全候補: 1.33.1 RC20（画像OCR安全停止、独立確認・全CI成功）。次候補RC21（信用0件の不正資料・復元の安全ゲート、独立/CI待ち）。いずれもmain・Pagesには未反映。現行mainと端末データは変更していない。
+- 最新保全候補: 1.33.1 RC20（画像OCR安全停止、独立確認・全CI成功）。次候補RC24（信用履歴保全・旧復元引継ぎ。RC23独立合格・CIモバイル依存導入中止、RC24独立/CI待ち）。いずれもmain・Pagesには未反映。現行mainと端末データは変更していない。
 - ソース、README、PRODUCT-BRIEF、PRODUCT-DIRECTION、PRODUCT-REVIEW、RELEASE-CHECKLIST、FIELD-TESTを確認。製品目的は注文前の損失予算の判断補助。証券会社への発注許可・信用余力・追証の正規判定を置き換えない。銘柄推奨や実発注も行わない。
 
 ## 最優先CI：既修正・確認済み
@@ -316,3 +316,11 @@ RC23コード95e2ec611b859f3eab428b84faff054abc3e11bd development/rc23-credit-hi
 ## RC23独立再審査・専用CI開始と別課題
 独立確認：主要6blob一致、A/B/Cの実mf置換/last-credit削除/文字列ゼロ復元の再現経路すべて未判定維持、明示比較0/0の本人確認だけ解除、他口座隔離、標準Node合格。専用CI51944631710 (ci/verify-rc23-95e2ec, 7cccd785e6b0857dd6c84b141e3ae9cddaf13229、workflow push対象のみ) verify160602723501成功、mobile160602723141は依存インストール中、最終判定保留。
 独立別課題：過去markerのない同一ID旧バックアップ全置換では、元の現在信用確認要事実が消える（現在元データの情報をprepareが知らない既存仕様）。CREDIT-RESTORE-CARRY-DESIGN.mdに限定案を記録。本人確認後に現行確証済rawをreadConsistentで取得し、同一口座IDのmarker/信用登録/不正資料/時刻付き0確認だけ安全側持ち越し、旧ファイルの数量/価格/履歴/設定置換・別ID分離・明示全消去は維持。書込みは既存CASで競合拒否。旧版ファイルは読み込み可能のまま未確認、実SBI照合は別。今回は設計のみ、正式公開/main/Pages変更なし。
+
+## RC23 CI結果確定（アプリ失敗と区別）
+専用CI51944631710 verify160602723501 success、mobile160602723141 cancelled。直接ログ：2026-12-26 12:00:43 UTC npm install playwright@1.56.1 / npx playwright install --with-deps chromium webkit開始。12:15:51 operation was canceled、12:15:52 npm exec playwright install --with-deps orphan process終了。モバイル実ブラウザ試験に入りさえせず後続のPWA/2タブ/期間/縮小/履歴はすべてskipped。依存導入中止でありアプリ不具合・合格とは判定しない。RC23独立修正合格とverify結果は保全、正式採用/凍結保留。重複CIを行わず次限定RC24への進展を優先。
+
+## RC24候補：現行同IDの信用確認要求を旧バックアップ全置換で保全
+RC23別経路の独立再現（markerが存在する現行口座a→同IDの旧cash-only file復元→価格確認だけでwithin-budget）を修正。CREDIT-RESTORE-CARRY-DESIGN.mdの限定案どおり、通常復元の本人確認後にbusyを設定し、GuardedStorage.readConsistentで現行2鍵の確証済みrawを取得して現在portfolio JSONを読み、同IDだけの過去信用確認要求をbackup準備時にcarry。現行creditHistoryRequired/信用行または不明kind/不正や欠落信用資料/時刻付き0確認がある口座のみmarkerを持ち越す。別ID・過去額/証跡値/現在建玉はコピーせず、復元先データを勝手に合算しない。旧ファイルの形式・数量/撤退/履歴/期間/基本設定の置換と価格・信用時点失効を保持。元々資料なし/旧数値だけ明示整合0の現物口座仕様を維持。明示全消去に口座復活なし。現行raw読取り・解析・最小ID整合の不明は書込み拒否と元raw保全。read後の競合は既存GuardedStorage.writeのlock/CASで拒否。確認文に同IDの確認必要記録を引き継ぐ旨を追加。
+- 純粋BackupCore.prepareと同期restore合成回帰：同IDのmarker・旧信用行・不正資料・時刻付き0・不明kind、別ID/同名別ID/非対象口座、旧数値明示0/資料なし、原データ無変異、復元後価格再確認しても対象だけ未判定、明示全削除で復活しない、現行不正raw/重複/孤立明細拒否・元2鍵不変。既存全軽量Node、静的212、JS/CJS構文PASS。実mobile回帰追加：現在markerあり→同ID旧cash-onlyファイルを通常UIから復元→reload、現在金額を混ぜずmarker保持、価格時点再入力でも未判定、保証金0更新だけで解除せず、明示0照合のみ解除。RC24版/PWA識別、画像OCR停止維持。独立再レビュー・まとまった実CI前、現行公開main/Pages不変、実口座/注文/外部送信なし。
+RC24コード6ce82cfffa2b5a86d4b48c998d009ae19e20b084 development/rc24-restore-credit-carry。
