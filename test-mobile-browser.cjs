@@ -218,6 +218,12 @@ async function scenario(engine,name,url,width=390){
   assert.equal(await page.locator('#dashboardAccounts > .result').first().locator('.metric').filter({hasText:'口座リスク予算超過'}).locator('b').innerText(),'未判定','account dashboard cannot report clean budget');
   await page.locator('#dashboardScope').selectOption('wife');
   assert.ok(!(await page.locator('#dashboardAlerts').innerText()).includes('信用建玉が未登録の矛盾 1口座'),'other account isolated');
+  // Scope selection uses the ordinary asynchronous settings save. Take the
+  // read-only proximity baseline only after that unrelated write commits.
+  await page.waitForFunction(()=>{
+    const saved=JSON.parse(localStorage.getItem('trade-risk-v01')||'{}');
+    return saved.dashboardScope==='wife'&&!GuardedStorage.isBusy();
+  });
   const beforeProximity=await page.evaluate(()=>['trade-risk-portfolio-v1','trade-risk-v01','trade-risk-revision:trade-risk-portfolio-v1','trade-risk-revision:trade-risk-v01'].map(k=>localStorage.getItem(k)));
   assert.match(await page.locator('#dashboardStopProximity').innerText(),/距離未設定/);
   await page.locator('#dashboardStopDistance').fill('6');
