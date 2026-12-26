@@ -203,3 +203,6 @@ RC11凍結基準0682f13dを保全。PRODUCT-BRIEF/DIRECTION/REVIEW、dashboard/p
 - 新規純粋core/UIの2資産をPWAに追加しRC12識別子整合。全軽量Node（純粋モデル、既存VM/保存等含む）PASS。専用の実ブラウザ試験を両engine 320/390に追加：選択口座の2件、時価70→40万/損失6→3万、実UIの比較、4保存raw/revision全不変、口座切替で前入力を消去、撤退価格未知の明細を全縮小しても未確認、画面幅横溢れなし。夜間ローカル重いブラウザなし、CI・独立UI審査待ち。実iPhone／操作秒数／SBI実データは未確認。main/Pages変更なし。
 
 RC12コード基準126bec875372351da904b1b33fd94525f47cb18b（development/rc12-holding-reduction-ui）。純粋モデル2blob含むローカル8blob一致、main74e835d保全。[専用CI 51933242534](https://github.com/primalscream75/trade-risk/actions/runs/51933242534)（ci/verify-rc12-126bec、836d0498254cf3f34b5efaa37365772488110a23、workflowのpush対象1行のみ）起動queued。既存全回帰＋PWA46＋縮小UI両engine/両幅の結果と独立UI審査を確認するまで未採用。
+
+## RC12基準凍結：縮小SIM独立VM・専用CI合格（正式公開ではない）
+RC12コード126bec875372351da904b1b33fd94525f47cb18b／前記docs3ccdf754。独立VMは選択口座と明細、比較のみ・未確認保持、口座切替、保存情報を操作しないことを合格判定。[CI 51933242534](https://github.com/primalscream75/trade-risk/actions/runs/51933242534) verify160566857852、mobile_smoke160566857566ともsuccess。直接実ログでChromium/WebKit320/390、PWA46 exact旧版更新・503失敗保全・全タブ閉じ・raw保持・offline、既存保存2タブ両engine、既存期間UI両engine、新縮小UI両engine×320/390で選択口座、read-only前後比較、未知保持、横溢れなしを全確認。RC12を次工程基準として凍結しmain74e835dを変更しない。実iPhone/実SBI・日常操作秒数/受入・正式公開は未確認。取引は行わない。
