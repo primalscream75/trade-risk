@@ -7,17 +7,30 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
  browser=await(process.env.ENGINE==='webkit'?webkit:chromium).launch(opts);const context=await browser.newContext({viewport:{width:390,height:844}}),page=await context.newPage(),url='http://127.0.0.1:'+server.address().port+'/';
  let errs=[];page.on('pageerror',e=>errs.push(e.message));page.on('dialog',d=>d.accept());
  await page.goto(url);await page.waitForFunction(()=>!document.querySelector('main').inert);
- const now=new Date().toISOString(),fixture={accounts:[{id:'a',name:'合成A',equity:1000000,limit:5,themeLimit:5},{id:'b',name:'合成B',equity:1000000,limit:5,themeLimit:5}],positions:[{id:'p1',account:'a',kind:'cash',name:'合成商品',entry:1000,current:1100,qty:100,stop:1090,theme:'AI',quoteObservedAt:now,quoteSource:'manual-confirmation',updatedAt:now}]};
+ const now=new Date(Date.now()-5*60000).toISOString(),fixture={accounts:[{id:'a',name:'合成A',equity:1000000,limit:5,themeLimit:5},{id:'b',name:'合成B',equity:1000000,limit:5,themeLimit:5}],positions:[{id:'p1',account:'a',kind:'cash',name:'合成商品',entry:1000,current:1100,qty:100,stop:1090,theme:'AI',quoteObservedAt:now,quoteSource:'manual-confirmation',updatedAt:now}]};
  A.equal(await page.evaluate(async({key,fixture})=>(await GuardedStorage.write({[key]:JSON.stringify(fixture)})).valid,{key,fixture}),true);await page.reload();await page.waitForFunction(()=>!document.querySelector('main').inert);
  await page.locator('#pretradeForm [name=account]').selectOption('a');
  await page.locator('#periodDetails > summary').click();await page.locator('#periodDetails details > summary').last().click();
  await page.locator('#periodLimitForm [name=day]').fill('10000');await page.locator('#periodLimitForm [name=week]').fill('50000');await page.locator('#periodLimitForm button').click();await page.waitForFunction(()=>document.querySelector('#periodStatus').textContent==='保存しました。');
  await page.locator('#periodDetails details > summary').first().click();
- const observed=new Date(Date.now()+9*3600000-1000).toISOString().slice(0,23);
- await page.locator('#periodSnapshotForm [name=observed]').fill(observed);await page.locator('#periodSnapshotForm [name=scope]').selectOption('through');await page.locator('#periodSnapshotForm [name=loss]').fill('12000');await page.locator('#periodSnapshotForm button').click();
+ // HTML datetime-local canonicalizes redundant trailing fractional zeros.
+ // Playwright's fill requires exact string equality after DOM assignment.
+ // Exercise this deliberately, without reducing timestamp precision or bypassing UI.
+ const observedRaw=new Date(Math.floor(Date.now()/10)*10+9*3600000).toISOString().slice(0,23);
+ A.match(observedRaw,/0$/,'deliberately exercises fractional trailing zero');
+ const observedInput=page.locator('#periodSnapshotForm [name=observed]');
+ const observed=await observedInput.evaluate((input,value)=>{const probe=input.cloneNode();probe.value=value;return probe.value;},observedRaw);
+ A.ok(observed,'the actual browser accepts the timestamp');
+ A.equal(Date.parse(observed+'+09:00'),Date.parse(observedRaw+'+09:00'),'canonical form must preserve exact observation instant');
+ await page.locator('#periodSnapshotForm [name=date]').fill(observedRaw.slice(0,10));
+ await observedInput.fill(observed);
+ A.equal(await observedInput.inputValue(),observed,'actual control has the canonical timestamp');
+ A.equal(await observedInput.evaluate(input=>input.checkValidity()),true,'actual control validates the exact timestamp');await page.locator('#periodSnapshotForm [name=scope]').selectOption('through');await page.locator('#periodSnapshotForm [name=loss]').fill('12000');await page.locator('#periodSnapshotForm button').click();
  await page.waitForFunction(()=>document.querySelector('#periodSummary').textContent.includes('12,000円'));
  A.match(await page.locator('#periodSummary').innerText(),/12,000円.*超過/);
  const saved=await page.evaluate(k=>localStorage.getItem(k),key);
+ const savedSnapshot=Object.values(JSON.parse(saved).periodLossBudget.snapshots)[0];
+ A.equal(savedSnapshot.dateJST,observedRaw.slice(0,10));A.equal(savedSnapshot.observedAt,new Date(Date.parse(observedRaw+'+09:00')).toISOString(),'saved UTC instant matches actual UI input exactly');A.equal(savedSnapshot.scope,'through');A.equal(savedSnapshot.loss,12000);
  const b=await context.newPage();await b.goto(url);await b.waitForFunction(()=>!document.querySelector('main').inert);
  await page.evaluate(async()=>{const s=TradeRiskPortfolio.snapshot(),d=Object.values(s.periodLossBudget.snapshots)[0];window.result=await TradeRiskPortfolio.updatePeriod('a',{kind:'snapshot',value:{...d,observedAt:new Date().toISOString(),loss:13000}});});
  A.equal(await page.evaluate(()=>window.result.valid),true);

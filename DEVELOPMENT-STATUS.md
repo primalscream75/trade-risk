@@ -180,3 +180,7 @@ RC11はスクリプト実行前のHTMLからmain hidden、照合中の明示案�
 Node VMで初期markup隠蔽、遅延中main非表示/inert、公開口座利用false、内部raw保全、成功した場合のみ公開データ有効・再描画1回・main表示、失敗時main非表示・再描画なし・raw保全を明示検査。既存不対応backend隔離/救済回帰も含む全軽量Node suites PASS。夜間のためローカルブラウザ/大量コピーなし。RC11専用CIおよび独立再審査は未完。公開main/Pages変更なし。
 
 RC11コード基準dafd79ee3fcd2b87118ccd7daa6fa43b6e7c87f2（development/rc11-initial-verification）。7変更blobのローカル/remote一致、main74e835d保全を直接確認。[専用CI 51931475618](https://github.com/primalscream75/trade-risk/actions/runs/51931475618)（ci/verify-rc11-dafd79、af77faf35a4c8ab1feddb0e77b91c55675616b7b、workflowのpush対象追加1行のみ）起動queued。全CI結果と独立再審査は未確認、公開不可。
+
+## RC11 CIの日時入力テスト修正候補（アプリコード同一）
+RC11独立軽量審査合格。専用CI51931475618 verify160561282138成功、mobile160561282365はChromium/WebKit320/390、PWA44 exact更新、旧・新2タブ両engineまで成功。その次の期間UI Chromiumで locator.fill("2026-12-26T19:00:47.230") → Malformed value。後続WebKit期間UIは未実行。これはPlaywrightの日時fill実装が input.value=value の後に文字列完全一致を要求し、ブラウザ標準のdatetime-localの小数末尾ゼロ正規化で文字列が変化するためのテスト入力形式と整合する。アプリの保存処理や初期照合ではなくfill段階の失敗。
+テスト専用候補で、意図的に末尾ゼロを含む実JST日時を作成し、実ブラウザの同型detached inputで標準の正規形を取得。元日時・正規形のUNIX時刻完全一致をassertしてから実UIにfillし、実controlの値・checkValidity・保存後のUTC確認時刻・日付JST・scope・額を新たに完全一致検査。元の超過表示、旧タブ・rollback等の全assertを保全。時点の精度を落とさず、以前の値を無理にUIへ代入する回避もしない。合成建玉の価格確認時刻は5分前として、期間確認時刻より後にならないよう明示。RC11アプリコード/PWA/保存ロジックは一切変更なし。全軽量Node/VM再実行成功。ブラウザCIで正規化と保存結果の実証待ち、成功まで公開不可。
