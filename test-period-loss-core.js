@@ -13,7 +13,7 @@ A.ok(state);A.equal(M.setLimits(state,ids,'a',{...aLimit,day:0}).valid,false,'ex
 A.equal(M.setLimits(state,ids,'missing',aLimit).valid,false);
 const snap=(date,loss,opts={})=>({accountId:'a',dateJST:date,loss,scope:date===today?'through':'closed',basis:'gross-loss',observedAt:date===today?iso(now-60000):new Date(date+'T20:00:00+09:00').toISOString(),themesComplete:true,themeLosses:{},...opts});
 const put=(s,x)=>{const r=M.upsert(s,ids,x,now);A.ok(r.valid,r.reason);return r.state;};
-for(const d of M.weekDates(now).slice(0,-1))state=put(state,snap(d,d==='2026-12-21'?15000:0,{scope:d==='2026-12-21'?'closed':'none',themeLosses:d==='2026-12-21'?{'半導体':5000,'AI':5000}:{}}));
+for(const d of M.weekDates(now).slice(0,-1))state=put(state,snap(d,d==='2026-12-21'?15000:0,{scope:d==='2026-12-21'?'closed':'none',themeLosses:d==='2026-12-21'?{'半導体':5000,'AI':5000,'その他':5000}:{}}));
 state=put(state,snap(today,8000,{themeLosses:{'半導体':5000,'AI':5000}}));
 const openRisk={accountId:'a',complete:true,existingRisk:9000,newRisk:4000,themeBreakdown:[{name:'半導体',risk:4000},{name:'AI',risk:4500}],gapLoss:999999};
 const makeInput=(ledger=state,extra={})=>({ledger,accountIds:ids,accountId:'a',now,openRisk,positionsAfterRealizedConfirmed:true,orderThemes:['半導体','AI'],...extra});
@@ -76,7 +76,7 @@ A.equal(r.account.day.combinedLoss,21000);
 A.equal(r.themes.find(x=>x.theme==='半導体').day.futureRisk,13000);
 A.equal(r.themes.find(x=>x.theme==='AI').day.futureRisk,13000);
 r=assess(state,{openRisk:{...real,accountId:'a'},orderThemes:[]});
-A.equal(r.themes[0].day.futureRisk,null,'unknown order themes cannot omit planned risk');
+A.equal(r.themes[0].day.futureRisk,13000,'duplicated caller tag list is ignored');
 r=assess(state,{openRisk:{...real,accountId:'a',themeBreakdown:[{name:'半導体',risk:9500}]},orderThemes:['半導体']});
 A.equal(r.themes.find(x=>x.theme==='半導体').day.futureRisk,null,'invalid theme open risk cannot exceed account');
 const pastPartial=put(state,snap('2026-12-23',2000,{scope:'through'}));r=assess(pastPartial);
@@ -84,3 +84,46 @@ A.equal(r.account.week.realizedLoss,null);A.equal(r.account.week.knownLoss,25000
 A.equal(M.upsert(state,ids,snap(today,8000,{observedAt:'2026-12-25T14:00:00.000Z'}),now).valid,false,'confirmation predating JST date rejected');
 A.equal(M.upsert(state,ids,snap(today,0,{observedAt:'2026-02-30T12:00:00.000Z'}),now).valid,false,'invalid calendar timestamp rejected');
 console.log('PASS exact RC6 existing-risk interface, prior incomplete day, theme coverage integrity');
+
+// Independent review: contradictory classification and divergent duplicate tag list.
+const reviewLimits={day:50000,week:100000,themes:{'半導体':{day:500,week:1000},'AI':{day:10000,week:20000}}};
+const reviewState=M.setLimits(M.empty(),ids,'a',reviewLimits).state;
+const insufficient=snap(today,20000,{themeLosses:{'半導体':1000},themesComplete:true});
+const accepted=M.upsert(reviewState,ids,insufficient,now);
+A.ok(accepted.valid,'keep known recorded account and theme losses instead of discarding');
+A.equal(accepted.state.snapshots[M.key('a',today)].themesComplete,false,'unclassified balance must not be claimed fully assigned');
+for(const ledger of [accepted.state,{...reviewState,snapshots:{[M.key('a',today)]:insufficient}}]){
+ const rr=assess(ledger,{openRisk:null});
+ const ai=rr.themes.find(x=>x.theme==='AI').day,semi=rr.themes.find(x=>x.theme==='半導体').day;
+ A.equal(rr.account.day.realizedLoss,20000);
+ A.equal(ai.knownLoss,null);A.equal(ai.complete,false);A.equal(ai.realizedStatus,'unverified');
+ A.match(ai.days[0].reason,/未分類/);
+ A.equal(semi.knownLoss,1000);A.equal(semi.complete,false);A.equal(semi.realizedStatus,'exceeded');
+}
+const clean=put(reviewState,snap(today,0,{scope:'none'}));
+const reviewOrder={...order,entry:1100,stop:1000,qty:100};
+const reviewHoldings=[{...holdings[0],current:1100,stop:1090}];
+const reviewReal=RC6.assess([account],reviewHoldings,reviewOrder,now);
+A.equal(reviewReal.complete,true);A.equal(reviewReal.newRisk,10000);A.equal(reviewReal.existingRisk,1000);
+A.deepEqual(reviewReal.themeBreakdown,[{name:'半導体',risk:1000},{name:'AI',risk:1000}]);
+for(const orderThemes of [['半導体','AI'],['半導体'],[],['AI','AI'],['誤分類'],undefined]){
+ const rr=assess(clean,{openRisk:{...reviewReal,accountId:'a'},orderThemes});
+ const ai=rr.themes.find(x=>x.theme==='AI').day;
+ A.equal(ai.futureRisk,11000,'real RC6 themeBreakdown is sole source of planned tags');
+ A.equal(ai.combinedLoss,11000);A.equal(ai.combinedStatus,'hypothetical-exceeded');
+ A.equal(rr.account.day.futureRisk,11000);
+}
+console.log('PASS independent review regressions: contradictory coverage + RC6 source-of-truth themes');
+const explicitUnclassified=put(reviewState,snap(today,20000,{themeLosses:{'半導体':20000,'AI':20000,'未分類':1000},themesComplete:true}));
+A.equal(assess(explicitUnclassified,{openRisk:null}).themes.find(x=>x.theme==='AI').day.complete,false,'explicit unclassified loss is not erased by multitag overlap');
+const overlapHuge=put(reviewState,snap(today,Number.MAX_SAFE_INTEGER,{themeLosses:{'半導体':Number.MAX_SAFE_INTEGER,'AI':Number.MAX_SAFE_INTEGER}}));
+A.equal(assess(overlapHuge,{openRisk:null}).themes.find(x=>x.theme==='AI').day.realizedLoss,Number.MAX_SAFE_INTEGER,'coverage check does not overflow with valid overlapping tags');
+const unconfiguredTag=M.setLimits(M.empty(),ids,'a',{day:50000,week:100000,themes:{'半導体':{day:500,week:1000}}}).state;
+const actualTag=assess(put(unconfiguredTag,snap(today,0,{scope:'none'})),{openRisk:{...reviewReal,accountId:'a'},orderThemes:['半導体']});
+A.equal(actualTag.themes.find(x=>x.theme==='AI').day.futureRisk,11000,'actual tags displayed even if not in configured limits or stale duplicate list');
+for(const rows of [[...reviewReal.themeBreakdown,reviewReal.themeBreakdown[0]],[{name:'AI',risk:1001}],[{name:'未分類',risk:1000}]]){
+ const rr=assess(clean,{openRisk:{...reviewReal,accountId:'a',themeBreakdown:rows}});
+ A.equal(rr.themes.find(x=>x.theme==='AI').day.futureRisk,null);
+ A.equal(rr.account.day.futureRisk,11000);
+}
+console.log('PASS explicit unclassified, overflow-safe overlapping tags, configured/unconfigured actual tag visibility, malformed rows');

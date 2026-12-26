@@ -26,6 +26,15 @@ const PeriodLossCore=(()=>{
   const shift=(new Date(start+JST).getUTCDay()+6)%7,first=start-shift*DAY;
   return Array.from({length:shift+1},(_,i)=>dateJST(first+i*DAY));
  }
+ // Coverage sum is a necessary check only: overlapping tags can make it large
+ // without proving every underlying loss classified. The explicit confirmation
+ // remains required; known shortfall and explicit unclassified loss disprove it.
+ function themeShortfall(s){
+  if(!yen(s.loss)||!cleanRecord(s.themeLosses))return null;
+  let remaining=s.loss;
+  for(const [t,n] of Object.entries(s.themeLosses))if(t!=='未分類'&&yen(n))remaining=Math.max(0,remaining-n);
+  return Math.max(remaining,yen(s.themeLosses['未分類'])&&own(s.themeLosses,'未分類')?s.themeLosses['未分類']:0);
+ }
  function validateSnapshot(s,accountIds,now){
   const out=(valid,reason)=>({valid,reason});
   if(!cleanRecord(s)||!accountList(accountIds)||!accountIds.includes(s.accountId))return out(false,'口座IDを確認');
@@ -62,7 +71,7 @@ const PeriodLossCore=(()=>{
   const prev=own(snapshots,k)?snapshots[k]:null;
   if(prev&&record(prev)&&stamp(prev.observedAt)!==null&&stamp(prev.observedAt)>stamp(s.observedAt))return {valid:false,reason:'登録済みより古い確認時点には戻せません'};
   if(!prev&&Object.keys(snapshots).length>=10000)return {valid:false,reason:'期間記録が上限を超えています'};
-  const value={accountId:s.accountId,dateJST:s.dateJST,loss:s.loss,observedAt:s.observedAt,scope:s.scope,basis:s.basis,themesComplete:s.themesComplete,themeLosses:Object.fromEntries(Object.entries(s.themeLosses))};
+  const value={accountId:s.accountId,dateJST:s.dateJST,loss:s.loss,observedAt:s.observedAt,scope:s.scope,basis:s.basis,themesComplete:s.themesComplete&&themeShortfall(s)===0,themeLosses:Object.fromEntries(Object.entries(s.themeLosses))};
   return {valid:true,state:{...ledger,snapshots:{...snapshots,[k]:value}}};
  }
  function getDaily(ledger,accountIds,accountId,d,theme,now,requireObservedAt,duplicates){
@@ -84,11 +93,12 @@ const PeriodLossCore=(()=>{
   }
   let known=s.loss;
   if(theme!==null){
+   const unclassified=themeShortfall(s)>0,covered=s.themesComplete&&!unclassified;
    if(s.scope==='none')known=0;
    else if(own(s.themeLosses,theme))known=s.themeLosses[theme];
-   else if(s.themesComplete)known=0;
+   else if(covered)known=0;
    else known=null;
-   if(!s.themesComplete&&s.scope!=='none'){complete=false;reason='テーマ全件未確認';}
+   if(!covered&&s.scope!=='none'){complete=false;reason=unclassified?'テーマ未分類・全件未確認':'テーマ全件未確認';}
   }
   return {dateJST:d,known,complete,observedAt:s.observedAt,reason};
  }
@@ -117,10 +127,13 @@ const PeriodLossCore=(()=>{
   const r=input.openRisk;
   if(!record(r)||r.accountId!==input.accountId||r.complete!==true||input.positionsAfterRealizedConfirmed!==true||!amount(r.newRisk)||!amount(r.existingRisk))return null;
   if(theme===null)return boundedSum(r.existingRisk,r.newRisk);
-  if(!Array.isArray(input.orderThemes)||!input.orderThemes.every(tag)||(r.newRisk>0&&!input.orderThemes.length)||!Array.isArray(r.themeBreakdown))return null;
-  const matches=r.themeBreakdown.filter(t=>record(t)&&t.name===theme);
-  if(matches.length!==1||!amount(matches[0].risk)||matches[0].risk>r.existingRisk)return null;
-  return boundedSum(matches[0].risk,input.orderThemes.includes(theme)?r.newRisk:0);
+  // RC6 themeBreakdown is constructed from the proposed order's normalized
+  // theme set, each risk being the corresponding existing risk. A second
+  // caller-supplied orderThemes list can be stale and cannot subtract risk.
+  const rows=r.themeBreakdown;
+  if(!Array.isArray(rows)||!rows.length||rows.length>100||rows.some(t=>!record(t)||!tag(t.name)||t.name==='未分類'||!amount(t.risk)||t.risk>r.existingRisk)||new Set(rows.map(t=>t.name)).size!==rows.length)return null;
+  const row=rows.find(t=>t.name===theme);
+  return row?boundedSum(row.risk,r.newRisk):null;
  }
  function assess(input){
   if(!record(input)||!accountList(input.accountIds)||!input.accountIds.includes(input.accountId)||dateStart(dateJST(input.now))===null)return {valid:false,reason:'口座・時点未確認'};
@@ -132,7 +145,7 @@ const PeriodLossCore=(()=>{
    const future=getFuture(input,theme);
    return {day:period(list.slice(-1),lim.day,future),week:period(list,lim.week,future)};
   };
-  const orderTags=Array.isArray(input.orderThemes)?input.orderThemes.filter(tag):[];
+  const orderTags=Array.isArray(input.openRisk?.themeBreakdown)?input.openRisk.themeBreakdown.filter(t=>record(t)&&tag(t.name)).map(t=>t.name):[];
   const themeLimits=cleanRecord(limits.themes)?limits.themes:{};
   const themeNames=[...new Set([...Object.keys(themeLimits).filter(tag),...orderTags])];
   if(themeNames.length>100)return {valid:false,reason:'テーマ件数上限超過。期間予算未確認'};
