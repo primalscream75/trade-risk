@@ -365,6 +365,7 @@ async function scenario(engine,name,url,width=390){
   assert.equal(await page.locator('#importRows .importrow').count(),1,'synthetic file event does not replace manual draft');
   assert.match(await page.locator('#importInfo').innerText(),/一時停止中/);
   assert.equal(await page.evaluate(()=>typeof window.Tesseract),'undefined','no OCR dependency loaded');
+  assert.equal(await page.evaluate(()=>typeof SbiImageOcr),'undefined','paused image module not executed');
   await page.locator('#ocrText').fill('5803 現物 特定\n保有数量 200株\n取得単価 5,000円\n現在値 5,200円\n評価額 1,040,000円');
   await page.locator('#importParse').click();
   assert.equal(await page.locator('#importRows .importrow').count(),1,'local text still produces one reviewable candidate');

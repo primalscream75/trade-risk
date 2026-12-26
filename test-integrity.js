@@ -11,7 +11,9 @@ check(src.length>=14,'all app modules included');
 for(const s of src){check(!/^https?:/.test(s),'no remote app module '+s);check(fs.existsSync(path.join(__dirname,s)),'file exists '+s);check(service.includes("'./"+s+"'"),'PWA caches script '+s);}
 const cached=[...service.matchAll(/'\.\/([^']+)'/g)].map(m=>m[1]);
 for(const file of cached){check(fs.existsSync(path.join(__dirname,file)),'PWA listed file exists '+file);}
-check(src.indexOf('sbi-cash.js')<src.indexOf('sbi-image-ocr.js'),'cash parser loads before OCR');
+check(src.indexOf('sbi-cash.js')<src.indexOf('import.js'),'cash parser loads before manual/text importer');
+check(!src.includes('sbi-image-ocr.js')&&!service.includes("'./sbi-image-ocr.js'"),'paused image OCR implementation not loaded or precached');
+check(fs.existsSync('sbi-image-ocr.js'),'image OCR source retained for tests and eventual audited restoration');
 check(src.indexOf('portfolio.js')<src.indexOf('import.js'),'portfolio API initialized before import');
 check(src.indexOf('price-update-core.js')<src.indexOf('portfolio-core.js'),'quote provenance helper initialized before consumers');
 check(html.includes('name="quoteObservation"'),'explicit manual price observation input');
