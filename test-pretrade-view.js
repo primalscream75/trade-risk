@@ -37,3 +37,21 @@ ok(V.focus({...base,themeRisk:90000,themeBudget:100000},{valid:true,belowThresho
 ok(V.focus({...base,themeRisk:90000,themeBudget:100000},{valid:false},{loss:20000},'long').top.title.includes('損失予算超過'),'known gauge breach survives inconsistent flags');
 ok(V.focus({...base,themeRisk:null,themeBudget:100000},{valid:true},{loss:20000},'long').issues.some(x=>x.kind==='unknown'),'missing theme never treated as neutral');
 console.log('PASS '+n+' concise pretrade triage tests');
+
+// Manual event reminder is separate from numerical risk and tied to the
+// current order context and JST day, not an authoritative calendar.
+const eventNow=Date.parse('2026-12-26T14:59:00Z'),eventAt=eventNow-60000;
+const e=(status,account='a',code='1000',at=eventAt)=>({status,identity:V.eventIdentity(account,code),at});
+assert.equal(V.eventReview(null,'a','1000',eventNow).kind,'unknown');
+assert.equal(V.eventReview(e('scheduled'),'a','1000',eventNow).kind,'caution');
+assert.equal(V.eventReview(e('none-in-checked-scope'),'a','1000',eventNow).kind,'checked-scope');
+assert.match(V.eventReview(e('none-in-checked-scope'),'a','1000',eventNow).detail,/保証しません/);
+assert.equal(V.eventReview(e('none-in-checked-scope'),'b','1000',eventNow).kind,'unknown');
+assert.equal(V.eventReview(e('scheduled'),'a','2000',eventNow).kind,'unknown');
+assert.equal(V.eventReview(e('none-in-checked-scope'),'a','1000',eventNow+2*60000).kind,'unknown','JST day boundary');
+assert.equal(V.eventReview(e('scheduled','a','1000',eventNow+1),'a','1000',eventNow).kind,'unknown');
+assert.equal(V.eventReview(e('none-in-checked-scope','a',''),'a','',eventNow).kind,'unknown','no code cannot declare no events');
+assert.equal(V.eventReview(e('scheduled','',''),'','',eventNow).kind,'caution','known stated event not hidden even without code');
+assert.equal(V.eventReview(e('bad-status'),'a','1000',eventNow).kind,'unknown');
+assert.equal(V.eventReview(e('scheduled','a','1000',1e20),'a','1000',1e20).kind,'unknown');
+console.log('PASS manual event review context, JST date, unknown and independent caution');

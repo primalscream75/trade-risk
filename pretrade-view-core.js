@@ -54,6 +54,21 @@ const PretradeView=(()=>{
   if(account.kind==='caution'||theme.kind==='caution')issues.push({kind:'caution',title:'損失予算の残りが少ない',next:'追加建玉の余地を確認'});
   return {account,theme,gapAccount,gapTheme,issues,top:issues[0]||{kind:'neutral',title:'登録条件による参考試算',next:'証券会社の注文条件を確認'}};
  }
- return {summarize,metrics,gauge,comparison,focus};
+ // Session-only event reminder. It is a user's observation, never an
+ // authoritative event calendar or a substitute for the calculated budget.
+ function eventIdentity(account,code){
+  return JSON.stringify([String(account||''),String(code||'').normalize('NFKC').trim().toUpperCase()]);
+ }
+ function eventReview(record,account,code,now=Date.now()){
+  const unknown={kind:'unknown',summary:'決算・重要イベント：未確認',detail:'予定保有期間中の決算・重要予定を自分で確認してください。未確認は予定なしではありません。'};
+  if(!record||!['scheduled','none-in-checked-scope'].includes(record.status)||record.identity!==eventIdentity(account,code))return unknown;
+  const validTime=[now,record.at].every(t=>Number.isFinite(t)&&Math.abs(t)<8640000000000000-32400000)&&record.at<=now&&now-record.at<86400000;
+  if(!validTime||new Date(record.at+32400000).toISOString().slice(0,10)!==new Date(now+32400000).toISOString().slice(0,10))return unknown;
+  const normalized=String(code||'').normalize('NFKC').trim().toUpperCase(),hasCode=/^(?:\d{4}|\d{3}[A-Z])$/.test(normalized);
+  if(record.status==='scheduled')return {kind:'caution',summary:'決算・重要イベント：予定あり（本人申告）',detail:(hasCode?'':'銘柄コード未入力。')+'ギャップで撤退価格を超える損失も想定し、持越し条件と既存の急落仮定を確認してください。'};
+  if(!hasCode)return {...unknown,detail:'予定なしの記録には銘柄コードを指定してください。未確認のままです。'};
+  return {kind:'checked-scope',summary:'決算・重要イベント：確認範囲で予定なし',detail:'本人が予定保有期間について確認した範囲の申告のみです。予定の変更・未発表情報・ギャップ損失や発注安全性を保証しません。'};
+ }
+ return {summarize,metrics,gauge,comparison,focus,eventIdentity,eventReview};
 })();
 if(typeof module!=='undefined')module.exports=PretradeView;

@@ -7,6 +7,21 @@
  let inputStarted=null;
  let lastMeasured=null;
  let comparisonOpen=false;
+ let eventRecord=null;
+ const eventField=form.elements.namedItem('eventStatus');
+ function clearEventReview(){eventRecord=null;if(eventField)eventField.value='unknown';}
+ function renderEventReview(data){
+  const notice=PretradeView.eventReview(eventRecord,data.account,data.securityCode);
+  if(notice.kind==='unknown'&&eventRecord)clearEventReview();
+  const summary=byId('pretradeEventSummary'),detail=byId('pretradeEventNotice');
+  summary.textContent=notice.summary;summary.className=notice.kind==='caution'||notice.kind==='unknown'?'warn':'';
+  detail.textContent=notice.detail;detail.className=notice.kind==='caution'||notice.kind==='unknown'?'note warn':'note';
+ }
+ eventField?.addEventListener('change',()=>{
+  const status=eventField.value;
+  eventRecord=status==='unknown'?null:{status,identity:PretradeView.eventIdentity(form.elements.namedItem('account').value,form.elements.namedItem('securityCode').value),at:Date.now()};
+  calculate();
+ });
  const measured=byId('pretradeTimer');
  const stamp=()=>typeof performance!=='undefined'?performance.now():Date.now();
  function discardBrokerConfirmation(){
@@ -16,7 +31,7 @@
   if(basis)basis.value='unknown';
  }
  function newOrder(){
-  comparisonOpen=false;
+  clearEventReview();comparisonOpen=false;
   form.elements.namedItem('lossBudget').value='';
   for(const field of PretradeQuick.FOR_NEW_TRADE){
    const input=form.elements.namedItem(field);if(input)input.value='';
@@ -48,6 +63,7 @@
   const state=window.TradeRiskPortfolio?.snapshot?.();if(!state)return;
   out.replaceChildren();
   const data=Object.fromEntries(new FormData(form));
+  renderEventReview(data);
   byId('standaloneBudgetPanel').hidden=!!data.account;
   form.querySelector('.pretrade-verify').hidden=!data.account;
   syncPickers(data);
@@ -305,6 +321,7 @@
  refreshQuantities();
  form.elements.namedItem('account')?.addEventListener('change',()=>{
    // Never carry a proposed order into a different brokerage account.
+   clearEventReview();
    for(const name of PretradeQuick.FOR_NEW_TRADE){
     const field=form.elements.namedItem(name);if(field)field.value='';
    }
@@ -337,15 +354,15 @@
   const picks=[['qtyPick','qty'],['themePick','theme'],['directionPick','direction']];
   for(const [key,name] of picks){if(b.dataset[key]!==undefined){
    const field=form.elements.namedItem(name);
-   if(name==='direction'&&field.value!==b.dataset[key])form.elements.namedItem('stop').value='';
+   if(name==='direction'&&field.value!==b.dataset[key]){form.elements.namedItem('stop').value='';clearEventReview();}
    if(name==='theme'){const tags=ThemeCore.list(field.value),tag=b.dataset[key];field.value=(tags.includes(tag)?tags.filter(t=>t!==tag):[...tags,tag]).join('、');}else field.value=b.dataset[key];discardBrokerConfirmation();if(inputStarted===null)inputStarted=stamp();calculate();return;
   }}
  });
- form.elements.namedItem('direction')?.addEventListener('change',()=>{form.elements.namedItem('stop').value='';discardBrokerConfirmation();calculate();});
+ form.elements.namedItem('direction')?.addEventListener('change',()=>{clearEventReview();form.elements.namedItem('stop').value='';discardBrokerConfirmation();calculate();});
  byId('pretradeNewOrder')?.addEventListener('click',newOrder);
  form.addEventListener('input',ev=>{
-  if(['pretradeThemePicker','pretradeQtyPicker','pretradeAddTheme'].includes(ev.target?.id))return;
-  if(ev.target?.name==='securityCode'){for(const name of ['entry','qty','stop','theme','lossBudget'])form.elements.namedItem(name).value='';byId('pretradeThemePicker').value='';discardBrokerConfirmation();comparisonOpen=false;inputStarted=stamp();}
+  if(ev.target?.name==='eventStatus'||['pretradeThemePicker','pretradeQtyPicker','pretradeAddTheme'].includes(ev.target?.id))return;
+  if(ev.target?.name==='securityCode'){clearEventReview();for(const name of ['entry','qty','stop','theme','lossBudget'])form.elements.namedItem(name).value='';byId('pretradeThemePicker').value='';discardBrokerConfirmation();comparisonOpen=false;inputStarted=stamp();}
   if(ev.target?.name==='sbiDisplayedRate')form.elements.namedItem('sbiConfirmed').checked=false;
   if(['entry','qty','stop','theme','shock','collateralShock','gapRate'].includes(ev.target?.name))discardBrokerConfirmation();
   if(PretradeQuick.FOR_NEW_TRADE.includes(ev.target?.name)&&inputStarted===null)inputStarted=stamp();
