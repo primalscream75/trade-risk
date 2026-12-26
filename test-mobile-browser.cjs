@@ -150,6 +150,7 @@ async function scenario(engine,name,url,width=390){
   await countInput.fill('1');await principalInput.fill('500000');
   page.once('dialog',async dialog=>{assert.equal(dialog.type(),'confirm');await dialog.accept();});
   await recap.getByRole('button',{name:'件数・建代金を照合する'}).click();
+  await page.waitForFunction(()=>!document.querySelector('main').inert);
   const recorded=await page.evaluate(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).accounts[0].reconciliationEvidence);
   assert.equal(recorded.count,1,'SBI count evidence recorded only after matching confirmation');
   assert.equal(recorded.principal,500000,'SBI principal evidence recorded');
@@ -239,6 +240,7 @@ async function scenario(engine,name,url,width=390){
    await page.locator('#positionsList > .result').first().getByRole('button',{name:'編集',exact:true}).click();
    for(const [key,value] of Object.entries(updates))await page.locator('#positionForm [name="'+key+'"]').fill(value);
    await page.locator('#positionForm button.primary').click();
+   await page.waitForFunction(()=>!document.querySelector('main').inert);
    return page.evaluate(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).positions.find(p=>p.account==='husband'));
   };
   const quoteOrder=async()=>{
@@ -279,13 +281,15 @@ async function scenario(engine,name,url,width=390){
   await page.locator('#bulkPriceTime').fill(bulkTime);
   page.once('dialog',async d=>d.accept());
   await page.locator('#bulkPriceSave').click();
+  await page.waitForFunction(()=>!document.querySelector('main').inert);
   const bulk=await page.evaluate(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).positions.find(p=>p.account==='husband'));
   assert.equal(bulk.current,5160,'confirmed bulk quote writes price');
   assert.equal(bulk.quoteSource,'manual-confirmation','confirmed bulk price uses independent provenance');
   assert.ok(bulk.quoteObservedAt>confirmed.quoteObservedAt,'bulk observation time advances separately');
   // Exercise the real import event handler with synthetic OCR output, not real images.
   page.once('dialog',async d=>d.accept());
-  await page.evaluate(()=>document.dispatchEvent(new CustomEvent('trade-risk-import',{detail:{positions:[{account:'husband',code:'5803',name:'銘柄A',kind:'cash',entry:5000,current:5170,qty:100,theme:'半導体'}]}})));
+  const importedResult=await page.evaluate(()=>TradeRiskPortfolio.importPositions([{account:'husband',code:'5803',name:'銘柄A',kind:'cash',entry:5000,current:5170,qty:100,theme:'半導体'}]));
+  assert.equal(importedResult.valid,true,'OCR save awaited successful persistence');
   const imported=await page.evaluate(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).positions.find(p=>p.account==='husband'));
   assert.equal(imported.current,5170,'synthetic OCR import updates matching holding');
   assert.equal(imported.quoteSource,null,'OCR import cannot establish quote provenance');

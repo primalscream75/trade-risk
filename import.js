@@ -121,7 +121,7 @@ async function recognize(){
 $('importScan').onclick=recognize;
 $('importParse').onclick=()=>{let raw=$('ocrText').value;state.draft=parseAll([{name:'貼り付けテキスト',text:raw,view:SbiCash.detect(raw)?'cash':SbiParser.classify(raw),account:$('importAccount').value}]);let m=ImportCore.parseMargin(raw);state.marginByAccount={};if(Object.values(m).some(v=>v!==null))state.marginByAccount[$('importAccount').value]=m;show();p(state.draft.length ? '銘柄の未確定候補を表示しました。すべて確認してから保存してください。'+state.parseWarnings.join(' / ') : '安全に識別できる銘柄がありません。誤ったコードは表示せず、手動追加を利用してください。');};
 $('importAddRow').onclick=()=>{state.draft.push(makeDraft('','手動追加',$('importAccount').value));show();};
-$('importSave').onclick=()=>{
+$('importSave').onclick=async()=>{
  if(!state.draft.length){p('登録候補がありません。');return;}
  const valid=state.accountList.map(a=>a.id);
  const errors=[...BatchCore.checkDrafts(state.draft,valid),...state.draft.flatMap((x,i)=>[
@@ -136,8 +136,8 @@ $('importSave').onclick=()=>{
  const detail=[...accountCounts].map(([id,count])=>`${state.accountList.find(a=>a.id===id)?.name||'?'} ${count}件`).join(' / ');
  if(!confirm(`口座別に登録します：${detail}。画像と口座が正しいことを確認しましたか？`))return;
  // Portfolio importer is the single owner of persistence and conflict detection.
- document.dispatchEvent(new CustomEvent('trade-risk-import',{detail:{positions:state.draft.map(x=>({...x}))}}));
- p('口座別の保存処理を実行しました。保留・重複がある場合は保存結果の警告を確認してください。');
+ const result=await window.TradeRiskPortfolio.importPositions(state.draft.map(x=>({...x})));
+ p(result.valid?'保存済み：新規'+result.inserted+'件、更新'+result.updated+'件、保留'+result.skipped+'件。':'保存していません：'+result.reason);
 };
 window.TradeRiskImport={updateAccounts(accounts){state.accountList=accounts.map(a=>({...a}));let s=$('importAccount'),old=s.value;s.replaceChildren();for(let a of accounts){let o=document.createElement('option');o.value=a.id;o.textContent=a.name;s.append(o);}if(accounts.some(a=>a.id===old))s.value=old;renderAssignments();}};
 if(window.TradeRiskPortfolio)window.TradeRiskImport.updateAccounts(window.TradeRiskPortfolio.accounts());

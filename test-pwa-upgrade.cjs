@@ -12,6 +12,7 @@ for(const f of files){
  old.set(f,cp.execFileSync('git',['show',base+':'+f],{cwd:root}));
  newFiles.set(f,fs.readFileSync(path.join(root,f)));
 }
+for(const f of fs.readdirSync(root))if(/\.(html|js|json|png)$/.test(f)&&!newFiles.has(f))newFiles.set(f,fs.readFileSync(path.join(root,f)));
 const shell=newFiles.get('sw.js').toString();
 const targetCache=shell.match(/CACHE='([^']+)'/)[1];
 const targetVersion=newFiles.get('index.html').toString().match(/TRADE RISK MANAGER \/ ([0-9.]+-rc[0-9]+)/)[1];

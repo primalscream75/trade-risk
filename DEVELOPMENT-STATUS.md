@@ -100,3 +100,12 @@ RC4ローカル確認：28 Node回帰ファイル（共通信用照合の追加�
 基準コードcommit 448556e1e7e65b2da2521f621e70fccfc6c78c3f を保全。別担当の独立再レビューでは12合成ケース・6判定面とChromium390実操作の4口座保持／端末保存不変を確認し、RC4指摘の共通判定は合格。公開mainについては同ロジックの読取確認のみ、公開mainの実ブラウザは未検証。
 RC4 [CI 51914795444](https://github.com/primalscream75/trade-risk/actions/runs/51914795444) verify/mobile_smoke両成功。検証専用ブランチci/verify-rc4-448556との差分はverify.ymlのpush対象1行のみ。Chromium390/WebKit390/Chromium320/WebKit320と旧1.33.0→RC4 PWAの38ファイルSHA、503失敗保持、復旧、保存保持、オフライン判定がログ上全合格。RC3同一条件の比較用CIは51914313489。
 RC5の複数タブ旧メモリ保存による消失・復元/全消去後の復活リスクは独立した公開ブロッカー。安全対策proofは別ブランチ development/rc5-storage-prototype (1574acd35d1827337982b4c16137203287be6e5d)、未統合。正式版/公開main/Pagesは変更しない。WebKit模擬CIは実iPhone・実SBIデータでの受入ではない。
+
+## RC5統合試作（別枝のみ、採用保留）
+RC4基準は448556e1e7e65b2da2521f621e70fccfc6c78c3f、独立結果とCI記録のdocs-only後も保持。RC4で実ブラウザ同一origin 2タブ、A合成追加→B古い撤退値編集→Aの建玉消失を再現し、test-two-tab-storage.cjsのEXPECT_BUG=1入口を保存。
+実装試作: 共通StorageGuard/GuardedStorageで初期raw/revisionスナップショットとWeb Locks、設定・ポートフォリオ別の競合検知、保存直前判定、読戻し/rollback、ABA対策。保存レイヤは非対応ブラウザの書込を拒否。portfolio.js全8保存（照合、口座削除、建玉削除、口座フォーム、建玉フォーム、保証金フォーム、OCR、一括価格）はawait→成功後だけ反映。失敗時はコミット済み状態に戻す。OCR実保存APIの結果はimport.jsがawait。設定入力保存と基本設定消去をguard経由（起動renderの自動setItemを停止）。BackupCore.prepareの同じ復元失効処理で設定と建玉を共通ロック下に保存し、成功のみreload。別タブのポートフォリオ変更時は警告・古い結果画面を非表示・明示再読み込み。保存中の操作は抑止。
+- 合成Node: 全29ファイルと構文・既存回帰、共通storage guard proof合格。
+- RC4の実2タブ欠陥を再現（EXPECT_BUG=1）。RC5統合draftは実Chrome同一origin 2タブの逐次競合、警告/旧画面非表示、再読込編集、全消去後旧タブ拒否、バックアップ復元後旧タブ拒否を合格。
+- 既存回帰の非同期保存結果待ちを追加。Chromium390実操作の既存全経路も合格。実2タブ同時保存の追加assert、WebKit・320・PWA更新40ファイル・実iPhone・独立審査は未確認。CIには2タブChromium/WebKit試験を追加予定の試作。既存テストは弱めない。
+- 注意: 基本設定の競合時は保存を停止し、別タブのポートフォリオ競合は古い計算を隠す。Web Locksを使わない旧版タブの書込は保証しない。RC5は公開しない。
+- 再開: test-two-tab-storage.cjs（環境変数ENGINE=webkit可、旧版再現はAPP_ROOT=RC4ディレクトリ EXPECT_BUG=1）→test-mobile-browser.cjs全4組→test-pwa-upgrade.cjs新規40資産→ロック非対応時の保存拒否・バックアップexport整合・同時書込・復元/全消去の競合を独立審査。旧版を変更しない。S日週損失予算はこの安全性ゲート後。

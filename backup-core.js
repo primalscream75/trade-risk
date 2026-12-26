@@ -33,13 +33,15 @@ const BackupCore=(()=>{
   const obj={format:'trade-risk-backup',version:1,exportedAt:new Date().toISOString(),portfolio:portfolio||{accounts:[],positions:[]},settings:settings??null};
   check(obj);return obj;
  }
- function restore(storage,s){
+ function prepare(s){
   check(s);
-  const before=new Map([[PORTFOLIO_KEY,storage.getItem(PORTFOLIO_KEY)],[SETTINGS_KEY,storage.getItem(SETTINGS_KEY)]]);
-  const apply=(key,value)=>value===null?storage.removeItem(key):storage.setItem(key,value);
-  // Restored broker evidence is historical, not a current verification.
   const restored={...s.portfolio,accounts:s.portfolio.accounts.map(a=>({...a,reconciledAt:null,reconciliationEvidence:null,marginUpdatedAt:null})),positions:s.portfolio.positions.map(p=>({...p,updatedAt:null,quoteObservedAt:null,quoteSource:null}))};
-  const afterPortfolio=JSON.stringify(restored),afterSettings=s.settings===null||s.settings===undefined?null:JSON.stringify(s.settings);
+  return {[PORTFOLIO_KEY]:JSON.stringify(restored),[SETTINGS_KEY]:s.settings===null||s.settings===undefined?null:JSON.stringify(s.settings)};
+ }
+ function restore(storage,s){
+  const changes=prepare(s),before=new Map([[PORTFOLIO_KEY,storage.getItem(PORTFOLIO_KEY)],[SETTINGS_KEY,storage.getItem(SETTINGS_KEY)]]);
+  const apply=(key,value)=>value===null?storage.removeItem(key):storage.setItem(key,value);
+  const afterPortfolio=changes[PORTFOLIO_KEY],afterSettings=changes[SETTINGS_KEY];
   try{
    apply(PORTFOLIO_KEY,afterPortfolio);
    // null means no settings in the backup. Do not keep stale settings.
@@ -53,6 +55,6 @@ const BackupCore=(()=>{
   }
   return {accounts:s.portfolio.accounts.length,positions:s.portfolio.positions.length};
  }
- return {PORTFOLIO_KEY,SETTINGS_KEY,check,make,restore};
+ return {PORTFOLIO_KEY,SETTINGS_KEY,check,make,prepare,restore};
 })();
 if(typeof module!=='undefined')module.exports=BackupCore;
