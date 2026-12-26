@@ -15,6 +15,12 @@ check(src.indexOf('sbi-cash.js')<src.indexOf('sbi-image-ocr.js'),'cash parser lo
 check(src.indexOf('portfolio.js')<src.indexOf('import.js'),'portfolio API initialized before import');
 check(src.indexOf('price-update-core.js')<src.indexOf('portfolio-core.js'),'quote provenance helper initialized before consumers');
 check(html.includes('name="quoteObservation"'),'explicit manual price observation input');
+const pausedOCR=fs.readFileSync('import.js','utf8');
+check(/<input id="importFiles"[^>]* disabled>/.test(html)&&/<button[^>]*id="importScan" disabled>/.test(html),'image OCR inputs disabled in initial HTML');
+check(!/https?:\/\/|createWorker\(|loadOCR\(|SbiImageOcr\.parseFile\(/.test(pausedOCR),'paused import handler has no external code or image worker path');
+check(pausedOCR.includes("$('importScan').onclick=()=>p(OCR_PAUSED)"),'programmatic OCR click remains blocked');
+check(pausedOCR.includes("$('importParse').onclick")&&pausedOCR.includes("$('importAddRow').onclick")&&pausedOCR.includes('BatchCore.checkDrafts'),'local text/manual candidate and validation retained');
+
 check(fs.readFileSync('app.js','utf8').includes("!['importFiles','backupFile','dashboardStopDistance'].includes(e.id)"),'temporary stop distance excluded from generic settings hydration and persistence');
 check(html.includes('id="qualityReport"'),'quality report panel exists');
 check(service.includes("CACHE='trade-risk-v"+version.slice(1,4).join('')+'rc'+version[4]+"'"),'PWA cache version agrees with UI');

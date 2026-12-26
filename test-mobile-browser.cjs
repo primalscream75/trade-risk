@@ -348,6 +348,29 @@ async function scenario(engine,name,url,width=390){
   assert.equal(bulk.current,5160,'confirmed bulk quote writes price');
   assert.equal(bulk.quoteSource,'manual-confirmation','confirmed bulk price uses independent provenance');
   assert.ok(bulk.quoteObservedAt>confirmed.quoteObservedAt,'bulk observation time advances separately');
+  // Candidate intentionally blocks the old remote OCR loader until an offline
+  // audited bundle exists. Local text and manual draft routes still work.
+  const outsideRequests=[];const trackRequest=r=>{if(!r.url().startsWith(url))outsideRequests.push(r.url());};page.on('request',trackRequest);
+  await page.locator('[data-tab="import"]').click();
+  assert.equal(await page.locator('#importFiles').isDisabled(),true);
+  assert.equal(await page.locator('#importScan').isDisabled(),true);
+  await page.locator('#importAccount').selectOption('husband');
+  await page.locator('#importAddRow').click();
+  assert.equal(await page.locator('#importRows .importrow').count(),1,'manual candidate available while OCR paused');
+  await page.evaluate(()=>{
+   const f=document.querySelector('#importFiles'),transfer=new DataTransfer();
+   transfer.items.add(new File(['synthetic only'],'synthetic.png',{type:'image/png'}));f.files=transfer.files;
+   f.dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#importScan').dispatchEvent(new Event('click',{bubbles:true}));
+  });
+  assert.equal(await page.locator('#importRows .importrow').count(),1,'synthetic file event does not replace manual draft');
+  assert.match(await page.locator('#importInfo').innerText(),/一時停止中/);
+  assert.equal(await page.evaluate(()=>typeof window.Tesseract),'undefined','no OCR dependency loaded');
+  await page.locator('#ocrText').fill('5803 現物 特定\n保有数量 200株\n取得単価 5,000円\n現在値 5,200円\n評価額 1,040,000円');
+  await page.locator('#importParse').click();
+  assert.equal(await page.locator('#importRows .importrow').count(),1,'local text still produces one reviewable candidate');
+  assert.match(await page.locator('#importRows').innerText(),/5803/);
+  assert.deepEqual(outsideRequests,[],'paused image route and text parser make no external request');
+  page.off('request',trackRequest);
   // Exercise the real import event handler with synthetic OCR output, not real images.
   page.once('dialog',async d=>d.accept());
   const importedResult=await page.evaluate(()=>TradeRiskPortfolio.importPositions([{account:'husband',code:'5803',name:'銘柄A',kind:'cash',entry:5000,current:5170,qty:100,theme:'半導体'}]));

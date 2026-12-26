@@ -14,7 +14,7 @@
   root.append(overview);
   root.append(node('p','この表示は端末に保存した情報の確認です。最新のSBI残高や安全性は保証しません。','note'));
   if(!result.accountCount){
-   const msg=node('p','まず口座を登録してください。続いてSBI画像から建玉を取り込めます。','note');root.append(msg);
+   const msg=node('p','まず口座を登録し、SBIの明細を目視して手入力または端末内の文字を貼り付けてください。','note');root.append(msg);
   }
   if(!result.issues.length)issues.append(node('p','登録データの形式チェックでは問題が見つかりませんでした。ただし実際の保有・追証状況は未確認です。','note'));
   for(const x of result.issues){
