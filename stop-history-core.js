@@ -41,12 +41,26 @@ const StopHistory=(()=>{
   if(e.before.status==='absent'||e.after.status==='absent')return false;
   return classify(e.before,e.after,e.identity.kind)===e.type&&e.type!==null;
  }
- function validate(h){
-  if(!clean(h)||h.schemaVersion!==VERSION||!integer(h.nextSeq)||!Array.isArray(h.events)||h.events.length>MAX)return false;
+ const identityKey=i=>JSON.stringify([i.accountId,i.positionId,i.security,i.kind,i.lotKey]);
+ function inspect(h){
+  if(!clean(h)||h.schemaVersion!==VERSION||!integer(h.nextSeq)||!Array.isArray(h.events)||h.events.length>MAX)return null;
   let previousSeq=0,previousTime=-Infinity;
-  for(const ev of h.events){if(!validEvent(ev)||ev.seq<=previousSeq||stamp(ev.at)<previousTime)return false;previousSeq=ev.seq;previousTime=stamp(ev.at);}
-  return h.nextSeq>previousSeq;
+  const tails=new Map(),active=new Map();
+  for(const ev of h.events){
+   if(!validEvent(ev)||ev.seq<=previousSeq||stamp(ev.at)<previousTime)return null;
+   const k=identityKey(ev.identity),pid=ev.identity.positionId,tail=tails.get(k),other=active.get(pid);
+   // First event may start at a legacy registered value, but later events
+   // for that identity must chain exactly. A reused ID must end old identity.
+   if(tail&&!equivalent(tail.after,ev.before))return null;
+   if(other!==undefined&&other!==k&&(ev.before.status!=='absent'||ev.after.status!=='absent'))return null;
+   if(tail&&tail.after.status!=='absent'&&other!==k)return null;
+   if(ev.after.status==='absent'){if(other===k)active.delete(pid);}
+   else active.set(pid,k);
+   tails.set(k,ev);previousSeq=ev.seq;previousTime=stamp(ev.at);
+  }
+  return h.nextSeq>previousSeq?{tails,active}:null;
  }
+ function validate(h){return !!inspect(h);}
  function viewState(state){
   if(!clean(state)||!Array.isArray(state.accounts)||!Array.isArray(state.positions)||state.accounts.length>100||state.positions.length>10000)return null;
   const accounts=new Set();
@@ -55,12 +69,28 @@ const StopHistory=(()=>{
   for(const p of state.positions){const i=identity(p);if(!i||!accounts.has(i.accountId)||positions.has(i.positionId))return null;positions.set(i.positionId,{identity:i,stop:stop(p.stop)});}
   return {accounts,positions};
  }
+ function matchState(history,view){
+  if(!view)return fail('現在の登録明細/口座形式を確認');
+  const checked=inspect(history);if(!checked)return fail('既存撤退履歴が不連続または形式不正。元データを保全してください');
+  if(history.events.some(e=>!view.accounts.has(e.identity.accountId)))return fail('履歴と口座の対応を確認');
+  for(const [k,last] of checked.tails){
+   const row=view.positions.get(last.identity.positionId);
+   const same=row&&identityKey(row.identity)===k;
+   if(last.after.status==='absent'){if(same)return fail('終了済みの登録明細が再開記録なく存在します。元データを保全してください');}
+   else if(!same||!equivalent(last.after,row.stop))return fail('撤退履歴の最新値と現在の登録明細が不一致です。元データを保全してください');
+  }
+  return {valid:true,checked};
+ }
+ function validateAgainst(history,state){
+  const result=matchState(history,viewState(state));
+  return result.valid?{valid:true}:result;
+ }
  function plan(input){
   if(!clean(input))return fail('変更前後の登録データを確認');
   const before=viewState(input.previous),after=viewState(input.next),at=iso(input.now),history=input.history===undefined?empty():input.history;
   if(!before||!after||!at)return fail('口座・登録明細ID・変更時刻の不正または重複');
-  if(!validate(history))return fail('既存撤退履歴の形式不正。履歴を保全してください');
-  if(history.events.some(e=>!before.accounts.has(e.identity.accountId)))return fail('履歴と口座の対応を確認');
+  const prior=matchState(history,before);if(!prior.valid)return prior;
+  const tracked=new Set(history.events.map(e=>e.identity.positionId));
   const last=history.events.at(-1);if(last&&stamp(last.at)>input.now)return fail('前回より古い記録時刻。端末時計を確認してください');
   const purgedAccountIds=[...before.accounts].filter(x=>!after.accounts.has(x));
   const purged=new Set(purgedAccountIds);
@@ -71,25 +101,27 @@ const StopHistory=(()=>{
   }
   for(const [pid,old] of before.positions){
    const next=after.positions.get(pid);
-   if(!next){if(!purged.has(old.identity.accountId)&&old.stop.status!=='unset')add('record-removed',old.identity,old.stop,absent());continue;}
+   if(!next){if(!purged.has(old.identity.accountId)&&(old.stop.status!=='unset'||tracked.has(pid)))add('record-removed',old.identity,old.stop,absent());continue;}
    if(!sameIdentity(old.identity,next.identity)){
-    if(!purged.has(old.identity.accountId)&&old.stop.status!=='unset')add('identity-ended',old.identity,old.stop,absent());
-    if(next.stop.status!=='unset')add('identity-started',next.identity,absent(),next.stop);
+    if(!purged.has(old.identity.accountId)&&(old.stop.status!=='unset'||tracked.has(pid)))add('identity-ended',old.identity,old.stop,absent());
+    if(next.stop.status!=='unset'||tracked.has(pid))add('identity-started',next.identity,absent(),next.stop);
     continue;
    }
    const type=classify(old.stop,next.stop,next.identity.kind);
    if(type)add(type,next.identity,old.stop,next.stop);
   }
-  for(const [pid,next] of after.positions)if(!before.positions.has(pid)&&next.stop.status!=='unset')add('registered',next.identity,absent(),next.stop);
+  for(const [pid,next] of after.positions)if(!before.positions.has(pid)&&(next.stop.status!=='unset'||tracked.has(pid)))add('registered',next.identity,absent(),next.stop);
   if(events.length+added.length>MAX||!integer(seq))return fail('撤退履歴の上限です。履歴保全後に操作してください');
   const state={schemaVersion:VERSION,nextSeq:seq,events:[...events,...added]};
-  if(!validate(state))return fail('撤退履歴を確定できません。元データを保全してください');
+  const final=matchState(state,after);if(!final.valid)return final;
   return {valid:true,state,added:added.map(cloneEvent),purgedAccountIds,notice:'アプリ登録上の変更履歴です。証券会社の逆指値・発注・決済を確認するものではありません。'};
  }
- function list(history,accounts,accountId){
-  if(!validate(history)||!Array.isArray(accounts)||accounts.some(a=>!clean(a)||!id(a.id))||new Set(accounts.map(a=>a.id)).size!==accounts.length||!accounts.some(a=>a.id===accountId)||history.events.some(e=>!accounts.some(a=>a.id===e.identity.accountId)))return fail('履歴・選択口座未確認');
+ function list(history,state,accountId){
+  const view=viewState(state),matched=matchState(history,view);
+  if(!matched.valid)return matched;
+  if(!view.accounts.has(accountId))return fail('選択口座未確認');
   const events=history.events.filter(e=>e.identity.accountId===accountId).map(cloneEvent);
   return {valid:true,accountId,events,notice:'アプリで記録した範囲に限ります。以前の履歴が存在しないことを保証しません。'};
  }
- return {empty,validate,plan,list};
+ return {empty,validate,validateAgainst,plan,list};
 })();if(typeof module!=='undefined')module.exports=StopHistory;
