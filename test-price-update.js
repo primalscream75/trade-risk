@@ -18,3 +18,18 @@ A.deepEqual(P.symbols([{account:'a',code:'5803'},{account:'a',name:'銘柄 [5803
 
 A.equal(P.plan(positions,'one',[{id:'a',price:true}],t,now).valid,false);
 A.equal(P.plan(positions,'one',[{id:'a',price:null}],t,now).valid,false);
+
+// Partial lists remain partial, by selected account and actual registered
+// positions (not by number of distinct symbols or pasted rows).
+const multi=[{id:'p1',account:'a',code:'5803',current:120,quoteObservedAt:'2026-11-29T08:00:00.000Z',quoteSource:'manual-confirmation'},
+ {id:'p2',account:'a',code:'5803',current:120},{id:'p3',account:'a',code:'7011',current:200},
+ {id:'p4',account:'a',name:'銘柄コードなし',current:300},{id:'p5',account:'b',code:'5803',current:400}];
+const before=JSON.stringify(multi),partial=P.parseQuotes('5803,130\n9999,200',multi,'a');
+A.deepEqual(partial.coverage,{total:4,updated:2,omitted:2});
+A.deepEqual(partial.unmatched,['9999']);
+const manualPartial=P.plan(multi,'a',partial.rows,t,now);
+A.deepEqual(manualPartial.coverage,partial.coverage);
+A.deepEqual(manualPartial.updates.map(x=>x.id),['p1','p2']);
+A.equal(JSON.stringify(multi),before,'partial plan must not change original prices or timestamps');
+A.deepEqual(P.plan(multi,'a',[{id:'p4',price:310}],t,now).coverage,{total:4,updated:1,omitted:3});
+console.log('PASS partial quote coverage and unchanged omitted observations');

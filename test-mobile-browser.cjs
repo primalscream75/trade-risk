@@ -279,6 +279,17 @@ async function scenario(engine,name,url,width=390){
   await page.locator('#bulkPriceRows [data-price-id="h1"]').fill('5160');
   const bulkTime=await page.evaluate(()=>{const d=new Date(Date.now()-60000);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);});
   await page.locator('#bulkPriceTime').fill(bulkTime);
+  // A newly pasted list is a distinct price observation; even the previous
+  // entered time must not be silently reused.
+  await page.locator('#bulkPricePanel details > summary').click();
+  await page.locator('#bulkPricePaste').fill('5803,5160');
+  const beforePaste=await page.evaluate(()=>localStorage.getItem('trade-risk-portfolio-v1'));
+  await page.locator('#bulkPriceFill').click();
+  assert.equal(await page.locator('#bulkPriceTime').inputValue(),'','new pasted list clears previous quote time');
+  assert.match(await page.locator('#bulkPriceInfo').innerText(),/未入力[0-9]+件/);
+  await page.locator('#bulkPriceSave').click();
+  assert.equal(await page.evaluate(()=>localStorage.getItem('trade-risk-portfolio-v1')),beforePaste,'list without its own time cannot save');
+  await page.locator('#bulkPriceTime').fill(bulkTime);
   page.once('dialog',async d=>d.accept());
   await page.locator('#bulkPriceSave').click();
   await page.waitForFunction(()=>!document.querySelector('main').inert);
