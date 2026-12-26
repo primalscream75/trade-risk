@@ -18,7 +18,7 @@ const importRow=(page,code='2000')=>page.evaluate(async c=>{const row={account:'
  const p=await context.newPage(),q=await context.newPage();const errors=[];for(const page of [p,q]){page.on('dialog',d=>d.accept());page.on('pageerror',e=>errors.push(e.message));}
  await p.goto(url,{waitUntil:'load'});
  const now=new Date().toISOString(),fixture={accounts:[{id:'a',name:'合成口座',equity:1000000,limit:5,themeLimit:5}],positions:[{id:'p1',account:'a',kind:'cash',code:'1000',name:'検証1000 [1000]',entry:1000,current:1100,qty:100,stop:950,theme:'検証',updatedAt:now,quoteObservedAt:now,quoteSource:'manual-confirmation'}]};
- await p.evaluate(({key,fixture})=>localStorage.setItem(key,JSON.stringify(fixture)),{key,fixture});
+ await p.waitForFunction(()=>!document.querySelector('main').inert);A.equal(await p.evaluate(async({key,fixture})=>(await GuardedStorage.write({[key]:JSON.stringify(fixture)})).valid,{key,fixture}),true,'fixture setup uses committed storage');
  await p.reload({waitUntil:'load'});await q.goto(url,{waitUntil:'load'});
  await q.locator('[data-tab="portfolio"]').click();await q.locator('#positionsList > .result').first().getByRole('button',{name:'編集',exact:true}).click();await q.locator('#positionForm [name="stop"]').fill('960');
  const added=await importRow(p);A.equal(added.valid,true);await p.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).positions.length===2,key);const afterAdd=await raw(p);
@@ -67,7 +67,15 @@ const importRow=(page,code='2000')=>page.evaluate(async c=>{const row={account:'
  A.deepEqual(await winner.evaluate(()=>TradeRiskPortfolio.snapshot()),JSON.parse(before[0]),'failed write restored committed in-memory snapshot');
  A.equal(await winner.locator('main').isVisible(),true,'ordinary rollback is recoverable');
  const retry=await importRow(winner,'7000');A.equal(retry.valid,true,'retry after successful rollback can save');
- const saved=await exact(winner);
+ let saved=await exact(winner);
+ // Fail after localStorage is committed, before the IDB visibility fence
+ // can commit. Both raw keys and revisions, plus committed UI, must roll back.
+ await winner.evaluate(()=>{const orig=IDBObjectStore.prototype.put;let once=true;IDBObjectStore.prototype.put=function(...args){const req=orig.apply(this,args);if(once&&this.name==='commit'){once=false;this.transaction.abort();IDBObjectStore.prototype.put=orig;}return req;};});
+ const fenceFailure=await importRow(winner,'7100');A.equal(fenceFailure.valid,false,'IDB visibility fence failure cannot report saved');
+ A.deepEqual(await exact(winner),saved,'IDB fence abort restores raw keys and revisions');
+ A.deepEqual(await winner.evaluate(()=>TradeRiskPortfolio.snapshot()),JSON.parse(saved[0]),'IDB fence abort restores committed memory');
+ A.equal((await importRow(winner,'7100')).valid,true,'retry after fence rollback succeeds');
+ saved=await exact(winner);
  // Restoration writes both keys atomically with rollback; inject failure on second raw key.
  const rollbackBackup=await winner.evaluate(f=>JSON.stringify(BackupCore.make(f,{assets:'789000'})),fixture);
  await winner.evaluate(()=>{const original=Storage.prototype.setItem;let once=true;Storage.prototype.setItem=function(k,v){if(once&&k==='trade-risk-v01'){once=false;throw new Error('synthetic restore failure');}return original.call(this,k,v);};});
@@ -103,12 +111,20 @@ const importRow=(page,code='2000')=>page.evaluate(async c=>{const row={account:'
  await hold(reader);
  const writeFirst=clickReload(writer,'#backupImport');
  if(!await waitQueued(reader,1)){await release(reader);throw Error('restore did not queue under lock');}
+ // Force a renderer-local settings visibility delay after restore. The committed
+ // fence must prevent a mixed pair without weakening the exact assertion.
+ await reader.evaluate(()=>{const read=Storage.prototype.getItem;let lag=8;window.__lagCount=0;Storage.prototype.getItem=function(k){if(k==='trade-risk-v01'&&lag>0){lag--;window.__lagCount++;return null;}return read.call(this,k);};});
  const downloadAfter=reader.waitForEvent('download');const readSecond=reader.locator('#backupExport').click();
  if(!await waitQueued(reader,2)){await release(reader);throw Error('export did not queue behind restore');}
  await release(reader);await Promise.all([writeFirst,readSecond]);
  const afterRestore=await exact(writer),restoredExport=await documentFromDownload(downloadAfter);
  A.deepEqual(restoredExport.portfolio,JSON.parse(afterRestore[0]),'export ordered after restore reads exact new portfolio');
  A.deepEqual(restoredExport.settings,JSON.parse(afterRestore[1]),'export ordered after restore reads exact new settings');
+ A.equal(await reader.evaluate(()=>window.__lagCount),8,'forced stale renderer read was exercised');
+ // Permanently stale reader cannot export a mixed pair; fail closed instead.
+ await reader.evaluate(async()=>{const old=Storage.prototype.getItem;Storage.prototype.getItem=function(k){return k==='trade-risk-v01'?null:old.call(this,k);};try{await document.querySelector('#backupExport').onclick();}finally{Storage.prototype.getItem=old;}});
+ A.match(await reader.locator('#backupStatus').textContent(),/バックアップできません/);
+
  await prepareTabs();const beforeDelete=await exact(writer);
  await writer.locator('#backupDeleteAll').evaluate(b=>b.closest('details').open=true);
  await hold(reader);
@@ -138,5 +154,12 @@ const importRow=(page,code='2000')=>page.evaluate(async c=>{const row={account:'
  const readOnlySnapshot=await ro.evaluate(()=>GuardedStorage.readConsistent());
  A.equal(readOnlySnapshot.valid,true);A.equal(readOnlySnapshot.coherent,false,'no-lock backup snapshot never promises atomic consistency');
  await readOnly.close();
+ // Losing the IDB fence after a successful fenced write is not a fresh legacy migration.
+ await writer.evaluate(()=>new Promise((resolve,reject)=>{const req=indexedDB.open('trade-risk-storage-fence-v1',1);req.onsuccess=()=>{const db=req.result,tx=db.transaction('commit','readwrite');tx.objectStore('commit').delete('pair');tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>reject(tx.error);};req.onerror=()=>reject(req.error);}));
+ const lastRaw=await exact(writer);
+ A.equal(await writer.evaluate(async()=> (await GuardedStorage.readConsistent()).valid),false,'lost fence cannot export as coherent');
+ await writer.reload({waitUntil:'load'});await writer.locator('#storageConflict').waitFor({state:'visible'});
+ A.equal(await writer.locator('main').isVisible(),false,'lost fence cannot silently migrate existing protected data');
+ A.deepEqual(await exact(writer),lastRaw,'lost fence does not overwrite data');
  A.deepEqual(errors,[]);console.log('PASS two live tabs: old data prevented, reload edit, clear/restore stale tabs blocked, concurrent write serialized, rollback, serialized backup-export races and no-lock read-only');
  }finally{if(browser)await browser.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1});

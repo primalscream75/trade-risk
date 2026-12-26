@@ -2,16 +2,17 @@
 // Browser coordinator for a unified exclusive lock and optimistic per-key snapshot.
 const GuardedStorage=(()=>{
  const P='trade-risk-portfolio-v1',S='trade-risk-v01',keys=[P,S],blocked=new Set();
- let expected={},pending=Promise.resolve(),busy=false,critical=false,initializing=Boolean(navigator.locks?.request);
+ const canWrite=()=>!!navigator.locks?.request&&StorageFence.available();
+ let expected={},pending=Promise.resolve(),busy=false,critical=false,initializing=canWrite();
  try{expected=StorageGuard.capture(localStorage,keys);}catch{for(const k of keys)blocked.add(k);}
  const el=id=>document.getElementById(id);
  function show(){
   const banner=el('storageConflict'),msg=el('storageConflictText'),reload=el('storageConflictReload'),main=document.querySelector('main');
   if(main){main.inert=initializing||busy||blocked.has(P)||critical;main.hidden=blocked.has(P)||critical;}
   if(!banner||!msg)return;
-  const problem=critical||blocked.size||!navigator.locks?.request;
+  const problem=critical||blocked.size||!canWrite();
   banner.hidden=!problem;
-  msg.textContent=critical?'保存と復旧に失敗。再読み込みせずデータを保全してください':blocked.has(P)?'別タブの更新を検出しました。保存と建玉の判定を停止しました。保存済みデータを守るため再読み込みしてください。':blocked.has(S)?'別タブで基本設定が変更されました。設定保存は停止しています。再読み込みしてください。':!navigator.locks?.request?'このブラウザでは排他ロックを確認できません。保存はできません。単体の参考計算は利用できます。':'';
+  msg.textContent=critical?'保存と復旧に失敗。再読み込みせずデータを保全してください':blocked.has(P)?'別タブの更新を検出しました。保存と建玉の判定を停止しました。保存済みデータを守るため再読み込みしてください。':blocked.has(S)?'別タブで基本設定が変更されました。設定保存は停止しています。再読み込みしてください。':!canWrite()?'このブラウザでは排他ロックと保存整合性を確認できません。保存はできません。単体の参考計算は利用できます。':'';
   reload.hidden=critical||!blocked.size;
  }
  el('storageConflictReload')?.addEventListener('click',()=>location.reload());
@@ -26,11 +27,23 @@ const GuardedStorage=(()=>{
   const run=async()=>{
    const target=Object.keys(updates);
    if(target.some(isBlocked))return {valid:false,conflict:true,reason:'別タブの変更または保存不整合のため未保存。再読み込みしてください'};
+   if(!canWrite())return {valid:false,reason:'排他ロック・保存整合性確認が利用できません'};
    let result;
-   try{result=await StorageGuard.commit(localStorage,navigator.locks,expected,updates,()=>crypto.randomUUID());}
-   catch{return {valid:false,reason:'保存できませんでした。端末の保存機能を確認してください。'};}
+   try{result=await navigator.locks.request(StorageGuard.lockName,{mode:'exclusive'},async()=>{
+    let before;
+    try{before=await StorageFence.coherent(localStorage,keys);}catch(e){return {valid:false,conflict:true,allConflict:true,reason:e.message};}
+    if(target.some(k=>!expected[k]||before[k].raw!==expected[k].raw||before[k].revision!==expected[k].revision))return {valid:false,conflict:true,reason:'別タブの更新を検出しました。保存せず再読み込みしてください'};
+    const written=StorageGuard.commitLocked(localStorage,expected,updates,()=> 'fence-v1:'+crypto.randomUUID());
+    if(!written.valid)return written;
+    const after={...before,...written.snapshot};
+    try{await StorageFence.advance(after,keys);return written;}
+    catch(e){
+     if(!StorageGuard.restoreExact(localStorage,before,keys))return {valid:false,critical:true,reason:'保存整合性の記録と復旧に失敗。データを保全してください'};
+     return {valid:false,reason:'保存整合性の記録に失敗したため元データに戻しました'};
+    }
+   });}catch{return {valid:false,reason:'保存できませんでした。端末の保存機能を確認してください。'};}
    if(result.valid)Object.assign(expected,result.snapshot);
-   else if(result.conflict){for(const k of target)mark(k);}
+   else if(result.conflict){for(const k of (result.allConflict?keys:target))mark(k);}
    else if(result.critical){critical=true;show();}
    return result;
   };
@@ -39,8 +52,8 @@ const GuardedStorage=(()=>{
  async function readConsistent(){
   const run=async()=>{
    try{
-    if(navigator.locks?.request){
-     const snapshot=await navigator.locks.request(StorageGuard.lockName,{mode:'exclusive'},()=>StorageGuard.capture(localStorage,keys));
+    if(canWrite()){
+     const snapshot=await navigator.locks.request(StorageGuard.lockName,{mode:'exclusive'},()=>StorageFence.coherent(localStorage,keys));
      return {valid:true,coherent:true,snapshot};
     }
     // Read-only recovery is possible even without a lock, but never assert
@@ -53,7 +66,7 @@ const GuardedStorage=(()=>{
   const result=pending.then(run,run);pending=result.catch(()=>{});return result;
  }
  function setBusy(v){busy=Boolean(v);show();}
- if(initializing){pending=navigator.locks.request(StorageGuard.lockName,{mode:'exclusive'},()=>{const now=StorageGuard.capture(localStorage,keys);for(const k of keys)if(now[k].raw!==expected[k]?.raw||now[k].revision!==expected[k]?.revision)mark(k);}).catch(()=>{for(const k of keys)mark(k);}).finally(()=>{initializing=false;show();});}
+ if(initializing){pending=navigator.locks.request(StorageGuard.lockName,{mode:'exclusive'},async()=>{const now=await StorageFence.coherent(localStorage,keys,{initialize:true});for(const k of keys)if(now[k].raw!==expected[k]?.raw||now[k].revision!==expected[k]?.revision)mark(k);}).catch(()=>{for(const k of keys)mark(k);}).finally(()=>{initializing=false;show();});}
  show();
  return {P,S,read,readConsistent,write,isBlocked,setBusy,isBusy:()=>busy||initializing};
 })();

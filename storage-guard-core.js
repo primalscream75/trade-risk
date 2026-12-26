@@ -7,8 +7,10 @@ const StorageGuard=(()=>{
  function write(storage,k,v){if(v===null)storage.removeItem(k);else storage.setItem(k,v);}
  async function commit(storage,locks,expected,updates,newRevision){
   if(!locks||typeof locks.request!=='function')return {valid:false,reason:'書き込み安全性未確認：排他ロックを使えません'};
+  return locks.request(lockName,{mode:'exclusive'},()=>commitLocked(storage,expected,updates,newRevision));
+ }
+ function commitLocked(storage,expected,updates,newRevision){
   const keys=Object.keys(updates);
-  return locks.request(lockName,{mode:'exclusive'},()=>{
    const before=capture(storage,keys),revisions={};
    if(keys.some(k=>!expected[k]||!equal(before[k],expected[k])))return {valid:false,conflict:true,reason:'別タブの更新を検出しました。保存せず再読み込みしてください'};
    try{
@@ -22,7 +24,11 @@ const StorageGuard=(()=>{
     }catch{return {valid:false,critical:true,reason:'保存と復旧に失敗。再読み込みせずデータを保全してください'};}
     return {valid:false,reason:'保存できませんでした。元データは保全されています'};
    }
-  });
  }
- return {capture,commit,revisionKey,lockName};
+ function restoreExact(storage,snapshot,keys){
+  try{for(const k of keys){write(storage,k,snapshot[k].raw);write(storage,revisionKey(k),snapshot[k].revision);}
+   const restored=capture(storage,keys);return keys.every(k=>equal(restored[k],snapshot[k]));
+  }catch{return false;}
+ }
+ return {capture,commit,commitLocked,restoreExact,revisionKey,lockName};
 })();if(typeof module!=='undefined')module.exports=StorageGuard;

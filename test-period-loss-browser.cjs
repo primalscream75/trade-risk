@@ -8,7 +8,7 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
  let errs=[];page.on('pageerror',e=>errs.push(e.message));page.on('dialog',d=>d.accept());
  await page.goto(url);await page.waitForFunction(()=>!document.querySelector('main').inert);
  const now=new Date().toISOString(),fixture={accounts:[{id:'a',name:'合成A',equity:1000000,limit:5,themeLimit:5},{id:'b',name:'合成B',equity:1000000,limit:5,themeLimit:5}],positions:[{id:'p1',account:'a',kind:'cash',name:'合成商品',entry:1000,current:1100,qty:100,stop:1090,theme:'AI',quoteObservedAt:now,quoteSource:'manual-confirmation',updatedAt:now}]};
- await page.evaluate(({key,fixture})=>localStorage.setItem(key,JSON.stringify(fixture)),{key,fixture});await page.reload();await page.waitForFunction(()=>!document.querySelector('main').inert);
+ A.equal(await page.evaluate(async({key,fixture})=>(await GuardedStorage.write({[key]:JSON.stringify(fixture)})).valid,{key,fixture}),true);await page.reload();await page.waitForFunction(()=>!document.querySelector('main').inert);
  await page.locator('#pretradeForm [name=account]').selectOption('a');
  await page.locator('#periodDetails > summary').click();await page.locator('#periodDetails details > summary').last().click();
  await page.locator('#periodLimitForm [name=day]').fill('10000');await page.locator('#periodLimitForm [name=week]').fill('50000');await page.locator('#periodLimitForm button').click();await page.waitForFunction(()=>document.querySelector('#periodStatus').textContent==='保存しました。');

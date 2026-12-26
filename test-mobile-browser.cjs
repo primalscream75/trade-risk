@@ -173,11 +173,11 @@ async function scenario(engine,name,url,width=390){
   await page.locator('[data-tab="pretrade"]').click();
   // On-device data may already be corrupted by previous imports. Verify
   // the headline never reports a clean safe result for duplicate lots.
-  await page.evaluate(()=>{
+  await page.evaluate(async()=>{
    const data=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1'));
    const x=data.positions.find(p=>p.account==='husband');
    data.positions.push({...x,id:'badDuplicate',lotKey:'2026-A'});
-   localStorage.setItem('trade-risk-portfolio-v1',JSON.stringify(data));
+   if(!(await GuardedStorage.write({'trade-risk-portfolio-v1':JSON.stringify(data)})).valid)throw Error('synthetic fixture setup failed');
   });
   await page.reload({waitUntil:'load'});
   await page.locator('#pretradeForm [name="account"]').selectOption('husband');
@@ -195,10 +195,10 @@ async function scenario(engine,name,url,width=390){
   await page.screenshot({path:path.join(screenshotDir,name+'-duplicate-warning.png'),fullPage:true});
   // Positive credit principal with no registered credit rows must not
   // silently become a clean cash-order risk verdict. Other account stays intact.
-  await page.evaluate(()=>{
+  await page.evaluate(async()=>{
    const data=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1'));
    data.positions=data.positions.filter(p=>p.id!=='badDuplicate').map(p=>p.account==='husband'?{...p,kind:'cash'}:p);
-   localStorage.setItem('trade-risk-portfolio-v1',JSON.stringify(data));
+   if(!(await GuardedStorage.write({'trade-risk-portfolio-v1':JSON.stringify(data)})).valid)throw Error('synthetic fixture setup failed');
   });
   await page.reload({waitUntil:'load'});
   await page.locator('#pretradeForm [name="account"]').selectOption('husband');
@@ -227,11 +227,11 @@ async function scenario(engine,name,url,width=390){
   // Quote freshness is independent from metadata edits. Use a synthetic
   // 48h-old cash holding and a second account as an isolation control.
   const oldQuote=new Date(Date.now()-48*3600000).toISOString();
-  await page.evaluate(oldQuote=>{
+  await page.evaluate(async oldQuote=>{
    const data=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1'));
    const h=data.accounts.find(a=>a.id==='husband');h.margin=null;h.reconciledAt=null;h.reconciliationEvidence=null;
    Object.assign(data.positions.find(p=>p.account==='husband'),{updatedAt:oldQuote,quoteObservedAt:oldQuote,quoteSource:'manual-confirmation'});
-   localStorage.setItem('trade-risk-portfolio-v1',JSON.stringify(data));
+   if(!(await GuardedStorage.write({'trade-risk-portfolio-v1':JSON.stringify(data)})).valid)throw Error('synthetic fixture setup failed');
   },oldQuote);
   await page.reload({waitUntil:'load'});
   const secondBefore=await page.evaluate(()=>JSON.stringify(JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).positions.find(p=>p.account==='wife')));
@@ -263,8 +263,8 @@ async function scenario(engine,name,url,width=390){
   assert.equal(changed.quoteObservedAt,null,'price changed cannot inherit timestamp');
   assert.equal(await quoteOrder(),'情報不足で未判定','unobserved price change remains unverified');
   // Legacy updatedAt is also never trusted, even if apparently recent.
-  await page.evaluate(()=>{
-   const d=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1'));const p=d.positions.find(p=>p.account==='husband');delete p.quoteObservedAt;delete p.quoteSource;localStorage.setItem('trade-risk-portfolio-v1',JSON.stringify(d));
+  await page.evaluate(async()=>{
+   const d=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1'));const p=d.positions.find(p=>p.account==='husband');delete p.quoteObservedAt;delete p.quoteSource;if(!(await GuardedStorage.write({'trade-risk-portfolio-v1':JSON.stringify(d)})).valid)throw Error('synthetic fixture setup failed');
   });
   await page.reload({waitUntil:'load'});
   assert.equal(await quoteOrder(),'情報不足で未判定','legacy recent edit timestamp cannot establish price provenance');
