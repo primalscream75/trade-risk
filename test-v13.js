@@ -70,3 +70,25 @@ console.log('PASS inclusive exact decimal boundary and strict adjacent outside w
 
 assert.equal(R.stopProximity([a],[{...qbase,current:10000,stop:9999}],'.01',now).rows[0].status,'near','minimum 0.01% inclusive');
 assert.equal(R.stopProximity([a],[{...qbase,current:10000,stop:9999}],'.009',now).rows[0].status,'unconfigured','below displayed minimum is unconfigured');
+
+// Optional prior withdrawal comparison; separate stop relaxation from added quantity.
+{
+ const Risk=require('./risk');
+ const long=Risk.addComparison(100,100,90,100,80,'buy',95);
+ assert.deepEqual([long.priorLoss,long.stopChange,long.addition,long.totalChange,long.relaxed],[500,1500,1000,2500,true]);
+ assert.equal(long.loss,3000);
+ const short=Risk.addComparison(100,100,110,100,120,'sell',105);
+ assert.deepEqual([short.priorLoss,short.stopChange,short.addition,short.totalChange,short.relaxed],[500,1500,1000,2500,true]);
+ assert.equal(short.loss,3000);
+ const tighter=Risk.addComparison(100,100,96,100,95,'buy',90);
+ assert.deepEqual([tighter.stopChange,tighter.addition,tighter.totalChange,tighter.relaxed],[-500,100,-400,false]);
+ assert.equal(Risk.addComparison(100,100,90,100,80,'buy',80).stopChange,0);
+ for(const prior of [null,undefined,0,-1,NaN,Infinity,'95',true]){
+  const x=Risk.addComparison(100,100,90,100,80,'buy',prior);
+  assert.equal(x.priorKnown,false);assert.equal(x.priorLoss,undefined);assert.equal(x.stopChange,undefined);assert.equal(x.totalChange,undefined);
+  assert.equal(x.sameStopBefore,2000);assert.equal(x.addition,1000);
+ }
+ assert.throws(()=>Risk.addComparison(100,100,90,100,80,'unknown',95));
+ assert.throws(()=>Risk.addComparison(1e308,100,90,100,80,'buy',95));
+ console.log('PASS supplementary add-on prior-stop/quantity-risk comparison');
+}
