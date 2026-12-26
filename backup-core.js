@@ -47,7 +47,7 @@ const BackupCore=(()=>{
  }
  function prepare(s){
   check(s);
-  const restored={...s.portfolio,accounts:s.portfolio.accounts.map(a=>({...a,reconciledAt:null,reconciliationEvidence:a.reconciliationEvidence?.source==='manual-comparison'&&a.reconciliationEvidence?.count===0&&a.reconciliationEvidence?.principal===0?a.reconciliationEvidence:null,marginUpdatedAt:null})),positions:s.portfolio.positions.map(p=>({...p,updatedAt:null,quoteObservedAt:null,quoteSource:null}))};
+  const restored={...s.portfolio,accounts:s.portfolio.accounts.map(a=>({...a,reconciledAt:null,reconciliationEvidence:Credit.isDatedZeroEvidence(a.reconciliationEvidence)?{...a.reconciliationEvidence,count:0,principal:0}:null,marginUpdatedAt:null})),positions:s.portfolio.positions.map(p=>({...p,updatedAt:null,quoteObservedAt:null,quoteSource:null}))};
   const result=Period.restored(restored),history=History.check(result);if(!history.valid)throw Error(history.reason);
   return {[PORTFOLIO_KEY]:JSON.stringify(result),[SETTINGS_KEY]:s.settings===null||s.settings===undefined?null:JSON.stringify(s.settings)};
  }

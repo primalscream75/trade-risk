@@ -329,6 +329,7 @@ async function scenario(engine,name,url,width=390){
    return a.margin?.principal===0&&!GuardedStorage.isBusy();
   });
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).accounts.find(a=>a.id==='husband').reconciliationEvidence.principal),500000,'margin editing alone does not erase positive evidence');
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).accounts.find(a=>a.id==='husband').creditHistoryRequired),true,'prior credit requires explicit reconciliation');
   await page.locator('[data-tab="portfolio"]').click();
   const zeroDetails=page.locator('#accountsList > .result').first().locator('details');
   await zeroDetails.locator('summary').click();
@@ -340,6 +341,7 @@ async function scenario(engine,name,url,width=390){
    return a.reconciliationEvidence?.count===0&&a.reconciliationEvidence?.principal===0&&a.reconciledAt&&!GuardedStorage.isBusy();
   });
   assert.equal(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1'));return Portfolio.creditReconciliation(s.accounts.find(a=>a.id==='husband'),s.positions).valid;}),true,'explicit zero reconciliation clears old positive evidence');
+  assert.equal(await page.evaluate(()=>Object.hasOwn(JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).accounts.find(a=>a.id==='husband'),'creditHistoryRequired')),false,'explicit zero reconciliation clears historical marker');
   // Quote freshness is independent from metadata edits. Use a synthetic
   // 48h-old cash holding and a second account as an isolation control.
   const oldQuote=new Date(Date.now()-48*3600000).toISOString();

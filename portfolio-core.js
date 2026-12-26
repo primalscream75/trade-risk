@@ -1,7 +1,19 @@
 'use strict';
 const PortfolioQuote=typeof module!=='undefined'?require('./price-update-core'):PriceUpdate;
 const PortfolioThemeTags=typeof module!=='undefined'?require('./theme-core'):ThemeCore;
+const PortfolioCreditNumber=v=>typeof v==='number'?v:typeof v==='string'&&/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(v.trim())?Number(v):NaN;
+const PortfolioCreditZero=v=>Number.isFinite(PortfolioCreditNumber(v))&&PortfolioCreditNumber(v)===0;
 const Portfolio={
+ isDatedZeroEvidence(ev){return !!ev&&ev.source==='manual-comparison'&&PortfolioCreditZero(ev.count)&&PortfolioCreditZero(ev.principal);},
+ invalidateReconciliation(account,positions,now=Date.now()){
+  if(!account)return;
+  // Historical uncertainty survives replacing a margin document, deleting or
+  // moving the last credit row, and later edits. It is not a fresh SBI proof.
+  const hadCredit=positions.some(p=>p.account===account.id&&['long','short'].includes(p.kind));
+  const noRowsGate=this.creditReconciliation(account,[],now);
+  if(hadCredit||(!noRowsGate.valid&&!noRowsGate.zeroConfirmationStale))account.creditHistoryRequired=true;
+  account.reconciledAt=null;
+ },
  creditCoverage(account,positions){
   if(!account)return {missing:false,reason:null};
   const own=positions.filter(p=>p.account===account.id);
@@ -15,14 +27,14 @@ const Portfolio={
   if(!account)return {valid:false,applicable:false,missing:false,reasons:['取引口座を確認してください']};
   const coverage=this.creditCoverage(account,positions);
   if(coverage.missing)return {valid:false,applicable:true,missing:true,reasons:[coverage.reason]};
+  if(Object.prototype.hasOwnProperty.call(account,'creditHistoryRequired'))return {valid:false,applicable:true,missing:false,reasons:['過去の信用建玉・保証金資料の確認が必要です。SBIの件数・建代金を再照合してください（信用なしは0件・0円を明示確認）']};
   const credit=positions.filter(p=>p.account===account.id&&['long','short'].includes(p.kind));
   if(!credit.length){
    // No rows is not proof of zero credit when a user-provided record is
    // present but has malformed or missing count/principal. Preserve legacy
    // cash-only accounts with no such record and explicit, consistent zero.
    const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
-   const decimal=v=>typeof v==='number'?v:typeof v==='string'&&/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(v.trim())?Number(v):NaN;
-   const validZero=v=>Number.isFinite(decimal(v))&&decimal(v)===0;
+   const validZero=PortfolioCreditZero;
    const m=account.margin,ev=account.reconciliationEvidence;
    const malformedMargin=m!==undefined&&m!==null&&(!record(m)||!validZero(m.principal));
    const malformedEvidence=ev!==undefined&&ev!==null&&(!record(ev)||!validZero(ev.count)||!validZero(ev.principal));

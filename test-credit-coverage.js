@@ -96,15 +96,15 @@ const start=portfolioSrc.indexOf('const invalidateReconciliation='),end=portfoli
 A.ok(start>=0&&end>start);
 const helper=portfolioSrc.slice(start,end);
 for(const ev of [{count:1,principal:500000},{count:-1,principal:'不明'}]){
- const account={...ac('a'),margin:null,reconciledAt:stamp,reconciliationEvidence:ev},state={accounts:[account,...others]};
- vm.runInNewContext(helper+';invalidateReconciliation("a");',{state});
+ const account={...ac('a'),margin:null,reconciledAt:stamp,reconciliationEvidence:ev},state={accounts:[account,...others],positions:holdings};
+ vm.runInNewContext(helper+';invalidateReconciliation("a");',{state,Portfolio:G});
  A.equal(account.reconciledAt,null);A.deepEqual(account.reconciliationEvidence,ev);
  A.equal(P.assess(state.accounts,holdings,order,now).status,'unverified');A.equal(D.calculate(state.accounts,holdings,10,10,now).riskComplete,false);
  A.throws(()=>require('./backup-core').make({accounts:state.accounts,positions:holdings},null),/信用資料/);
 }
 const zeroDated={...ac('a'),margin:{principal:0,effective:50000,collateral:0,threshold:20},marginUpdatedAt:stamp,reconciledAt:stamp,reconciliationEvidence:{count:0,principal:0,verifiedAt:stamp,source:'manual-comparison'}};
 A.equal(G.creditReconciliation(zeroDated,holdings,now).valid,true);
-vm.runInNewContext(helper+';invalidateReconciliation("a");',{state:{accounts:[zeroDated,...others]}});
+vm.runInNewContext(helper+';invalidateReconciliation("a");',{state:{accounts:[zeroDated,...others],positions:holdings},Portfolio:G});
 A.equal(G.creditReconciliation(zeroDated,holdings,now).valid,false,'ordinary edit invalidates dated zero confirmation');
 A.deepEqual(zeroDated.reconciliationEvidence,{count:0,principal:0,verifiedAt:stamp,source:'manual-comparison'});
 A.equal(P.assess([zeroDated,...others],holdings,order,now).status,'unverified');
@@ -112,3 +112,36 @@ const restored=JSON.parse(require('./backup-core').prepare(require('./backup-cor
 A.equal(restored.accounts[0].reconciledAt,null);A.equal(restored.accounts[0].reconciliationEvidence.count,0);
 A.equal(G.creditReconciliation(restored.accounts[0],holdings,now).valid,false,'restore does not turn prior explicit zero into unverified old legacy zero');
 console.log('PASS real portfolio invalidation retains positive/invalid historical evidence and expires dated zero through restore');
+
+// RC22 independent review: the previous margin or the last registered credit
+// row can disappear even without a reconciliationEvidence object. Preserve
+// the historical requirement before mutating either, and scope it by account.
+const markerA={...ac('a'),margin:{principal:500000,effective:100000,collateral:0,threshold:20},reconciliationEvidence:null};
+const markerOther={...ac('b')};
+const markerState={accounts:[markerA,markerOther,...others.slice(1)],positions:holdings.map(p=>({...p}))};
+vm.runInNewContext(helper+';invalidateReconciliation("a");',{state:markerState,Portfolio:G});
+markerA.margin={principal:0,effective:100000,collateral:0,threshold:20};
+A.equal(markerA.creditHistoryRequired,true);A.equal(Object.hasOwn(markerOther,'creditHistoryRequired'),false);
+A.equal(P.assess(markerState.accounts,markerState.positions,order,now).status,'unverified');
+A.equal(D.calculate(markerState.accounts,markerState.positions,10,10,now).riskComplete,false);
+A.throws(()=>require('./backup-core').make(markerState,null),/信用資料/);
+A.equal(P.assess(markerState.accounts,markerState.positions,{...order,account:'b',theme:'テーマB'},now).status,'within-budget');
+const markerB={...ac('a')},markerState2={accounts:[markerB,...others],positions:[...holdings,{...holdings[0],id:'last-credit',kind:'long',name:'合成信用'}]};
+vm.runInNewContext(helper+';invalidateReconciliation("a");state.positions=state.positions.filter(y=>y.id!=="last-credit");',{state:markerState2,Portfolio:G});
+A.equal(markerB.creditHistoryRequired,true);A.equal(P.assess(markerState2.accounts,markerState2.positions,order,now).status,'unverified');
+A.throws(()=>require('./backup-core').make(markerState2,null),/信用資料/);
+const malformedMargin={...ac('a'),margin:{principal:'不明'}};
+G.invalidateReconciliation(malformedMargin,holdings,now);malformedMargin.margin={principal:0};
+A.equal(malformedMargin.creditHistoryRequired,true);A.equal(G.creditReconciliation(malformedMargin,holdings,now).valid,false);
+const withCredit={...verified,creditHistoryRequired:true},creditPositions=[credit,...holdings.slice(1)];
+A.equal(G.creditReconciliation(withCredit,creditPositions,now).valid,false,'historical marker cannot be overridden by old current-looking evidence');
+const withCreditBackup=require('./backup-core').make({accounts:[withCredit,...others],positions:creditPositions},null);
+const withCreditRestored=JSON.parse(require('./backup-core').prepare(withCreditBackup)['trade-risk-portfolio-v1']);
+A.equal(withCreditRestored.accounts[0].creditHistoryRequired,true,'restored credit row retains marker');
+A.equal(withCreditRestored.accounts[0].reconciliationEvidence,null);
+const explicitZeroString={...ac('a'),margin:{principal:0,effective:100000,collateral:0,threshold:20},reconciledAt:old,marginUpdatedAt:old,reconciliationEvidence:{source:'manual-comparison',count:'0',principal:'0',verifiedAt:old}};
+A.equal(G.creditReconciliation(explicitZeroString,holdings,now).zeroConfirmationStale,true);
+const stringRestored=JSON.parse(require('./backup-core').prepare(require('./backup-core').make({accounts:[explicitZeroString,...others],positions:holdings},null))['trade-risk-portfolio-v1']);
+A.equal(stringRestored.accounts[0].reconciliationEvidence.count,0);A.equal(stringRestored.accounts[0].reconciliationEvidence.principal,0);
+A.equal(G.creditReconciliation(stringRestored.accounts[0],holdings,now).valid,false,'restore of accepted string zero remains stale, not old legacy zero');
+console.log('PASS historic credit marker survives margin replacement, last row deletion, malformed evidence and restore; dated string zero canonicalized');
