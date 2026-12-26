@@ -2,9 +2,10 @@
 (()=>{
  const $=id=>document.getElementById(id), status=$('backupStatus');
  function inform(s){status.textContent=s;}
- function getData(){const raw=localStorage.getItem(BackupCore.PORTFOLIO_KEY);let p=raw?JSON.parse(raw):{accounts:[],positions:[]};const settingsRaw=localStorage.getItem(BackupCore.SETTINGS_KEY);let settings=settingsRaw?JSON.parse(settingsRaw):null;return BackupCore.make(p,settings);}
- $('backupExport').onclick=()=>{
-  try{const b=getData(),blob=new Blob([JSON.stringify(b,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='trade-risk-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);inform('バックアップを生成しました。iPhoneの「ファイル」に保存されたか確認してください。');}
+ async function getData(){const result=await GuardedStorage.readConsistent();if(!result.valid)throw Error(result.reason);const raw=result.snapshot[BackupCore.PORTFOLIO_KEY].raw,p=raw?JSON.parse(raw):{accounts:[],positions:[]};const settingsRaw=result.snapshot[BackupCore.SETTINGS_KEY].raw,settings=settingsRaw?JSON.parse(settingsRaw):null;return {data:BackupCore.make(p,settings),coherent:result.coherent};}
+ $('backupExport').onclick=async()=>{
+  if(GuardedStorage.isBusy())return;
+  try{const result=await getData();if(!result.coherent&&!confirm('排他ロックが使えないためバックアップの一括整合性は未確認です。他のタブを閉じている場合にだけ保存してください。続行しますか？'))return;const b=result.data,blob=new Blob([JSON.stringify(b,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='trade-risk-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);inform((result.coherent?'バックアップを生成しました。':'整合性未確認のバックアップを生成しました。')+'iPhoneの「ファイル」に保存されたか確認してください。');}
   catch(e){inform('バックアップできません：'+e.message);}
  };
  $('backupDeleteAll').onclick=async()=>{

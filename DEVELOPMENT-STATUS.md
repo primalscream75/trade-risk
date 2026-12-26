@@ -109,3 +109,14 @@ RC4基準は448556e1e7e65b2da2521f621e70fccfc6c78c3f、独立結果とCI記録�
 - 既存回帰の非同期保存結果待ちを追加。Chromium390実操作の既存全経路も合格。実2タブ同時保存の追加assert、WebKit・320・PWA更新40ファイル・実iPhone・独立審査は未確認。CIには2タブChromium/WebKit試験を追加予定の試作。既存テストは弱めない。
 - 注意: 基本設定の競合時は保存を停止し、別タブのポートフォリオ競合は古い計算を隠す。Web Locksを使わない旧版タブの書込は保証しない。RC5は公開しない。
 - 再開: test-two-tab-storage.cjs（環境変数ENGINE=webkit可、旧版再現はAPP_ROOT=RC4ディレクトリ EXPECT_BUG=1）→test-mobile-browser.cjs全4組→test-pwa-upgrade.cjs新規40資産→ロック非対応時の保存拒否・バックアップexport整合・同時書込・復元/全消去の競合を独立審査。旧版を変更しない。S日週損失予算はこの安全性ゲート後。
+
+## 2026-12-26 RC6：RC5保存保護の硬化・CI再判定
+RC5統合draft基準024b8514aa84e9a3ab8c59f26fe06681a462c365は保全。専用Ci [51915582258](https://github.com/primalscream75/trade-risk/actions/runs/51915582258) はverify成功、mobile Chromium390/WebKit390/Chromium320/WebKit320全4組成功、PWA40資産同一・503失敗保全と復旧・旧タブ・保存不変・offline合格、追加Chromium実2タブ同時書込み合格。ただし追加WebKit試験がlaunch失敗。ログのWebKit実行ファイルとして/usr/bin/google-chrome指定はCI環境CHROME_BINをWebKitにも適用した試験ランチャー設定の誤り。候補の追加WebKit試験は未検証。既存の4組合格を無かったことにせず、アプリ正常と追加WebKit合格を混同しない。
+- WebKit選択時はCHROME_BINのChrome executablePathを渡さない。成功する復元/全消去/再読み込みでは実フレーム遷移をクリック前に待ち、新document loadを確認してからデータ検査。試験断言を削除せず、RC5の旧タブ保存競合回帰を維持。
+- 2タブ真同時書込みは第3の実ロックを握った状態で2つのページの保存を並行開始、Web Locks.queryで同じorigin lockの待機2件を確認してリリース。1件成功・1件拒否、成功データを保持することをChromium実ブラウザ合格。
+- 1書込のrevision保存時に故意の例外を注入。口座/設定のrawとrevision4値・コミット済みメモリを完全復旧し、失敗時のOCR成功表示なし、通常リトライ成功を確認。復元の2番目キー書込・全消去の2番目キー削除で故意の失敗を注入、両キー/両revisionとメモリを完全復旧。
+- Web Locks無効の実ブラウザcontextではロック非対応警告、OCR保存拒否、単体損失計算は利用でき、口座/設定raw/revision4値に書込なし。バックアップ読取もロックなしで一括整合性を保証しない。
+- バックアップ出力は共通ロック下で2キー・revisionを一括読取して保存済みの一致スナップショットを取得。実Chromiumで合成ダウンロードのJSONと保存済み口座/設定を照合し、バックアップ出力が書換えをしないことを確認。ロック非対応時は直前/直後取得の同一確認だけで、完全な整合性は保証せず利用者に明示して確認。アプリ全体の書込み保護は依然として同じガードを使用するクライアント同士に限定し、旧版タブとは混ぜないこと。
+- RC6はRC5の安全性と試験硬化候補。PWA cache名/版表記を更新し、同名cacheの旧RC5資産混在を回避。公開main、Pages、RC4、RC5基準SHAは変更しない。全Node合成回帰、Chromium実拡張試験を通過。追加WebKit/4幅/PWAのRC6 CIは新しい専用検証枝で確認する。実iPhone・SBI実データ・独立審査未実施、販売/正式版不可。
+
+RC6最終ローカル追加：実同一origin 2タブで共通ロックを握り、復元処理を先・export処理を後に待機2件の順でキューへ投入。解放後の合成export JSONは復元後の口座／設定2鍵と完全一致。反対にexport先・全消去後を強制キューに入れた場合、合成export JSONは消去前の2鍵と完全一致し、その後の全消去も成功。ロック下の読み取りで混成ペアを作らないことを確認。復元・削除・単体部分書込失敗時の保存raw/revision・コミット済みメモリ復旧、真同時2書込の1勝1拒否、no-lock参照試算/保存拒否を同じChromium通し試験で全合格。アプリ実端末・SBIデータ・第三者のRC6審査は未確認。

@@ -1,5 +1,5 @@
 'use strict';
-// Isolated RC5 proof only, not wired into the application.
+// Guarded storage transaction core. Runtime integration remains a release candidate.
 const StorageGuard=(()=>{
  const lockName='trade-risk-storage-v1', revisionKey=k=>'trade-risk-revision:'+k;
  function capture(storage,keys){return Object.fromEntries(keys.map(k=>[k,{raw:storage.getItem(k),revision:storage.getItem(revisionKey(k))}]));}

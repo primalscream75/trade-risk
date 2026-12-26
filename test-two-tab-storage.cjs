@@ -7,9 +7,13 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
 const key='trade-risk-portfolio-v1';
 const read=(page)=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)||'null'),key);
 const raw=(page)=>page.evaluate(k=>localStorage.getItem(k),key);
+const clickReload=async(page,selector)=>{
+ await Promise.all([page.waitForEvent('framenavigated',{predicate:frame=>frame===page.mainFrame(),timeout:10000}),page.locator(selector).click()]);
+ await page.waitForLoadState('load');await page.waitForFunction(()=>!document.querySelector('main').inert);
+};
 const importRow=(page,code='2000')=>page.evaluate(async c=>{const row={account:'a',kind:'cash',entry:2000,current:2100,qty:100,code:c,name:'検証'+c,theme:'検証'};if(window.TradeRiskPortfolio.importPositions)return await TradeRiskPortfolio.importPositions([row]);document.dispatchEvent(new CustomEvent('trade-risk-import',{detail:{positions:[row]}}));return {valid:true};},code);
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;try{
- const opts={headless:true};if(process.env.CHROME_BIN){opts.executablePath=process.env.CHROME_BIN;opts.args=['--disable-dev-shm-usage','--no-sandbox'];}
+ const opts={headless:true};if(process.env.ENGINE!=='webkit'&&process.env.CHROME_BIN){opts.executablePath=process.env.CHROME_BIN;opts.args=['--disable-dev-shm-usage','--no-sandbox'];}
  browser=await (process.env.ENGINE==='webkit'?webkit:chromium).launch(opts);const context=await browser.newContext({viewport:{width:390,height:844}});const url='http://127.0.0.1:'+server.address().port+'/';
  const p=await context.newPage(),q=await context.newPage();const errors=[];for(const page of [p,q]){page.on('dialog',d=>d.accept());page.on('pageerror',e=>errors.push(e.message));}
  await p.goto(url,{waitUntil:'load'});
@@ -25,23 +29,114 @@ const importRow=(page,code='2000')=>page.evaluate(async c=>{const row={account:'
  A.equal(await q.locator('main').isVisible(),false,'stale risk UI hidden');
  // Simulate an already queued submit even after UI disabled; guard must reject it.
  await q.evaluate(()=>document.querySelector('#positionForm').requestSubmit());A.equal(await raw(p),afterAdd,'old tab cannot overwrite A');
- await q.locator('#storageConflictReload').click();await q.waitForLoadState('load');await q.locator('[data-tab="portfolio"]').click();
+ await clickReload(q,'#storageConflictReload');await q.locator('[data-tab="portfolio"]').click();
  A.equal(await q.locator('#positionsList > .result').count(),2);await q.locator('#positionsList > .result').first().getByRole('button',{name:'編集',exact:true}).click();await q.locator('#positionForm [name="stop"]').fill('960');await q.locator('#positionForm button.primary').click();
  await q.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).positions.find(p=>p.id==='p1').stop===960,key);A.equal((await read(q)).positions.length,2,'reload preserves both and now permits correct edit');
  await p.locator('#storageConflict').waitFor({state:'visible'});
  // q deletes all data; p is stale and must not resurrect it.
  await q.evaluate(()=>{document.querySelector('[data-tab="settings"]').click();document.querySelector('#backupDeleteAll').closest('details').open=true;});
- await q.locator('#backupDeleteAll').click();await q.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).positions.length===0,key);const emptyRaw=await raw(q);
+ await clickReload(q,'#backupDeleteAll');A.equal((await read(q)).positions.length,0);const emptyRaw=await raw(q);
  A.equal((await importRow(p,'3000')).valid,false,'stale importer refused after deletion');A.equal(await raw(q),emptyRaw,'no old data revival');
  // Reload both after clear, then verify a real restore invalidates the other tab.
  await p.reload({waitUntil:'load'});await q.reload({waitUntil:'load'});const backup=await q.evaluate(f=>JSON.stringify(BackupCore.make(f,null)),fixture);
- await q.evaluate(()=>document.querySelector('[data-tab="settings"]').click());await q.locator('#backupFile').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(backup)});await q.locator('#backupImport').click();
- await q.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).positions.length===1,key);const restored=await raw(q);
+ await q.evaluate(()=>document.querySelector('[data-tab="settings"]').click());await q.locator('#backupFile').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(backup)});await clickReload(q,'#backupImport');
+ A.equal((await read(q)).positions.length,1);const restored=await raw(q);
  await p.locator('#storageConflict').waitFor({state:'visible'});A.equal((await importRow(p,'4000')).valid,false);A.equal(await raw(q),restored,'stale tab cannot overwrite restored data');
  await p.reload({waitUntil:'load'});await q.reload({waitUntil:'load'});
  await Promise.all([p,q].map(page=>page.waitForFunction(()=>!document.querySelector('main').inert)));
- const concurrent=await Promise.all([importRow(p,'5000'),importRow(q,'6000')]);
+ // Hold the actual origin lock first, so both browser writes have queued
+ // before either one can save. This tests truly overlapping requests,
+ // not an accidental sequence of two fast calls.
+ await p.evaluate(()=>new Promise(ready=>{navigator.locks.request(StorageGuard.lockName,{mode:'exclusive'},()=>new Promise(release=>{window.__releaseTestLock=release;ready();}));}));
+ const requests=[importRow(p,'5000'),importRow(q,'6000')];
+ const queued=await p.evaluate(async()=>{for(let i=0;i<100;i++){const l=await navigator.locks.query();if(l.pending.filter(x=>x.name===StorageGuard.lockName).length===2)return true;await new Promise(r=>setTimeout(r,20));}return false;});
+ await p.evaluate(()=>window.__releaseTestLock());
+ A.equal(queued,true,'two real browser saves simultaneously queued behind held origin lock');
+ const concurrent=await Promise.all(requests);
  A.equal(concurrent.filter(x=>x.valid).length,1,'two concurrent browser writes have one winner');
  A.equal((await read(p)).positions.length,2,'concurrent writer cannot erase winner');
- A.deepEqual(errors,[]);console.log('PASS two live tabs: old data prevented, reload edit, clear/restore stale tabs blocked, concurrent write serialized');
+ const winner=concurrent[0].valid?p:q;
+ await winner.reload({waitUntil:'load'});await winner.waitForFunction(()=>!document.querySelector('main').inert);
+ const keys=[key,'trade-risk-v01','trade-risk-revision:'+key,'trade-risk-revision:trade-risk-v01'];
+ const exact=page=>page.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),keys);
+ const before=await exact(winner);
+ // Inject the failure after the portfolio raw was written, before its revision.
+ await winner.evaluate(target=>{const original=Storage.prototype.setItem;let once=true;Storage.prototype.setItem=function(k,v){if(once&&k===target){once=false;throw new Error('synthetic quota failure');}return original.call(this,k,v);};},'trade-risk-revision:'+key);
+ const failed=await importRow(winner,'7000');A.equal(failed.valid,false,'save failure cannot report OCR success');
+ A.deepEqual(await exact(winner),before,'failed write restored exact portfolio/settings/revisions');
+ A.deepEqual(await winner.evaluate(()=>TradeRiskPortfolio.snapshot()),JSON.parse(before[0]),'failed write restored committed in-memory snapshot');
+ A.equal(await winner.locator('main').isVisible(),true,'ordinary rollback is recoverable');
+ const retry=await importRow(winner,'7000');A.equal(retry.valid,true,'retry after successful rollback can save');
+ const saved=await exact(winner);
+ // Restoration writes both keys atomically with rollback; inject failure on second raw key.
+ const rollbackBackup=await winner.evaluate(f=>JSON.stringify(BackupCore.make(f,{assets:'789000'})),fixture);
+ await winner.evaluate(()=>{const original=Storage.prototype.setItem;let once=true;Storage.prototype.setItem=function(k,v){if(once&&k==='trade-risk-v01'){once=false;throw new Error('synthetic restore failure');}return original.call(this,k,v);};});
+ await winner.evaluate(()=>document.querySelector('[data-tab="settings"]').click());
+ await winner.locator('#backupFile').setInputFiles({name:'rollback-synthetic.json',mimeType:'application/json',buffer:Buffer.from(rollbackBackup)});
+ await winner.locator('#backupImport').click();
+ await winner.waitForFunction(()=>document.querySelector('#backupStatus').textContent.includes('復元できません'));
+ A.deepEqual(await exact(winner),saved,'failed restore rolled back both keys and revisions');
+ A.deepEqual(await winner.evaluate(()=>TradeRiskPortfolio.snapshot()),JSON.parse(saved[0]),'failed restore did not mutate committed portfolio');
+ // A failure during full deletion similarly cannot remove saved holdings or resurrect an old copy.
+ await winner.evaluate(()=>{const original=Storage.prototype.removeItem;let once=true;Storage.prototype.removeItem=function(k){if(once&&k==='trade-risk-v01'){once=false;throw new Error('synthetic delete failure');}return original.call(this,k);};document.querySelector('#backupDeleteAll').closest('details').open=true;});
+ await winner.locator('#backupDeleteAll').click();
+ await winner.waitForFunction(()=>document.querySelector('#backupStatus').textContent.includes('削除できません'));
+ A.deepEqual(await exact(winner),saved,'failed delete rolled back both keys and revisions');
+ A.deepEqual(await winner.evaluate(()=>TradeRiskPortfolio.snapshot()),JSON.parse(saved[0]),'failed delete did not mutate committed portfolio');
+ const [download]=await Promise.all([winner.waitForEvent('download'),winner.locator('#backupExport').click()]);
+ const stream=await download.createReadStream(),chunks=[];for await(const chunk of stream)chunks.push(chunk);
+ const exported=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+ A.deepEqual(exported.portfolio,JSON.parse(saved[0]),'locked backup export reads the persisted complete portfolio');
+ A.deepEqual(exported.settings,JSON.parse(saved[1]||'null'),'locked backup export reads current settings');
+ A.deepEqual(await exact(winner),saved,'backup export is read-only');
+ // Export must read a coherent pair even if restore/delete races on another
+ // real tab. Force ordering under the actual origin lock and inspect download.
+ const reader=p,writer=q;
+ const prepareTabs=async()=>{await Promise.all([reader.reload({waitUntil:'load'}),writer.reload({waitUntil:'load'})]);await Promise.all([reader,writer].map(page=>page.waitForFunction(()=>!document.querySelector('main').inert)));for(const page of [reader,writer])await page.evaluate(()=>document.querySelector('[data-tab="settings"]').click());};
+ const hold=page=>page.evaluate(()=>new Promise(ready=>{navigator.locks.request(StorageGuard.lockName,{mode:'exclusive'},()=>new Promise(release=>{window.__releaseExportLock=release;ready();}));}));
+ const waitQueued=(page,count)=>page.evaluate(async count=>{for(let i=0;i<150;i++){const l=await navigator.locks.query();if(l.pending.filter(x=>x.name===StorageGuard.lockName).length===count)return true;await new Promise(r=>setTimeout(r,20));}return false;},count);
+ const release=page=>page.evaluate(()=>window.__releaseExportLock());
+ const documentFromDownload=async download=>{const stream=await (await download).createReadStream(),chunks=[];for await(const chunk of stream)chunks.push(chunk);return JSON.parse(Buffer.concat(chunks).toString('utf8'));};
+ await prepareTabs();
+ const restorePair=await writer.evaluate(f=>JSON.stringify(BackupCore.make(f,{assets:'112233'})),fixture);
+ await writer.locator('#backupFile').setInputFiles({name:'race-restore.json',mimeType:'application/json',buffer:Buffer.from(restorePair)});
+ await hold(reader);
+ const writeFirst=clickReload(writer,'#backupImport');
+ if(!await waitQueued(reader,1)){await release(reader);throw Error('restore did not queue under lock');}
+ const downloadAfter=reader.waitForEvent('download');const readSecond=reader.locator('#backupExport').click();
+ if(!await waitQueued(reader,2)){await release(reader);throw Error('export did not queue behind restore');}
+ await release(reader);await Promise.all([writeFirst,readSecond]);
+ const afterRestore=await exact(writer),restoredExport=await documentFromDownload(downloadAfter);
+ A.deepEqual(restoredExport.portfolio,JSON.parse(afterRestore[0]),'export ordered after restore reads exact new portfolio');
+ A.deepEqual(restoredExport.settings,JSON.parse(afterRestore[1]),'export ordered after restore reads exact new settings');
+ await prepareTabs();const beforeDelete=await exact(writer);
+ await writer.locator('#backupDeleteAll').evaluate(b=>b.closest('details').open=true);
+ await hold(reader);
+ const downloadBefore=reader.waitForEvent('download');const readFirst=reader.locator('#backupExport').click();
+ if(!await waitQueued(reader,1)){await release(reader);throw Error('export did not queue under lock');}
+ const writeSecond=clickReload(writer,'#backupDeleteAll');
+ if(!await waitQueued(reader,2)){await release(reader);throw Error('delete did not queue behind export');}
+ await release(reader);await Promise.all([readFirst,writeSecond]);
+ const beforeExport=await documentFromDownload(downloadBefore);
+ A.deepEqual(beforeExport.portfolio,JSON.parse(beforeDelete[0]),'export ordered before deletion reads old portfolio');
+ A.deepEqual(beforeExport.settings,JSON.parse(beforeDelete[1]),'export ordered before deletion reads old settings');
+ A.equal((await read(writer)).positions.length,0,'serialized deletion still succeeded');
+ A.equal((await exact(writer))[1],null,'serialized full deletion removed settings');
+
+ // A browser without Web Locks must stay read-only and still permit simple calculation.
+ const readOnly=await browser.newContext({viewport:{width:390,height:844}});
+ await readOnly.addInitScript(()=>Object.defineProperty(navigator,'locks',{value:undefined,configurable:true}));
+ const ro=await readOnly.newPage();ro.on('dialog',d=>d.accept());ro.on('pageerror',e=>errors.push(e.message));
+ await ro.goto(url,{waitUntil:'load'});await ro.evaluate(({key,fixture})=>localStorage.setItem(key,JSON.stringify(fixture)),{key,fixture});await ro.reload({waitUntil:'load'});
+ A.equal(await ro.evaluate(()=>typeof navigator.locks),'undefined','test removed Web Locks');
+ A.ok((await ro.locator('#storageConflictText').innerText()).includes('排他ロック'));
+ const readonlyBefore=await exact(ro);A.equal((await importRow(ro,'8000')).valid,false,'read-only import refused');
+ A.deepEqual(await exact(ro),readonlyBefore,'unsupported-lock storage is unchanged');
+ await ro.locator('#pretradeForm [name="entry"]').fill('5000');await ro.locator('#pretradeQtyPicker').selectOption('100');await ro.locator('[data-stop-percent="7"]').click();
+ A.ok((await ro.locator('#pretradeFocus').innerText()).includes('35,000円'),'standalone calc still works read-only');
+ A.deepEqual(await exact(ro),readonlyBefore,'read-only settings/portfolio keys unchanged after input');
+ const readOnlySnapshot=await ro.evaluate(()=>GuardedStorage.readConsistent());
+ A.equal(readOnlySnapshot.valid,true);A.equal(readOnlySnapshot.coherent,false,'no-lock backup snapshot never promises atomic consistency');
+ await readOnly.close();
+ A.deepEqual(errors,[]);console.log('PASS two live tabs: old data prevented, reload edit, clear/restore stale tabs blocked, concurrent write serialized, rollback, serialized backup-export races and no-lock read-only');
  }finally{if(browser)await browser.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1});

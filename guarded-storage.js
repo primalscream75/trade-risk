@@ -36,8 +36,24 @@ const GuardedStorage=(()=>{
   };
   const result=pending.then(run,run);pending=result.catch(()=>{});return result;
  }
+ async function readConsistent(){
+  const run=async()=>{
+   try{
+    if(navigator.locks?.request){
+     const snapshot=await navigator.locks.request(StorageGuard.lockName,{mode:'exclusive'},()=>StorageGuard.capture(localStorage,keys));
+     return {valid:true,coherent:true,snapshot};
+    }
+    // Read-only recovery is possible even without a lock, but never assert
+    // cross-key atomicity. Abort if even this immediate consistency check fails.
+    const before=StorageGuard.capture(localStorage,keys),after=StorageGuard.capture(localStorage,keys);
+    if(keys.some(k=>before[k].raw!==after[k].raw||before[k].revision!==after[k].revision))return {valid:false,reason:'保存中の別タブがあるためバックアップを保留しました'};
+    return {valid:true,coherent:false,snapshot:after};
+   }catch{return {valid:false,reason:'保存データの読み取りに失敗しました'};}
+  };
+  const result=pending.then(run,run);pending=result.catch(()=>{});return result;
+ }
  function setBusy(v){busy=Boolean(v);show();}
  if(initializing){pending=navigator.locks.request(StorageGuard.lockName,{mode:'exclusive'},()=>{const now=StorageGuard.capture(localStorage,keys);for(const k of keys)if(now[k].raw!==expected[k]?.raw||now[k].revision!==expected[k]?.revision)mark(k);}).catch(()=>{for(const k of keys)mark(k);}).finally(()=>{initializing=false;show();});}
  show();
- return {P,S,read,write,isBlocked,setBusy,isBusy:()=>busy||initializing};
+ return {P,S,read,readConsistent,write,isBlocked,setBusy,isBusy:()=>busy||initializing};
 })();
