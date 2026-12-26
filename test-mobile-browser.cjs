@@ -330,6 +330,39 @@ async function scenario(engine,name,url,width=390){
   });
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).accounts.find(a=>a.id==='husband').reconciliationEvidence.principal),500000,'margin editing alone does not erase positive evidence');
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).accounts.find(a=>a.id==='husband').creditHistoryRequired),true,'prior credit requires explicit reconciliation');
+  // A legitimate older cash-only file may lack today's outstanding credit
+  // marker. The real restore path must carry it for the same account ID.
+  const earlierFile=await page.evaluate(()=>{
+   const original=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1'));const target=structuredClone(original);
+   const h=target.accounts.find(a=>a.id==='husband');delete h.creditHistoryRequired;h.margin=null;h.marginUpdatedAt=null;h.reconciledAt=null;h.reconciliationEvidence=null;
+   return JSON.stringify(BackupCore.make(target,JSON.parse(localStorage.getItem('trade-risk-v01')||'{}')));
+  });
+  await page.locator('[data-tab="settings"]').evaluate(b=>b.click());
+  await page.locator('#backupFile').setInputFiles({name:'old-cash-only-synthetic.json',mimeType:'application/json',buffer:Buffer.from(earlierFile)});
+  page.once('dialog',d=>d.accept());
+  await Promise.all([page.waitForEvent('framenavigated',{predicate:f=>f===page.mainFrame()}),page.locator('#backupImport').click()]);
+  await page.waitForLoadState('load');await page.waitForFunction(()=>!document.querySelector('main').inert&&!document.querySelector('main').hidden);
+  const afterOlder=await page.evaluate(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')));
+  assert.equal(afterOlder.accounts.find(a=>a.id==='husband').creditHistoryRequired,true,'same-ID old restore keeps current historical credit requirement');
+  assert.equal(afterOlder.accounts.find(a=>a.id==='husband').margin,null,'old file margin replaces previous values, only marker survives');
+  const currentQuoteTime=await page.evaluate(()=>{const d=new Date(Date.now()-60000);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);});
+  await page.locator('[data-tab="portfolio"]').click();
+  await page.locator('#positionsList > .result').first().getByRole('button',{name:'編集',exact:true}).click();
+  await page.locator('#positionForm [name="quoteObservation"]').fill(currentQuoteTime);
+  await page.locator('#positionForm button.primary').click();
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).positions.find(p=>p.account==='husband').quoteSource==='manual-confirmation'&&!GuardedStorage.isBusy());
+  assert.equal(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1'));return Portfolio.creditReconciliation(s.accounts.find(a=>a.id==='husband'),s.positions).valid;}),false,'fresh price alone after old restore cannot clear credit requirement');
+  if(!await page.locator('#extraTools').evaluate(x=>x.open))await page.locator('#extraTools > summary').click();
+  await page.locator('[data-tab="stress"]').click();
+  await page.locator('#stressAccount').selectOption('husband');
+  for(const [name,val] of Object.entries({effective:50000,principal:0,collateral:0,threshold:20}))await page.locator('#marginForm [name="'+name+'"]').fill(String(val));
+  await page.locator('#marginForm button.primary').click();
+  await page.waitForFunction(()=>{
+   const a=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).accounts.find(a=>a.id==='husband');
+   return a.margin?.principal===0&&!GuardedStorage.isBusy();
+  });
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).accounts.find(a=>a.id==='husband').creditHistoryRequired),true,'zero margin alone after old restore remains unverified');
+
   await page.locator('[data-tab="portfolio"]').click();
   const zeroDetails=page.locator('#accountsList > .result').first().locator('details');
   await zeroDetails.locator('summary').click();

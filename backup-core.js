@@ -45,14 +45,38 @@ const BackupCore=(()=>{
   const obj={format:'trade-risk-backup',version:1,exportedAt:new Date().toISOString(),portfolio:portfolio||{accounts:[],positions:[]},settings:settings??null};
   check(obj);return obj;
  }
- function prepare(s){
+ function currentCreditCarryIds(current){
+  if(current===null||current===undefined)return new Set();
+  if(!current||!Array.isArray(current.accounts)||!Array.isArray(current.positions))throw Error('現行口座データの整合性が不明です。復元を保留し元rawを保全してください');
+  const ids=new Set();
+  for(const a of current.accounts){
+   if(!a||typeof a!=='object'||!saneText(a.id,100)||ids.has(a.id))throw Error('現行口座IDが不正・重複しています。復元を保留し元rawを保全してください');
+   ids.add(a.id);
+  }
+  for(const p of current.positions)if(!p||typeof p!=='object'||!ids.has(p.account))throw Error('現行建玉の口座が不明です。復元を保留し元rawを保全してください');
+  const carry=new Set();
+  for(const a of current.accounts){
+   const owned=current.positions.filter(p=>p.account===a.id);
+   const possiblyCredit=owned.some(p=>p.kind!=='cash');
+   if(possiblyCredit||!Credit.creditReconciliation(a,[]).valid||Credit.isDatedZeroEvidence(a.reconciliationEvidence))carry.add(a.id);
+  }
+  return carry;
+ }
+ function prepare(s,currentPortfolio){
   check(s);
-  const restored={...s.portfolio,accounts:s.portfolio.accounts.map(a=>({...a,reconciledAt:null,reconciliationEvidence:Credit.isDatedZeroEvidence(a.reconciliationEvidence)?{...a.reconciliationEvidence,count:0,principal:0}:null,marginUpdatedAt:null})),positions:s.portfolio.positions.map(p=>({...p,updatedAt:null,quoteObservedAt:null,quoteSource:null}))};
+  const carry=currentCreditCarryIds(currentPortfolio);
+  const restored={...s.portfolio,accounts:s.portfolio.accounts.map(a=>({...a,...(carry.has(a.id)?{creditHistoryRequired:true}:{}),reconciledAt:null,reconciliationEvidence:Credit.isDatedZeroEvidence(a.reconciliationEvidence)?{...a.reconciliationEvidence,count:0,principal:0}:null,marginUpdatedAt:null})),positions:s.portfolio.positions.map(p=>({...p,updatedAt:null,quoteObservedAt:null,quoteSource:null}))};
   const result=Period.restored(restored),history=History.check(result);if(!history.valid)throw Error(history.reason);
   return {[PORTFOLIO_KEY]:JSON.stringify(result),[SETTINGS_KEY]:s.settings===null||s.settings===undefined?null:JSON.stringify(s.settings)};
  }
  function restore(storage,s){
-  const changes=prepare(s),before=new Map([[PORTFOLIO_KEY,storage.getItem(PORTFOLIO_KEY)],[SETTINGS_KEY,storage.getItem(SETTINGS_KEY)]]);
+  check(s);
+  const before=new Map([[PORTFOLIO_KEY,storage.getItem(PORTFOLIO_KEY)],[SETTINGS_KEY,storage.getItem(SETTINGS_KEY)]]);
+  let current=null;
+  if(before.get(PORTFOLIO_KEY)!==null){
+   try{current=JSON.parse(before.get(PORTFOLIO_KEY));if(!current)throw Error('empty');}catch{throw Error('現行口座データを読めません。復元を保留し元rawを保全してください');}
+  }
+  const changes=prepare(s,current);
   const apply=(key,value)=>value===null?storage.removeItem(key):storage.setItem(key,value);
   const afterPortfolio=changes[PORTFOLIO_KEY],afterSettings=changes[SETTINGS_KEY];
   try{

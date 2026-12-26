@@ -22,8 +22,14 @@
   const f=$('backupFile').files?.[0];if(!f){inform('先にバックアップJSONを選んでください。');return;}
   if(f.size>8*1024*1024){inform('ファイルが大きすぎます（最大8MB）。');return;}
   try{let raw=await f.text(),b=JSON.parse(raw),n=BackupCore.check(b);
-   if(!confirm(`バックアップ：口座${n.accounts}件・建玉${n.positions}件を復元します。現在の口座・建玉情報は置き換わります。撤退価格履歴も対象ファイルの記録に置き換わります。復元した価格・保証金の時点とSBI照合は未確認になります。先に現在のデータをバックアップすることを推奨します。続行しますか？`))return;
-   if(GuardedStorage.isBusy())return;GuardedStorage.setBusy(true);const result=await GuardedStorage.write(BackupCore.prepare(b));if(!result.valid){GuardedStorage.setBusy(false);inform('復元できません：'+result.reason);return;}
+   if(!confirm(`バックアップ：口座${n.accounts}件・建玉${n.positions}件を復元します。現在の口座・建玉情報は置き換わります。撤退価格履歴も対象ファイルの記録に置き換わります。復元した価格・保証金の時点とSBI照合は未確認になります。同じ口座IDで現在の信用確認が必要な事実は、安全のため引き継ぎます。先に現在のデータをバックアップすることを推奨します。続行しますか？`))return;
+   if(GuardedStorage.isBusy())return;GuardedStorage.setBusy(true);
+   const current=await GuardedStorage.readConsistent();
+   if(!current.valid||!current.coherent)throw Error('現行保存データを確認できません。復元を保留し元rawを保全してください');
+   const rawCurrent=current.snapshot[BackupCore.PORTFOLIO_KEY].raw;
+   let currentPortfolio=null;
+   if(rawCurrent!==null){try{currentPortfolio=JSON.parse(rawCurrent);if(!currentPortfolio)throw Error('empty');}catch{throw Error('現行口座データを読めません。復元を保留し元rawを保全してください');}}
+   const result=await GuardedStorage.write(BackupCore.prepare(b,currentPortfolio));if(!result.valid){GuardedStorage.setBusy(false);inform('復元できません：'+result.reason);return;}
    inform('復元しました。画面を再読み込みします。');location.reload();
   }catch(e){GuardedStorage.setBusy(false);inform('復元できません：'+e.message);}
  };
