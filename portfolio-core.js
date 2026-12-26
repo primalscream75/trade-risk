@@ -16,7 +16,19 @@ const Portfolio={
   const coverage=this.creditCoverage(account,positions);
   if(coverage.missing)return {valid:false,applicable:true,missing:true,reasons:[coverage.reason]};
   const credit=positions.filter(p=>p.account===account.id&&['long','short'].includes(p.kind));
-  if(!credit.length)return {valid:true,applicable:false,missing:false,reasons:[]};
+  if(!credit.length){
+   // No rows is not proof of zero credit when a user-provided record is
+   // present but has malformed or missing count/principal. Preserve legacy
+   // cash-only accounts with no such record and explicit, consistent zero.
+   const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+   const decimal=v=>typeof v==='number'?v:typeof v==='string'&&/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(v.trim())?Number(v):NaN;
+   const validZero=v=>Number.isFinite(decimal(v))&&decimal(v)===0;
+   const m=account.margin,ev=account.reconciliationEvidence;
+   const malformedMargin=m!==undefined&&m!==null&&(!record(m)||!validZero(m.principal));
+   const malformedEvidence=ev!==undefined&&ev!==null&&(!record(ev)||!validZero(ev.count)||!validZero(ev.principal));
+   if(malformedMargin||malformedEvidence)return {valid:false,applicable:true,missing:false,reasons:['登録信用建玉が0件ですが、保証金資料の信用建代金または照合記録の件数・建代金が不明・不正です。SBIと照合してください']};
+   return {valid:true,applicable:false,missing:false,reasons:[]};
+  }
   const number=v=>v===null||v===undefined||typeof v==='boolean'||(typeof v==='string'&&!v.trim())?NaN:Number(v);
   const stamp=v=>typeof v==='string'&&Number.isFinite(Date.parse(v))?Date.parse(v):null;
   const fresh=t=>t!==null&&t<=now&&now-t<86400000;

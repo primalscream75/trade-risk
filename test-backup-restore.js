@@ -29,3 +29,27 @@ const verified=B.make({accounts:[{id:'a',name:'検証用',equity:1000000,reconci
 B.restore(s,verified);const recovered=JSON.parse(s.getItem(B.PORTFOLIO_KEY));
 ok(recovered.accounts[0].reconciliationEvidence===null&&recovered.accounts[0].marginUpdatedAt===null&&recovered.accounts[0].reconciledAt===null,'restored broker evidence invalidated');
 ok(recovered.positions[0].updatedAt===null&&recovered.positions[0].quoteObservedAt===null&&recovered.positions[0].quoteSource===null&&recovered.positions[0].stop===900,'restored position remains but quote freshness invalidated');
+
+// Explicit missing/invalid credit evidence cannot disappear on restoration.
+const cash={id:'cash',account:'a',kind:'cash',entry:1000,current:1100,qty:100,stop:1000};
+const normal={id:'a',name:'合成A',equity:1000000};
+for(const account of [
+ {...normal,reconciliationEvidence:{count:1,principal:100000}},
+ {...normal,reconciliationEvidence:{count:0,principal:'不明'}},
+ {...normal,reconciliationEvidence:{count:0}},
+ {...normal,reconciliationEvidence:{count:-1,principal:0}},
+ {...normal,margin:{principal:100000,effective:50000,collateral:0,threshold:20}},
+ {...normal,margin:{principal:-1,effective:50000,collateral:0,threshold:20}}
+]){
+ const bad={format:'trade-risk-backup',version:1,portfolio:{accounts:[account],positions:[cash]},settings:null};
+ assert.throws(()=>B.make(bad.portfolio,null),/信用/);
+ assert.throws(()=>B.prepare(bad),/信用/);
+ const store=fake({[B.PORTFOLIO_KEY]:'ORIGINAL_RAW',[B.SETTINGS_KEY]:'ORIGINAL_SETTINGS'});
+ assert.throws(()=>B.restore(store,bad),/信用/);
+ assert.equal(store.getItem(B.PORTFOLIO_KEY),'ORIGINAL_RAW');assert.equal(store.getItem(B.SETTINGS_KEY),'ORIGINAL_SETTINGS');
+}
+for(const account of [normal,{...normal,margin:null,reconciliationEvidence:null},{...normal,margin:{principal:0,effective:50000,collateral:0,threshold:20},reconciliationEvidence:{count:0,principal:0}}]){
+ const valid=B.make({accounts:[account],positions:[cash]},null),restored=JSON.parse(B.prepare(valid)[B.PORTFOLIO_KEY]);
+ assert.equal(restored.positions[0].qty,100);assert.equal(restored.positions[0].quoteObservedAt,null);assert.equal(restored.accounts[0].reconciliationEvidence,null);
+}
+console.log('PASS zero-row credit evidence backup/restore rejection, raw preservation, absent and explicit zero legacy compatibility');

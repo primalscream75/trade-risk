@@ -258,6 +258,41 @@ async function scenario(engine,name,url,width=390){
   assert.equal(await page.evaluate(()=>Object.hasOwn(JSON.parse(localStorage.getItem('trade-risk-v01')||'{}'),'dashboardStopDistance')),false,'other settings save must not include transient threshold');
   assert.ok((await page.locator('#portfolioSummary').innerText()).includes('信用建玉が未登録'),'portfolio summary warns on missing credit rows');
   assert.ok((await page.locator('#marginSummary').innerText()).includes('信用建玉が未登録'),'portfolio margin summary gate');
+  // An explicit malformed credit document with zero registered credit rows
+  // is not evidence of zero credit, and cannot be laundered by restoration.
+  await page.evaluate(async()=>{
+   const original=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1'));const data=JSON.parse(JSON.stringify(original));
+   const h=data.accounts.find(a=>a.id==='husband');h.margin={...h.margin,principal:-1};h.reconciledAt=null;h.reconciliationEvidence=null;
+   if(!StopHistoryIntegration.onPortfolioChange(original,data).valid)throw Error('synthetic history setup failed');if(!(await GuardedStorage.write({'trade-risk-portfolio-v1':JSON.stringify(data)})).valid)throw Error('synthetic malformed credit setup failed');
+  });
+  await page.reload({waitUntil:'load'});
+  assert.equal(await page.locator('#dashboardStopDistance').inputValue(),'','transient threshold not hydrated after first reload');
+  await page.locator('#pretradeForm [name="account"]').selectOption('husband');
+  await page.locator('[data-direction-pick="cash"]').click();
+  await page.locator('#pretradeThemePicker').selectOption('半導体');
+  await page.locator('#pretradeForm input[name="entry"]').fill('5000');
+  await page.locator('#pretradeQtyPicker').selectOption('100');
+  await page.locator('[data-stop-percent="3"]').click();
+  assert.equal(await page.locator('#pretradeResult h3').textContent(),'情報不足で未判定');
+  assert.match(await page.locator('#pretradeResult').innerText(),/不明・不正/);
+  assert.equal(await page.locator('#pretradeFocus .risk-scenarios').count(),0);
+  if(!await page.locator('#extraTools').evaluate(x=>x.open))await page.locator('#extraTools > summary').click();
+  await page.locator('[data-tab="dashboard"]').click();
+  await page.locator('#dashboardScope').selectOption('all');
+  assert.match(await page.locator('#dashboardAudit').innerText(),/不明・不正/);
+  assert.match(await page.locator('#qualityReport').innerText(),/不明・不正/);
+  await page.locator('[data-tab="settings"]').evaluate(b=>b.click());
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('trade-risk-v01')||'{}').dashboardScope==='all'&&!GuardedStorage.isBusy());
+  const malformedBackup=await page.evaluate(()=>{
+   const s=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1'));const h=s.accounts.find(a=>a.id==='husband');h.margin=null;h.reconciliationEvidence={count:0,principal:'不明'};
+   return {portfolioRaw:localStorage.getItem('trade-risk-portfolio-v1'),settingsRaw:localStorage.getItem('trade-risk-v01'),restore:JSON.stringify({format:'trade-risk-backup',version:1,portfolio:s,settings:null})};
+  });
+  await page.locator('#backupFile').setInputFiles({name:'invalid-credit-synthetic.json',mimeType:'application/json',buffer:Buffer.from(malformedBackup.restore)});
+  await page.locator('#backupImport').click();
+  await page.waitForFunction(()=>document.querySelector('#backupStatus').textContent.includes('復元できません'));
+  assert.match(await page.locator('#backupStatus').innerText(),/信用資料/);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('trade-risk-portfolio-v1')),malformedBackup.portfolioRaw);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('trade-risk-v01')),malformedBackup.settingsRaw);
   // Quote freshness is independent from metadata edits. Use a synthetic
   // 48h-old cash holding and a second account as an isolation control.
   const oldQuote=new Date(Date.now()-48*3600000).toISOString();

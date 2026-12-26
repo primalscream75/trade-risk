@@ -59,3 +59,34 @@ checkAll({...verified,reconciliationEvidence:{...verified.reconciliationEvidence
 checkAll({...verified,margin:{...verified.margin,principal:130000}},false);
 checkAll({...verified,reconciledAt:null,reconciliationEvidence:null},false);
 console.log('PASS common reconciliation future/24h/count/principal/timestamp gates across all screens');
+
+// Explicit malformed/unknown credit documents are not evidence of zero rows.
+const badZeroDocs=[
+ {...ac('a'),margin:{principal:-1}}, {...ac('a'),margin:{principal:'不明'}},
+ {...ac('a'),margin:{principal:true}}, {...ac('a'),margin:{principal:null}},
+ {...ac('a'),margin:{}}, {...ac('a'),margin:{principal:''}}, {...ac('a'),margin:{principal:[]}},
+ {...ac('a'),margin:{principal:'0x0'}}, {...ac('a'),margin:{principal:Infinity}},
+ {...ac('a'),reconciliationEvidence:{count:-1,principal:0}},
+ {...ac('a'),reconciliationEvidence:{count:0,principal:'不明'}},
+ {...ac('a'),reconciliationEvidence:{count:0}}, {...ac('a'),reconciliationEvidence:{principal:0}},
+ {...ac('a'),reconciliationEvidence:{count:false,principal:0}}, {...ac('a'),reconciliationEvidence:[]}
+];
+for(const account of badZeroDocs){
+ const as=[account,...others],gate=G.creditReconciliation(account,holdings,now),p=P.assess(as,holdings,order,now);
+ A.equal(gate.valid,false);A.equal(gate.missing,false);A.ok(gate.reasons[0].includes('不明・不正'));
+ A.equal(p.status,'unverified');A.equal(p.complete,false);A.equal(J.scenarios(p,100,{loss:10000}).length,0);
+ A.equal(P.assess(as,holdings,{...order,direction:'short',stop:1050},now).status,'unverified');
+ A.equal(G.summarize([holdings[0]],account.equity,10,account,now).riskComplete,false);
+ A.equal(G.marginGate(account,holdings,now).valid,false);
+ A.equal(D.calculate(as,holdings,10,10,now).riskComplete,false);
+ A.equal(R.audit(as,holdings,now).accounts[0].status,'要確認');
+ A.equal(Q.audit({accounts:as,positions:holdings},now).readiness,'要確認・未判定');
+ A.ok(H.summarize({accounts:as,positions:holdings},now).accounts.find(x=>x.id==='a').needsReview);
+ A.equal(P.assess(as,holdings,{...order,account:'b',theme:'テーマB'},now).status,'within-budget');
+ const over=P.assess(as,holdings,{...order,qty:1000},now);A.equal(over.status,'exceeded');A.equal(over.complete,false);
+}
+for(const account of [ac('a'),{...ac('a'),margin:null,reconciliationEvidence:null},{...ac('a'),margin:{principal:0}},{...ac('a'),margin:{principal:'0'},reconciliationEvidence:{count:0,principal:0}}]){
+ A.equal(G.creditReconciliation(account,holdings,now).valid,true);
+ A.equal(P.assess([account,...others],holdings,order,now).status,'within-budget');
+}
+console.log('PASS malformed zero-credit documents fail closed across surfaces and preserve explicit zero/absent legacy, other account and known exceed');

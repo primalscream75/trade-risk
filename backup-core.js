@@ -3,6 +3,7 @@
 const BackupCore=(()=>{
  const Period=typeof module!=='undefined'?require('./period-loss-integration'):PeriodLossIntegration;
  const History=typeof module!=='undefined'?require('./stop-history-integration'):StopHistoryIntegration;
+ const Credit=typeof module!=='undefined'?require('./portfolio-core'):Portfolio;
  const PORTFOLIO_KEY='trade-risk-portfolio-v1';
  const SETTINGS_KEY='trade-risk-v01';
  const finitePositive=v=>typeof v==='number'&&Number.isFinite(v)&&v>0;
@@ -18,7 +19,7 @@ const BackupCore=(()=>{
    if(!a||!saneText(a.id,100)||!saneText(a.name)||ids.has(a.id)||!finitePositive(a.equity))throw Error('口座ID・名称・純資産が不正です');
    if(a.margin!==undefined&&a.margin!==null){
     const m=a.margin;
-    if(typeof m!=='object'||!Number.isFinite(m.effective)||!Number.isFinite(m.principal)||m.principal<0||!Number.isFinite(m.collateral)||m.collateral<0||!Number.isFinite(m.threshold)||m.threshold<=0||m.threshold>100)throw Error('信用保証金データが不正です');
+    if(typeof m!=='object'||!Number.isFinite(m.effective)||!Number.isFinite(m.principal)||m.principal<0||!Number.isFinite(m.collateral)||m.collateral<0||!Number.isFinite(m.threshold)||m.threshold<=0||m.threshold>100)throw Error('信用保証金データが不正です。通常バックアップ・復元を保留します。未照合rawの復旧用出力で原データを保全してください');
    }
    ids.add(a.id);
   }
@@ -27,6 +28,14 @@ const BackupCore=(()=>{
    if(x.stop!==undefined&&x.stop!==null&&(!Number.isFinite(x.stop)||x.stop<0))throw Error('撤退価格が不正です');
    if(x.lotKey!==undefined&&typeof x.lotKey!=='string')throw Error('建玉識別子が不正です');
    positionIds.add(x.id);
+  }
+  // Restoration deliberately invalidates old reconciliation evidence. Do not
+  // allow a zero-credit-row account with positive/invalid explicit evidence
+  // to lose that evidence and later look like a cash-only account.
+  for(const a of p.accounts){
+   if(p.positions.some(x=>x.account===a.id&&['long','short'].includes(x.kind)))continue;
+   const gate=Credit.creditReconciliation(a,p.positions);
+   if(!gate.valid)throw Error('信用資料と建玉が不整合です：'+gate.reasons[0]+'。通常バックアップ・復元を保留します。未照合rawの復旧用出力で原データを保全してください');
   }
   const period=Period.check(p);if(!period.valid)throw Error(period.reason);const history=History.check(p);if(!history.valid)throw Error(history.reason);
   if(s.settings!==null&&s.settings!==undefined&&(typeof s.settings!=='object'||Array.isArray(s.settings)))throw Error('基本設定が不正です');
