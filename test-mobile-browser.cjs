@@ -96,7 +96,19 @@ async function scenario(engine,name,url,width=390){
   });
   assert.match(await page.locator('#pretradeEventSummary').innerText(),/未確認/);
   await page.locator('#pretradeEventPanel > summary').click();
+  // A browser-restored field value alone is not a session observation.
+  await page.evaluate(()=>{
+   const f=document.querySelector('#pretradeForm');f.elements.namedItem('eventStatus').value='none-in-checked-scope';
+   document.dispatchEvent(new Event('trade-risk-period-change'));
+  });
+  assert.equal(await page.locator('#pretradeForm [name="eventStatus"]').inputValue(),'unknown','unverified history-restored selection cleared');
+  assert.match(await page.locator('#pretradeEventSummary').innerText(),/未確認/);
   await page.locator('#pretradeForm [name="eventStatus"]').selectOption('scheduled');
+  await page.evaluate(()=>{
+   const f=document.querySelector('#pretradeForm');f.elements.namedItem('eventStatus').value='none-in-checked-scope';
+   document.dispatchEvent(new Event('trade-risk-period-change'));
+  });
+  assert.equal(await page.locator('#pretradeForm [name="eventStatus"]').inputValue(),'scheduled','valid session observation remains authoritative after redraw');
   assert.match(await page.locator('#pretradeEventSummary').innerText(),/予定あり/);
   assert.match(await page.locator('#pretradeEventNotice').innerText(),/ギャップ/);
   assert.equal(await page.locator('#pretradeResult h3').textContent(),headline,'event reminder does not upgrade or hide numeric budget');

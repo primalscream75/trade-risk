@@ -12,7 +12,8 @@
  function clearEventReview(){eventRecord=null;if(eventField)eventField.value='unknown';}
  function renderEventReview(data){
   const notice=PretradeView.eventReview(eventRecord,data.account,data.securityCode);
-  if(notice.kind==='unknown'&&eventRecord)clearEventReview();
+  if(notice.kind==='unknown')clearEventReview();
+  else if(eventField&&eventField.value!==eventRecord.status)eventField.value=eventRecord.status;
   const summary=byId('pretradeEventSummary'),detail=byId('pretradeEventNotice');
   summary.textContent=notice.summary;summary.className=notice.kind==='caution'||notice.kind==='unknown'?'warn':'';
   detail.textContent=notice.detail;detail.className=notice.kind==='caution'||notice.kind==='unknown'?'note warn':'note';
