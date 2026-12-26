@@ -3,7 +3,7 @@
 const GuardedStorage=(()=>{
  const P='trade-risk-portfolio-v1',S='trade-risk-v01',keys=[P,S],blocked=new Set();
  const canWrite=()=>!!navigator.locks?.request&&StorageFence.available();
- let expected={},pending=Promise.resolve(),busy=false,critical=false,initializing=canWrite();
+ let expected={},pending=Promise.resolve(),busy=false,critical=false,initializing=canWrite(),portfolioInvalidReason='';
  try{expected=StorageGuard.capture(localStorage,keys);}catch{for(const k of keys)blocked.add(k);}
  const el=id=>document.getElementById(id);
  function accountDataAllowed(){return canWrite()&&!initializing&&!blocked.has(P)&&!critical;}
@@ -14,12 +14,13 @@ const GuardedStorage=(()=>{
   if(!banner||!msg)return;
   const problem=initializing||critical||blocked.size||!canWrite();
   banner.hidden=!problem;
-  msg.textContent=initializing?'保存データを照合しています。完了までお待ちください。':critical?'保存と復旧に失敗。再読み込みせずデータを保全してください':blocked.has(P)?'別タブの更新を検出しました。保存と建玉の判定を停止しました。保存済みデータを守るため再読み込みしてください。':blocked.has(S)?'別タブで基本設定が変更されました。設定保存は停止しています。再読み込みしてください。':!canWrite()?'このブラウザでは排他ロックと保存整合性を確認できません。口座・建玉・期間の判定と保存は停止しました。単体の参考計算だけ利用できます。':'';
+  msg.textContent=initializing?'保存データを照合しています。完了までお待ちください。':critical?'保存と復旧に失敗。再読み込みせずデータを保全してください':blocked.has(P)?(portfolioInvalidReason||'別タブの更新を検出しました。保存と建玉の判定を停止しました。保存済みデータを守るため再読み込みしてください。'):blocked.has(S)?'別タブで基本設定が変更されました。設定保存は停止しています。再読み込みしてください。':!canWrite()?'このブラウザでは排他ロックと保存整合性を確認できません。口座・建玉・期間の判定と保存は停止しました。単体の参考計算だけ利用できます。':'';
   reload.hidden=initializing||critical||!blocked.size;
   const recovery=el('storageRecoveryExport');if(recovery)recovery.hidden=initializing||!problem;
  }
  el('storageConflictReload')?.addEventListener('click',()=>location.reload());
  function mark(key){blocked.add(key);show();}
+ function blockPortfolio(reason){portfolioInvalidReason=String(reason||'登録データの整合性を確認できません。元データを保全してください。');mark(P);}
  window.addEventListener('storage',e=>{
   if(e.storageArea!==localStorage)return;
   for(const k of keys)if(e.key===null||e.key===k||e.key===StorageGuard.revisionKey(k))mark(k);
@@ -81,5 +82,5 @@ const GuardedStorage=(()=>{
   show();
  });}
  show();
- return {P,S,read,readConsistent,recoveryRaw,accountDataAllowed,write,isBlocked,setBusy,isBusy:()=>busy||initializing};
+ return {P,S,read,readConsistent,recoveryRaw,accountDataAllowed,blockPortfolio,write,isBlocked,setBusy,isBusy:()=>busy||initializing};
 })();

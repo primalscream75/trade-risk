@@ -8,7 +8,9 @@
   try{const result=await getData();const b=result.data,blob=new Blob([JSON.stringify(b,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='trade-risk-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);inform((result.coherent?'バックアップを生成しました。':'整合性未確認のバックアップを生成しました。')+'iPhoneの「ファイル」に保存されたか確認してください。');}
   catch(e){inform('バックアップできません：'+e.message);}
  };
- $('storageRecoveryExport').onclick=()=>{if(!confirm('未照合の保存データを別形式で保全します。口座情報などの個人情報を含む可能性があり、通常バックアップとして復元できません。外部へ共有せず端末内で保管してください。続けますか？'))return;try{const b=GuardedStorage.recoveryRaw(),blob=new Blob([JSON.stringify(b,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='trade-risk-UNVERIFIED-recovery-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);$('storageRecoveryStatus').textContent='未照合の復旧用ファイルを生成しました。通常の復元には使用できません。';}catch(e){$('storageRecoveryStatus').textContent='元データを保全できません：'+e.message;}};
+ function exportRecovery(statusElement){if(!confirm('未照合の保存データを別形式で保全します。口座情報などの個人情報を含む可能性があり、通常バックアップとして復元できません。外部へ共有せず端末内で保管してください。続けますか？'))return;try{const b=GuardedStorage.recoveryRaw(),blob=new Blob([JSON.stringify(b,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='trade-risk-UNVERIFIED-recovery-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);statusElement.textContent='未照合の復旧用ファイルを生成しました。通常の復元には使用できません。';}catch(e){statusElement.textContent='元データを保全できません：'+e.message;}}
+ $('storageRecoveryExport').onclick=()=>exportRecovery($('storageRecoveryStatus'));
+ $('settingsRecoveryExport').onclick=()=>exportRecovery(status);
  $('backupDeleteAll').onclick=async()=>{
   if(GuardedStorage.isBusy())return;
   if(!confirm('この端末の口座・建玉と基本設定をすべて削除します。バックアップがない場合は復元できません。続行しますか？'))return;
@@ -20,7 +22,7 @@
   const f=$('backupFile').files?.[0];if(!f){inform('先にバックアップJSONを選んでください。');return;}
   if(f.size>8*1024*1024){inform('ファイルが大きすぎます（最大8MB）。');return;}
   try{let raw=await f.text(),b=JSON.parse(raw),n=BackupCore.check(b);
-   if(!confirm(`バックアップ：口座${n.accounts}件・建玉${n.positions}件を復元します。現在の口座・建玉情報は置き換わります。復元した価格・保証金の時点とSBI照合は未確認になります。先に現在のデータをバックアップすることを推奨します。続行しますか？`))return;
+   if(!confirm(`バックアップ：口座${n.accounts}件・建玉${n.positions}件を復元します。現在の口座・建玉情報は置き換わります。撤退価格履歴も対象ファイルの記録に置き換わります。復元した価格・保証金の時点とSBI照合は未確認になります。先に現在のデータをバックアップすることを推奨します。続行しますか？`))return;
    if(GuardedStorage.isBusy())return;GuardedStorage.setBusy(true);const result=await GuardedStorage.write(BackupCore.prepare(b));if(!result.valid){GuardedStorage.setBusy(false);inform('復元できません：'+result.reason);return;}
    inform('復元しました。画面を再読み込みします。');location.reload();
   }catch(e){GuardedStorage.setBusy(false);inform('復元できません：'+e.message);}

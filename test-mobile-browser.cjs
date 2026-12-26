@@ -174,10 +174,10 @@ async function scenario(engine,name,url,width=390){
   // On-device data may already be corrupted by previous imports. Verify
   // the headline never reports a clean safe result for duplicate lots.
   await page.evaluate(async()=>{
-   const data=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1'));
+   const original=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1'));const data=JSON.parse(JSON.stringify(original));
    const x=data.positions.find(p=>p.account==='husband');
    data.positions.push({...x,id:'badDuplicate',lotKey:'2026-A'});
-   if(!(await GuardedStorage.write({'trade-risk-portfolio-v1':JSON.stringify(data)})).valid)throw Error('synthetic fixture setup failed');
+   if(!StopHistoryIntegration.onPortfolioChange(original,data).valid)throw Error('synthetic history setup failed');if(!(await GuardedStorage.write({'trade-risk-portfolio-v1':JSON.stringify(data)})).valid)throw Error('synthetic fixture setup failed');
   });
   await page.reload({waitUntil:'load'});
   await page.locator('#pretradeForm [name="account"]').selectOption('husband');
@@ -196,9 +196,9 @@ async function scenario(engine,name,url,width=390){
   // Positive credit principal with no registered credit rows must not
   // silently become a clean cash-order risk verdict. Other account stays intact.
   await page.evaluate(async()=>{
-   const data=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1'));
+   const original=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1'));const data=JSON.parse(JSON.stringify(original));
    data.positions=data.positions.filter(p=>p.id!=='badDuplicate').map(p=>p.account==='husband'?{...p,kind:'cash'}:p);
-   if(!(await GuardedStorage.write({'trade-risk-portfolio-v1':JSON.stringify(data)})).valid)throw Error('synthetic fixture setup failed');
+   if(!StopHistoryIntegration.onPortfolioChange(original,data).valid)throw Error('synthetic history setup failed');if(!(await GuardedStorage.write({'trade-risk-portfolio-v1':JSON.stringify(data)})).valid)throw Error('synthetic fixture setup failed');
   });
   await page.reload({waitUntil:'load'});
   await page.locator('#pretradeForm [name="account"]').selectOption('husband');
@@ -228,10 +228,10 @@ async function scenario(engine,name,url,width=390){
   // 48h-old cash holding and a second account as an isolation control.
   const oldQuote=new Date(Date.now()-48*3600000).toISOString();
   await page.evaluate(async oldQuote=>{
-   const data=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1'));
+   const original=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1'));const data=JSON.parse(JSON.stringify(original));
    const h=data.accounts.find(a=>a.id==='husband');h.margin=null;h.reconciledAt=null;h.reconciliationEvidence=null;
    Object.assign(data.positions.find(p=>p.account==='husband'),{updatedAt:oldQuote,quoteObservedAt:oldQuote,quoteSource:'manual-confirmation'});
-   if(!(await GuardedStorage.write({'trade-risk-portfolio-v1':JSON.stringify(data)})).valid)throw Error('synthetic fixture setup failed');
+   if(!StopHistoryIntegration.onPortfolioChange(original,data).valid)throw Error('synthetic history setup failed');if(!(await GuardedStorage.write({'trade-risk-portfolio-v1':JSON.stringify(data)})).valid)throw Error('synthetic fixture setup failed');
   },oldQuote);
   await page.reload({waitUntil:'load'});
   const secondBefore=await page.evaluate(()=>JSON.stringify(JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).positions.find(p=>p.account==='wife')));
@@ -264,7 +264,7 @@ async function scenario(engine,name,url,width=390){
   assert.equal(await quoteOrder(),'情報不足で未判定','unobserved price change remains unverified');
   // Legacy updatedAt is also never trusted, even if apparently recent.
   await page.evaluate(async()=>{
-   const d=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1'));const p=d.positions.find(p=>p.account==='husband');delete p.quoteObservedAt;delete p.quoteSource;if(!(await GuardedStorage.write({'trade-risk-portfolio-v1':JSON.stringify(d)})).valid)throw Error('synthetic fixture setup failed');
+   const original=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1'));const d=JSON.parse(JSON.stringify(original));const p=d.positions.find(p=>p.account==='husband');delete p.quoteObservedAt;delete p.quoteSource;if(!StopHistoryIntegration.onPortfolioChange(original,d).valid)throw Error('synthetic history setup failed');if(!(await GuardedStorage.write({'trade-risk-portfolio-v1':JSON.stringify(d)})).valid)throw Error('synthetic fixture setup failed');
   });
   await page.reload({waitUntil:'load'});
   assert.equal(await quoteOrder(),'情報不足で未判定','legacy recent edit timestamp cannot establish price provenance');

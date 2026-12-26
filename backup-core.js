@@ -2,6 +2,7 @@
 /* Portable backup validation and rollback-safe restoration. No network access. */
 const BackupCore=(()=>{
  const Period=typeof module!=='undefined'?require('./period-loss-integration'):PeriodLossIntegration;
+ const History=typeof module!=='undefined'?require('./stop-history-integration'):StopHistoryIntegration;
  const PORTFOLIO_KEY='trade-risk-portfolio-v1';
  const SETTINGS_KEY='trade-risk-v01';
  const finitePositive=v=>typeof v==='number'&&Number.isFinite(v)&&v>0;
@@ -27,7 +28,7 @@ const BackupCore=(()=>{
    if(x.lotKey!==undefined&&typeof x.lotKey!=='string')throw Error('建玉識別子が不正です');
    positionIds.add(x.id);
   }
-  const period=Period.check(p);if(!period.valid)throw Error(period.reason);
+  const period=Period.check(p);if(!period.valid)throw Error(period.reason);const history=History.check(p);if(!history.valid)throw Error(history.reason);
   if(s.settings!==null&&s.settings!==undefined&&(typeof s.settings!=='object'||Array.isArray(s.settings)))throw Error('基本設定が不正です');
   return {accounts:p.accounts.length,positions:p.positions.length};
  }
@@ -38,7 +39,8 @@ const BackupCore=(()=>{
  function prepare(s){
   check(s);
   const restored={...s.portfolio,accounts:s.portfolio.accounts.map(a=>({...a,reconciledAt:null,reconciliationEvidence:null,marginUpdatedAt:null})),positions:s.portfolio.positions.map(p=>({...p,updatedAt:null,quoteObservedAt:null,quoteSource:null}))};
-  return {[PORTFOLIO_KEY]:JSON.stringify(Period.restored(restored)),[SETTINGS_KEY]:s.settings===null||s.settings===undefined?null:JSON.stringify(s.settings)};
+  const result=Period.restored(restored),history=History.check(result);if(!history.valid)throw Error(history.reason);
+  return {[PORTFOLIO_KEY]:JSON.stringify(result),[SETTINGS_KEY]:s.settings===null||s.settings===undefined?null:JSON.stringify(s.settings)};
  }
  function restore(storage,s){
   const changes=prepare(s),before=new Map([[PORTFOLIO_KEY,storage.getItem(PORTFOLIO_KEY)],[SETTINGS_KEY,storage.getItem(SETTINGS_KEY)]]);
