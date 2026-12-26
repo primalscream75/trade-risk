@@ -173,3 +173,8 @@ RC10別候補は能力不足時に未照合rawを口座・基本設定のUIへ�
 Node VMのfence済合成口座でロックなし／IDBなしの両ケース、UI raw隔離、対象nav停止、単体main残存、書込拒否、通常backup拒否、別形式救済raw一致と通常復元拒否、原データ不変を確認。全軽量Node suite合格。CI両engineの実データ隔離・通常出力拒否・救済ダウンロード回帰を追加。一連の旧テストを保全。RC10は実ブラウザ/独立再審査まで未採用、実iPhone/SBI未確認、main/Pages変更なし。
 
 RC10コード基準97b3b80330ecd273fe973cf159dccb13f5d336ea（development/rc10-storage-isolation）。9ローカル変更blob一致、main74e835d保全。[専用CI 51931113710](https://github.com/primalscream75/trade-risk/actions/runs/51931113710)（ci/verify-rc10-97b3b8、523bda021a990b200a49bfb11ca311e26119ed48、workflowのpush対象追加1行）開始in_progress。最終結果と独立再審査は未確認。復旧専用ファイルは端末に現存する各rawのみ保全する。IDBはdigestだけのため既に上書きされた以前のrawを再構築できず、旧状態の完全復元を保証しない。安全な比較・復旧手順は別途審査を要する。
+
+## RC10 CI結果・RC11初期照合表示の小修正候補
+RC10専用CI51931113710 verify160560122910／mobile_smoke160560123404 success。直接実ログでChromium/WebKit320/390、PWA44 exact旧版更新/失敗保全/全タブ閉じ/storage raw保持/offline、両engineの実2タブ（旧・RC9確証・RC10 backend不可隔離/通常backup拒否/救済出力）、期間UI両engineのPASS確認。独立軽量VMも重大欠陥の解消を確認したが、能力ありの初期digest照合中だけmain.inert=trueかつhidden=falseでraw由来の判定が一瞬見える残存問題を発見。RC10コード97b3b8/docs044ce6を保全して候補分離。
+RC11はスクリプト実行前のHTMLからmain hidden、照合中の明示案内を表示、リロード・救済ボタンも照合中に隠す。初期digest一致後のみmainを解除し、失敗/競合は非表示継続。内部の元rawを保持した安全なhydrationは維持し、公開portfolio snapshotの口座データ利用フラグを照合完了まではfalseに変更。成功時だけ既存trade-risk-portfolio-change通知で注文前・確認事項・ダッシュボード・品質と画像取込口座リストを再描画。能力なしは従来RC10通り単体参考のみ、別形式のraw救済と通常backup禁止も維持。
+Node VMで初期markup隠蔽、遅延中main非表示/inert、公開口座利用false、内部raw保全、成功した場合のみ公開データ有効・再描画1回・main表示、失敗時main非表示・再描画なし・raw保全を明示検査。既存不対応backend隔離/救済回帰も含む全軽量Node suites PASS。夜間のためローカルブラウザ/大量コピーなし。RC11専用CIおよび独立再審査は未完。公開main/Pages変更なし。

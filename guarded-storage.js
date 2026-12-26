@@ -6,16 +6,17 @@ const GuardedStorage=(()=>{
  let expected={},pending=Promise.resolve(),busy=false,critical=false,initializing=canWrite();
  try{expected=StorageGuard.capture(localStorage,keys);}catch{for(const k of keys)blocked.add(k);}
  const el=id=>document.getElementById(id);
- function accountDataAllowed(){return canWrite()&&!blocked.has(P)&&!critical;}
+ function accountDataAllowed(){return canWrite()&&!initializing&&!blocked.has(P)&&!critical;}
  function show(){
   const banner=el('storageConflict'),msg=el('storageConflictText'),reload=el('storageConflictReload'),main=document.querySelector('main');
-  if(main){main.inert=initializing||busy||blocked.has(P)||critical;main.hidden=blocked.has(P)||critical;}
+  if(main){main.inert=initializing||busy||blocked.has(P)||critical;main.hidden=initializing||blocked.has(P)||critical;}
   for(const b of document.querySelectorAll('[data-tab]'))if(['portfolio','import','home','dashboard','stress'].includes(b.dataset.tab)){b.hidden=!canWrite();b.disabled=!canWrite();}
   if(!banner||!msg)return;
-  const problem=critical||blocked.size||!canWrite();
+  const problem=initializing||critical||blocked.size||!canWrite();
   banner.hidden=!problem;
-  msg.textContent=critical?'保存と復旧に失敗。再読み込みせずデータを保全してください':blocked.has(P)?'別タブの更新を検出しました。保存と建玉の判定を停止しました。保存済みデータを守るため再読み込みしてください。':blocked.has(S)?'別タブで基本設定が変更されました。設定保存は停止しています。再読み込みしてください。':!canWrite()?'このブラウザでは排他ロックと保存整合性を確認できません。口座・建玉・期間の判定と保存は停止しました。単体の参考計算だけ利用できます。':'';
-  reload.hidden=critical||!blocked.size;
+  msg.textContent=initializing?'保存データを照合しています。完了までお待ちください。':critical?'保存と復旧に失敗。再読み込みせずデータを保全してください':blocked.has(P)?'別タブの更新を検出しました。保存と建玉の判定を停止しました。保存済みデータを守るため再読み込みしてください。':blocked.has(S)?'別タブで基本設定が変更されました。設定保存は停止しています。再読み込みしてください。':!canWrite()?'このブラウザでは排他ロックと保存整合性を確認できません。口座・建玉・期間の判定と保存は停止しました。単体の参考計算だけ利用できます。':'';
+  reload.hidden=initializing||critical||!blocked.size;
+  const recovery=el('storageRecoveryExport');if(recovery)recovery.hidden=initializing||!problem;
  }
  el('storageConflictReload')?.addEventListener('click',()=>location.reload());
  function mark(key){blocked.add(key);show();}
@@ -73,7 +74,12 @@ const GuardedStorage=(()=>{
   const result=pending.then(run,run);pending=result.catch(()=>{});return result;
  }
  function setBusy(v){busy=Boolean(v);show();}
- if(initializing){pending=navigator.locks.request(StorageGuard.lockName,{mode:'exclusive'},async()=>{const now=await StorageFence.coherent(localStorage,keys,{initialize:true});for(const k of keys)if(now[k].raw!==expected[k]?.raw||now[k].revision!==expected[k]?.revision)mark(k);}).catch(()=>{for(const k of keys)mark(k);}).finally(()=>{initializing=false;show();});}
+ if(initializing){pending=navigator.locks.request(StorageGuard.lockName,{mode:'exclusive'},async()=>{const now=await StorageFence.coherent(localStorage,keys,{initialize:true});for(const k of keys)if(now[k].raw!==expected[k]?.raw||now[k].revision!==expected[k]?.revision)mark(k);}).catch(()=>{for(const k of keys)mark(k);}).finally(()=>{initializing=false;
+  // Refresh dependent views only when the original hydrated raw was matched.
+  // If verification fails the main UI remains hidden.
+  if(accountDataAllowed())document.dispatchEvent(new Event('trade-risk-portfolio-change'));
+  show();
+ });}
  show();
  return {P,S,read,readConsistent,recoveryRaw,accountDataAllowed,write,isBlocked,setBusy,isBusy:()=>busy||initializing};
 })();

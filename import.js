@@ -141,4 +141,5 @@ $('importSave').onclick=async()=>{
 };
 window.TradeRiskImport={updateAccounts(accounts){state.accountList=accounts.map(a=>({...a}));let s=$('importAccount'),old=s.value;s.replaceChildren();for(let a of accounts){let o=document.createElement('option');o.value=a.id;o.textContent=a.name;s.append(o);}if(accounts.some(a=>a.id===old))s.value=old;renderAssignments();}};
 if(window.TradeRiskPortfolio)window.TradeRiskImport.updateAccounts(window.TradeRiskPortfolio.accounts());
+document.addEventListener('trade-risk-portfolio-change',()=>{if(window.TradeRiskPortfolio)window.TradeRiskImport.updateAccounts(window.TradeRiskPortfolio.accounts());});
 })();

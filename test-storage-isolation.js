@@ -23,4 +23,21 @@ async function scenario({locks,available}){
  el('storageRecoveryExport').onclick();A.equal(downloads,1);A.equal(generated.format,'trade-risk-unverified-recovery');A.equal(generated.coherent,false);A.throws(()=>B.check(generated));
  A.equal(generated.entries.find(x=>x.key===p).raw,JSON.stringify(fixture));A.equal(JSON.stringify([...map]),raw,'raw recovery read-only');
 }
-(async()=>{await scenario({locks:undefined,available:true});await scenario({locks:{request(){throw Error('must not acquire without IDB');}},available:false});console.log('PASS fenced data isolation, unsupported lock/IDB, standalone availability, normal-backup rejection, unverified raw rescue')})().catch(e=>{console.error(e);process.exitCode=1;});
+async function initializationScenario(success){
+ const map=new Map([[p,JSON.stringify(fixture)],[s,JSON.stringify({assets:'999'})],['trade-risk-revision:'+p,'fence-v1:synthetic']]);
+ const els=new Map(),el=id=>{if(!els.has(id))els.set(id,{hidden:false,inert:false,disabled:false,textContent:'',addEventListener(){}});return els.get(id);};
+ let release,refresh=0;const pending=new Promise((resolve,reject)=>{release=success?()=>resolve({[p]:{raw:map.get(p),revision:map.get('trade-risk-revision:'+p)},[s]:{raw:map.get(s),revision:null}}):()=>reject(Error('synthetic mismatch'));});
+ const document={getElementById:el,querySelector:()=>el('main'),querySelectorAll:()=>[],dispatchEvent:e=>{if(e.type==='trade-risk-portfolio-change')refresh++;}};
+ const context=vm.createContext({navigator:{locks:{request:(name,opts,fn)=>fn()}},StorageFence:{available:()=>true,coherent:()=>pending},localStorage:{getItem:k=>map.get(k)??null},document,window:{addEventListener(){}},location:{reload(){}},Event:class{constructor(type){this.type=type;}},console});
+ vm.runInContext(fs.readFileSync('storage-guard-core.js','utf8'),context);vm.runInContext(fs.readFileSync('guarded-storage.js','utf8'),context);
+ A.equal(el('main').hidden,true,'no initial unverified paint');A.equal(el('main').inert,true);
+ A.equal(el('storageConflict').hidden,false);A.match(el('storageConflictText').textContent,/照合しています/);
+ A.equal(el('storageRecoveryExport').hidden,true);A.equal(vm.runInContext('GuardedStorage.accountDataAllowed()',context),false);
+ A.equal(vm.runInContext('GuardedStorage.read(GuardedStorage.P)',context),map.get(p),'internal hydration preserves captured raw while main hidden');
+ release();await new Promise(r=>setImmediate(r));
+ A.equal(el('main').hidden,!success);A.equal(vm.runInContext('GuardedStorage.accountDataAllowed()',context),success);A.equal(refresh,success?1:0,'refresh hydrated views only after verification');
+ A.equal(el('storageConflict').hidden,success);A.equal(el('storageRecoveryExport').hidden,success);
+ if(!success)A.match(el('storageConflictText').textContent,/判定を停止/);
+ A.equal(map.get(p),JSON.stringify(fixture),'no raw mutation');
+}
+(async()=>{A.match(fs.readFileSync('index.html','utf8'),/<main hidden>/,'main hidden in initial markup before scripts');await initializationScenario(true);await initializationScenario(false);await scenario({locks:undefined,available:true});await scenario({locks:{request(){throw Error('must not acquire without IDB');}},available:false});console.log('PASS fenced data isolation, unsupported lock/IDB, standalone availability, normal-backup rejection, unverified raw rescue')})().catch(e=>{console.error(e);process.exitCode=1;});
