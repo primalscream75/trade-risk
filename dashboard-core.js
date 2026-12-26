@@ -59,12 +59,28 @@ const RiskDashboard = (() => {
     const themes=[...themeMap.values()].map(t=>({...t,coverageMissing:coverageMissing>0,reconcileMissing:reconcileMissing>0})).sort((a,b)=>b.gross-a.gross);
     return {totalEquity,totalGross,totalCredit,totalRisk,totalStress,totalCreditStress,totalUnrealized,totalStopPnl,missing,breached,invalid,stale,unmatched,coverageMissing,reconcileMissing,marginEligible,marginUnknown,byAccount,themes,positionCount:byAccount.reduce((n,a)=>n+a.positionCount,0),riskComplete:missing+breached+invalid+stale+unmatched+reconcileMissing===0&&positions.length>0,hasAssets:totalEquity>0,shock,collateralShock};
   }
+  // Compare canonical decimal values without binary floating point error at
+  // the user's inclusive boundary. Numbers have already passed finite/positive
+  // validation. Exponents also handle canonical scientific notation.
+  function decimalInteger(value){
+    const [mantissa,exponent='0']=String(value).split('e');
+    const [whole,fraction='']=mantissa.split('.');
+    return {coefficient:BigInt(whole+fraction),power:Number(exponent)-fraction.length};
+  }
+  function withinStopDistance(current,stop,direction,threshold){
+    const c=decimalInteger(current),s=decimalInteger(stop),t=decimalInteger(threshold);
+    const power=Math.min(c.power,s.power);
+    const cid=c.coefficient*10n**BigInt(c.power-power);
+    const sid=s.coefficient*10n**BigInt(s.power-power);
+    const left=(cid-sid)*BigInt(direction)*100n,right=cid*t.coefficient;
+    return t.power>=0?left<=right*10n**BigInt(t.power):left*10n**BigInt(-t.power)<=right;
+  }
   // Observation-only proximity. A numeric result never asserts current safety;
   // the user chooses the distance and the quote must have explicit provenance.
   function stopProximity(accounts,positions,thresholdRaw,now=Date.now()){
     const input=typeof thresholdRaw==='string'?thresholdRaw.trim():thresholdRaw;
     const threshold=typeof input==='number'||(typeof input==='string'&&input!==''&&/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(input))?Number(input):NaN;
-    const configured=Number.isFinite(threshold)&&threshold>0&&threshold<=100;
+    const configured=Number.isFinite(threshold)&&threshold>=0.01&&threshold<=100;
     const byId=new Map(accounts.map(a=>[a.id,a]));
     const rows=[],counts={registered:0,reached:0,near:0,outside:0,unconfigured:0,unknown:0};
     for(const p of positions){
@@ -82,7 +98,7 @@ const RiskDashboard = (() => {
       else if(!fresh){row.reason=observed===null?'実際の価格時点が未確認':observed>now?'価格時点が未来':'価格時点が24時間以上前';}
       else if(registeredReached){row.status='reached';}
       else if(!configured){row.status='unconfigured';}
-      else{row.status=distance<=threshold?'near':'outside';}
+      else{row.status=withinStopDistance(current,stop,direction,threshold)?'near':'outside';}
       counts[row.status]++;rows.push(row);
     }
     const severity={reached:0,unknown:1,near:2,outside:3,unconfigured:4};

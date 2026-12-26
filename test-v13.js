@@ -43,10 +43,30 @@ assert.equal(q.rows.find(x=>x.id==='future').status,'unknown');
 assert.equal(q.rows.find(x=>x.id==='legacy').status,'unknown');
 assert.equal(q.rows.some(x=>x.id==='other'),false);
 assert.equal(q.neverLive,true);assert.equal(JSON.stringify(qrows),before);
-for(const raw of ['',0,-1,101,true,'Infinity','1e1','not a number']){
+for(const raw of ['',0,-1,.001,.009,101,true,'Infinity','1e1','not a number']){
  const x=R.stopProximity([a],qrows,raw,now);
  assert.equal(x.configured,false);assert.equal(x.counts.near,0);assert.equal(x.counts.reached,2);assert.equal(x.counts.unknown,6);assert.equal(x.counts.unconfigured,3);
 }
 assert.equal(R.stopProximity([b],qrows,'2',now).counts.near,1);
 assert.equal(R.stopProximity([a],[],'2',now).counts.registered,0);
 console.log('PASS observation-only stop proximity, threshold, long/short/cash, reached, stale/future/unknown, account isolation and no mutation');
+
+// Inclusive exact decimal boundary, including ratios that a Float comparison
+// incorrectly places just outside. Adjacent prices outside remain outside.
+for(const kind of ['cash','long','short']){
+ const direction=kind==='short'?-1:1;
+ const state=(current,stop,width,observed=recent)=>R.stopProximity([a],[{...qbase,kind,current,stop,quoteObservedAt:observed}],width,now).rows[0].status;
+ assert.equal(state(100,100-direction*7,'7'),'near',kind+' integer 7% boundary');
+ assert.equal(state(110,kind==='short'?112.2:107.8,'2'),'near',kind+' decimal 2% boundary');
+ assert.equal(state(100,kind==='short'?107.000000000001:92.999999999999,'7'),'outside',kind+' decimal just outside boundary');
+ assert.equal(state(110,kind==='short'?112.200000000001:107.799999999999,'2'),'outside',kind+' decimal just outside 2%');
+ assert.equal(state(100,100,'7'),'reached');
+ assert.equal(state(100,100+direction,'7'),'reached');
+ assert.equal(state(100,100-direction*7,'7',at24h),'unknown');
+ assert.equal(state(100,100-direction*7,'7',future),'unknown');
+ assert.equal(state(1e-7,kind==='short'?1.07e-7:9.3e-8,'7'),'near','canonical scientific notation');
+}
+console.log('PASS inclusive exact decimal boundary and strict adjacent outside with freshness gate');
+
+assert.equal(R.stopProximity([a],[{...qbase,current:10000,stop:9999}],'.01',now).rows[0].status,'near','minimum 0.01% inclusive');
+assert.equal(R.stopProximity([a],[{...qbase,current:10000,stop:9999}],'.009',now).rows[0].status,'unconfigured','below displayed minimum is unconfigured');

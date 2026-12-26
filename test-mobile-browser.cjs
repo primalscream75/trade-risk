@@ -224,6 +224,8 @@ async function scenario(engine,name,url,width=390){
   assert.match(await page.locator('#dashboardStopProximity').innerText(),/銘柄B/);
   assert.match(await page.locator('#dashboardStopProximity').innerText(),/接近（登録値）/);
   assert.doesNotMatch(await page.locator('#dashboardStopProximity').innerText(),/銘柄A/);
+  await page.locator('#dashboardStopDistance').fill('0.009');
+  assert.match(await page.locator('#dashboardStopProximity').innerText(),/距離未設定・不正/,'below the displayed minimum remains unconfigured');
   await page.locator('#dashboardStopDistance').fill('1');
   assert.match(await page.locator('#dashboardStopProximity').innerText(),/指定幅外（登録時点） 1件/);
   assert.doesNotMatch(await page.locator('#dashboardStopProximity').innerText(),/銘柄B/);
