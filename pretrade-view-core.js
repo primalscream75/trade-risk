@@ -69,6 +69,19 @@ const PretradeView=(()=>{
   if(!hasCode)return {...unknown,detail:'予定なしの記録には銘柄コードを指定してください。未確認のままです。'};
   return {kind:'checked-scope',summary:'決算・重要イベント：確認範囲で予定なし',detail:'本人が予定保有期間について確認した範囲の申告のみです。予定の変更・未発表情報・ギャップ損失や発注安全性を保証しません。'};
  }
- return {summarize,metrics,gauge,comparison,focus,eventIdentity,eventReview};
+ // Order-only hypothesis. Never modifies budget, broker or period verdict.
+ function rewardScenario(order,result,target){
+  if(typeof target!=='number'||!Number.isFinite(target)||target<.01)return {kind:'unknown',detail:'利確価格は未確認です。'};
+  const parse=v=>typeof v==='number'||typeof v==='string'&&v.trim()!==''?Number(v):NaN;
+  const {direction}=order||{},entry=parse(order?.entry),stop=parse(order?.stop),qty=parse(order?.qty);
+  if(!['long','cash','short'].includes(direction)||!Number.isFinite(entry)||entry<=0||!Number.isFinite(stop)||stop<=0||!Number.isSafeInteger(qty)||qty<=0||!result||['invalid','unavailable'].includes(result.status)||!Number.isFinite(result.newRisk)||result.newRisk<=0)return {kind:'unknown',detail:'建値・撤退価格・予定株数を確認してください。'};
+  const sign=direction==='short'?-1:1,loss=(entry-stop)*sign*qty,reward=(target-entry)*sign*qty;
+  if(!Number.isFinite(loss)||loss<=0||loss!==result.newRisk)return {kind:'unknown',detail:'撤退方向・損失試算を確認してください。'};
+  if(!Number.isFinite(reward)||reward<=0)return {kind:'unknown',detail:'利確価格は買いなら建値より上、売りなら建値より下を指定してください。'};
+  const ratio=reward/loss;
+  if(!Number.isFinite(ratio)||ratio<=0)return {kind:'unknown',detail:'試算範囲を確認してください。'};
+  return {kind:'reference',loss,reward,ratio};
+ }
+ return {summarize,metrics,gauge,comparison,focus,eventIdentity,eventReview,rewardScenario};
 })();
 if(typeof module!=='undefined')module.exports=PretradeView;

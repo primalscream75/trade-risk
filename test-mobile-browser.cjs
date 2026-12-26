@@ -95,6 +95,16 @@ async function scenario(engine,name,url,width=390){
    return ['trade-risk-portfolio-v1','trade-risk-v01','trade-risk-revision:trade-risk-portfolio-v1','trade-risk-revision:trade-risk-v01'].map(k=>localStorage.getItem(k));
   });
   assert.match(await page.locator('#pretradeEventSummary').innerText(),/未確認/);
+  await page.locator('#pretradeRewardPanel > summary').click();
+  await page.locator('[name="plannedTarget"]').fill('5300');
+  assert.match(await page.locator('#pretradeRewardResult').innerText(),/利確時の想定利益[\s\S]*30,000/);
+  assert.match(await page.locator('#pretradeRewardResult').innerText(),/1 : 2\.000/);
+  assert.equal(await page.locator('#pretradeResult h3').textContent(),headline,'target scenario does not change numeric risk headline');
+  await page.locator('[name="plannedTarget"]').fill('4800');
+  assert.match(await page.locator('#pretradeRewardResult').innerText(),/買いなら建値より上/);
+  await page.locator('[name="plannedTarget"]').fill('5300');
+  assert.deepEqual(await page.evaluate(()=>['trade-risk-portfolio-v1','trade-risk-v01','trade-risk-revision:trade-risk-portfolio-v1','trade-risk-revision:trade-risk-v01'].map(k=>localStorage.getItem(k))),eventRaw,'target only scenario does not write storage');
+  await page.locator('#pretradeRewardPanel > summary').click();
   await page.locator('#pretradeEventPanel > summary').click();
   // A browser-restored field value alone is not a session observation.
   await page.evaluate(()=>{
@@ -126,6 +136,8 @@ async function scenario(engine,name,url,width=390){
   await page.locator('#pretradeQtyPicker').selectOption('600');
   assert.ok((await page.locator('#pretradeResult h3').textContent()).includes('損失予算を超過'),name+' theme cap exceeded');
   assert.match(await page.locator('#pretradeEventSummary').innerText(),/予定あり/,'known event remains separate from budget breach');
+  assert.equal(await page.locator('[name="plannedTarget"]').inputValue(),'5300','changing quantity does not change profit-price hypothesis');
+  assert.match(await page.locator('#pretradeRewardResult').textContent(),/180,000/,'profit scenario quantity recalculates despite known budget breach');
   const reduce=page.getByRole('button',{name:'通常予算の上限 500株で再計算',exact:true});
   assert.equal(await reduce.isVisible(),true,'complete over-budget scenario offers theoretical reduction');
   await reduce.click();
@@ -142,11 +154,18 @@ async function scenario(engine,name,url,width=390){
   await page.screenshot({path:path.join(screenshotDir,name+'-pretrade.png'),fullPage:true});
   await page.locator('#pretradeForm [name="securityCode"]').fill('8035');
   assert.match(await page.locator('#pretradeEventSummary').innerText(),/未確認/,'new security resets event review');
+  assert.equal(await page.locator('[name="plannedTarget"]').inputValue(),'','new security clears target plan');
+  await page.evaluate(()=>{document.querySelector('[name="plannedTarget"]').value='5300';window.dispatchEvent(new Event('pageshow'));});
+  assert.equal(await page.locator('[name="plannedTarget"]').inputValue(),'','history-restored target value alone cannot restore session plan');
   for(const field of ['entry','qty','stop','theme'])assert.equal(await page.locator('#pretradeForm [name="'+field+'"]').inputValue(),'','security change clears '+field);
   await page.locator('#pretradeEventPanel > summary').click();await page.locator('#pretradeForm [name="eventStatus"]').selectOption('scheduled');
   await page.locator('#pretradeEventPanel > summary').click();
+  await page.locator('#pretradeRewardPanel > summary').click();
+  await page.locator('[name="plannedTarget"]').fill('5300');
+  await page.locator('#pretradeRewardPanel > summary').click();
   await page.locator('#pretradeNewOrder').click();
   assert.match(await page.locator('#pretradeEventSummary').innerText(),/未確認/,'new order resets event review');
+  assert.equal(await page.locator('[name="plannedTarget"]').inputValue(),'','new order resets target even without ready price');
   for(const field of ['entry','qty','stop','theme'])assert.equal(await page.locator('#pretradeForm [name="'+field+'"]').inputValue(),'','next order clears '+field);
   assert.equal(await page.locator('#pretradeForm [name="account"]').inputValue(),'husband','account stays');
   assert.equal(await page.locator('#pretradeForm [name="direction"]').inputValue(),'long','direction stays');

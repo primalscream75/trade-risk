@@ -7,6 +7,27 @@
  let inputStarted=null;
  let lastMeasured=null;
  let comparisonOpen=false;
+ let targetRecord=null;
+ const targetField=form.elements.namedItem('plannedTarget');
+ function targetIdentity(data){return JSON.stringify([PretradeView.eventIdentity(data.account,data.securityCode),data.direction,String(data.entry||''),PeriodLossCore.dateJST(Date.now())]);}
+ function clearTarget(){targetRecord=null;if(targetField)targetField.value='';}
+ function renderTarget(data,result,editing=false){
+  if(targetRecord&&targetRecord.identity!==targetIdentity(data))clearTarget();
+  if(targetField&&!editing)targetField.value=targetRecord?String(targetRecord.price):'';
+  const model=PretradeView.rewardScenario(data,result,targetRecord?.price),box=byId('pretradeRewardResult');
+  box.replaceChildren();
+  if(model.kind==='reference'){
+   row(box,'撤退時の想定損失',money(model.loss));
+   row(box,'利確時の想定利益',money(model.reward));
+   row(box,'損失 : 利益（費用前）','1 : '+model.ratio.toPrecision(4));
+  }else box.textContent=model.detail;
+ }
+ targetField?.addEventListener('input',()=>{
+  const price=Number(targetField.value),data=Object.fromEntries(new FormData(form));
+  targetRecord=targetField.value!==''&&targetField.validity.valid&&Number.isFinite(price)&&price>0?{price,identity:targetIdentity(data)}:null;
+  calculate(true);
+ });
+ window.addEventListener('pageshow',()=>calculate());
  let eventRecord=null;
  const eventField=form.elements.namedItem('eventStatus');
  function clearEventReview(){eventRecord=null;if(eventField)eventField.value='unknown';}
@@ -32,7 +53,7 @@
   if(basis)basis.value='unknown';
  }
  function newOrder(){
-  clearEventReview();comparisonOpen=false;
+  clearEventReview();clearTarget();comparisonOpen=false;
   form.elements.namedItem('lossBudget').value='';
   for(const field of PretradeQuick.FOR_NEW_TRADE){
    const input=form.elements.namedItem(field);if(input)input.value='';
@@ -60,7 +81,7 @@
   const basis=form.elements.namedItem('sbiRateBasis');if(basis)basis.value='unknown';
   calculate();
  }
- function calculate(){
+ function calculate(targetEditing=false){
   const state=window.TradeRiskPortfolio?.snapshot?.();if(!state)return;
   out.replaceChildren();
   const data=Object.fromEntries(new FormData(form));
@@ -72,6 +93,7 @@
   const result=PretradeCore.assess(state.accounts,state.positions,{
    account:data.account,entry:data.entry,stop:data.stop,qty:data.qty,direction:data.direction,theme:data.theme,lotSize:data.lotSize,shock:data.shock,gapRate:data.gapRate,lossBudget:data.lossBudget
   });
+  renderTarget(data,result,targetEditing===true);
   const period=PeriodLossUI.update(state,data.account,result);
   const account=state.accounts.find(a=>a.id===data.account);
   const crosscheck=SbiCompare.check(account,data.sbiDisplayedRate,form.elements.namedItem('sbiConfirmed')?.checked||false,{basis:data.sbiRateBasis});
@@ -322,7 +344,7 @@
  refreshQuantities();
  form.elements.namedItem('account')?.addEventListener('change',()=>{
    // Never carry a proposed order into a different brokerage account.
-   clearEventReview();
+   clearEventReview();clearTarget();
    for(const name of PretradeQuick.FOR_NEW_TRADE){
     const field=form.elements.namedItem(name);if(field)field.value='';
    }
@@ -355,15 +377,16 @@
   const picks=[['qtyPick','qty'],['themePick','theme'],['directionPick','direction']];
   for(const [key,name] of picks){if(b.dataset[key]!==undefined){
    const field=form.elements.namedItem(name);
-   if(name==='direction'&&field.value!==b.dataset[key]){form.elements.namedItem('stop').value='';clearEventReview();}
+   if(name==='direction'&&field.value!==b.dataset[key]){form.elements.namedItem('stop').value='';clearEventReview();clearTarget();}
    if(name==='theme'){const tags=ThemeCore.list(field.value),tag=b.dataset[key];field.value=(tags.includes(tag)?tags.filter(t=>t!==tag):[...tags,tag]).join('、');}else field.value=b.dataset[key];discardBrokerConfirmation();if(inputStarted===null)inputStarted=stamp();calculate();return;
   }}
  });
- form.elements.namedItem('direction')?.addEventListener('change',()=>{clearEventReview();form.elements.namedItem('stop').value='';discardBrokerConfirmation();calculate();});
+ form.elements.namedItem('direction')?.addEventListener('change',()=>{clearEventReview();clearTarget();form.elements.namedItem('stop').value='';discardBrokerConfirmation();calculate();});
  byId('pretradeNewOrder')?.addEventListener('click',newOrder);
  form.addEventListener('input',ev=>{
-  if(ev.target?.name==='eventStatus'||['pretradeThemePicker','pretradeQtyPicker','pretradeAddTheme'].includes(ev.target?.id))return;
-  if(ev.target?.name==='securityCode'){clearEventReview();for(const name of ['entry','qty','stop','theme','lossBudget'])form.elements.namedItem(name).value='';byId('pretradeThemePicker').value='';discardBrokerConfirmation();comparisonOpen=false;inputStarted=stamp();}
+  if(['eventStatus','plannedTarget'].includes(ev.target?.name)||['pretradeThemePicker','pretradeQtyPicker','pretradeAddTheme'].includes(ev.target?.id))return;
+  if(ev.target?.name==='entry')clearTarget();
+  if(ev.target?.name==='securityCode'){clearEventReview();clearTarget();for(const name of ['entry','qty','stop','theme','lossBudget'])form.elements.namedItem(name).value='';byId('pretradeThemePicker').value='';discardBrokerConfirmation();comparisonOpen=false;inputStarted=stamp();}
   if(ev.target?.name==='sbiDisplayedRate')form.elements.namedItem('sbiConfirmed').checked=false;
   if(['entry','qty','stop','theme','shock','collateralShock','gapRate'].includes(ev.target?.name))discardBrokerConfirmation();
   if(PretradeQuick.FOR_NEW_TRADE.includes(ev.target?.name)&&inputStarted===null)inputStarted=stamp();
@@ -377,7 +400,7 @@
   calculate();
  });
  let lastPeriodDate=PeriodLossCore.dateJST(Date.now());
- function refreshPeriodDate(){const date=PeriodLossCore.dateJST(Date.now());if(date!==lastPeriodDate){lastPeriodDate=date;calculate();}}
+ function refreshPeriodDate(){const date=PeriodLossCore.dateJST(Date.now());if(date!==lastPeriodDate){lastPeriodDate=date;clearTarget();calculate();}}
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPeriodDate();});
  setInterval(()=>{if(!document.hidden)refreshPeriodDate();},60000);
  document.addEventListener('trade-risk-period-change',calculate);

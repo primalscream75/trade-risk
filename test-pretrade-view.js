@@ -55,3 +55,19 @@ assert.equal(V.eventReview(e('scheduled','',''),'','',eventNow).kind,'caution','
 assert.equal(V.eventReview(e('bad-status'),'a','1000',eventNow).kind,'unknown');
 assert.equal(V.eventReview(e('scheduled','a','1000',1e20),'a','1000',1e20).kind,'unknown');
 console.log('PASS manual event review context, JST date, unknown and independent caution');
+
+// Optional target scenario is order-only: no budget state changes or success advice.
+{
+ const long={entry:'100',stop:'90',qty:'100',direction:'long'},short={...long,stop:'110',direction:'short'};
+ const unverified={status:'unverified',newRisk:1000},over={status:'exceeded',newRisk:1000};
+ assert.deepEqual(V.rewardScenario(long,unverified,120),{kind:'reference',loss:1000,reward:2000,ratio:2});
+ assert.deepEqual(V.rewardScenario(short,over,80),{kind:'reference',loss:1000,reward:2000,ratio:2});
+ assert.equal(V.rewardScenario({...long,direction:'cash'},over,105).ratio,.5);
+ for(const t of [null,undefined,0,.001,-1,NaN,Infinity,true,'120',90,100])assert.equal(V.rewardScenario(long,over,t).kind,'unknown');
+ for(const t of [105,100,0])assert.equal(V.rewardScenario(short,over,t).kind,'unknown');
+ for(const o of [{...long,qty:0},{...long,qty:1.5},{...long,stop:110},{...long,entry:''},{...long,entry:true},{...long,qty:true},{...long,direction:'invalid'}])assert.equal(V.rewardScenario(o,over,120).kind,'unknown');
+ for(const r of [null,{status:'invalid',newRisk:1000},{status:'unavailable',newRisk:1000},{status:'exceeded',newRisk:999},{status:'unverified',newRisk:null}])assert.equal(V.rewardScenario(long,r,120).kind,'unknown');
+ assert.equal(V.rewardScenario(long,over,1e308).kind,'unknown');
+ assert.deepEqual(over,{status:'exceeded',newRisk:1000});
+ console.log('PASS optional order-only target risk/reward comparison');
+}
