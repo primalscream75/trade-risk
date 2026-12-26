@@ -230,12 +230,13 @@ async function scenario(engine,name,url,width=390){
   assert.match(await page.locator('#dashboardStopProximity').innerText(),/指定幅外（登録時点） 1件/);
   assert.doesNotMatch(await page.locator('#dashboardStopProximity').innerText(),/銘柄B/);
   assert.deepEqual(await page.evaluate(()=>['trade-risk-portfolio-v1','trade-risk-v01','trade-risk-revision:trade-risk-portfolio-v1','trade-risk-revision:trade-risk-v01'].map(k=>localStorage.getItem(k))),beforeProximity,'distance input is read-only');
-  await page.locator('#dashboardStopDistance').fill('');
-
+  // Keep the transient threshold populated across other tab operations and reload.
   await page.locator('[data-tab="home"]').click();
   assert.ok((await page.locator('#homeIssues').innerText()).includes('信用建玉が未登録'),'home shows missing credit issue');
   await page.locator('[data-tab="stress"]').click();
   await page.locator('#stressAccount').selectOption('husband');
+  await page.waitForFunction(()=>!GuardedStorage.isBusy());
+  assert.equal(await page.evaluate(()=>Object.hasOwn(JSON.parse(localStorage.getItem('trade-risk-v01')||'{}'),'dashboardStopDistance')),false,'other settings save must not include transient threshold');
   assert.ok((await page.locator('#portfolioSummary').innerText()).includes('信用建玉が未登録'),'portfolio summary warns on missing credit rows');
   assert.ok((await page.locator('#marginSummary').innerText()).includes('信用建玉が未登録'),'portfolio margin summary gate');
   // Quote freshness is independent from metadata edits. Use a synthetic
@@ -248,6 +249,7 @@ async function scenario(engine,name,url,width=390){
    if(!StopHistoryIntegration.onPortfolioChange(original,data).valid)throw Error('synthetic history setup failed');if(!(await GuardedStorage.write({'trade-risk-portfolio-v1':JSON.stringify(data)})).valid)throw Error('synthetic fixture setup failed');
   },oldQuote);
   await page.reload({waitUntil:'load'});
+  assert.equal(await page.locator('#dashboardStopDistance').inputValue(),'','transient threshold not hydrated after reload');
   const secondBefore=await page.evaluate(()=>JSON.stringify(JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).positions.find(p=>p.account==='wife')));
   const editHolding=async updates=>{
    await page.locator('[data-tab="portfolio"]').click();
