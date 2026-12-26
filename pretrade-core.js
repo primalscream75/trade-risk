@@ -1,4 +1,5 @@
 'use strict';
+const PretradePortfolio=typeof module!=='undefined'?require('./portfolio-core'):Portfolio;
 const PretradeQuote=typeof module!=='undefined'?require('./price-update-core'):PriceUpdate;
 const PretradeThemeTags=typeof module!=='undefined'?require('./theme-core'):ThemeCore;
 /* Pre-trade risk budget calculator. No advice, broker margin confirmation or live data. */
@@ -82,32 +83,9 @@ const PretradeCore=(()=>{
   if(missing)reasons.push('既存建玉の撤退価格が未設定・突破済み・不正：'+missing+'件');
   if(unclassified)reasons.push('テーマ未分類の既存建玉：'+unclassified+'件。テーマ集中リスクは未確認');
   if(stale)reasons.push('既存建玉の価格更新（実際の価格時点）が24時間以内と確認できない：'+stale+'件');
-  const credit=existing.filter(p=>p.kind==='long'||p.kind==='short');
-  // A remaining positive credit balance is evidence of missing credit rows.
-  // Cash holdings must not make an incomplete account look fully reconciled.
-  const reportedCredit=[a.margin?.principal,a.reconciliationEvidence?.principal,a.reconciliationEvidence?.count].some(v=>finitePositive(numeric(v)));
-  if(!credit.length&&reportedCredit)reasons.push('信用建代金または照合記録があるのに信用建玉が未登録です。SBIと照合してください');
-  if(credit.length){
-   const marginTime=time(a.marginUpdatedAt);
-   if(!marginTime||marginTime>now+300000||now-marginTime>=86400000)
-    reasons.push('登録されたSBI保証金画面の更新時刻が24時間以内と確認できません');
-   const reconciled=time(a.reconciledAt);
-   const newest=credit.reduce((n,p)=>Math.max(n,PretradeQuote.latestChange(p)),0);
-   if(!reconciled||reconciled>now+300000||now-reconciled>=86400000||(newest&&reconciled<newest))
-    reasons.push('SBIの全信用建玉との照合が24時間以内・登録更新後に確認されていません');
-   // Old checkboxes from previous app versions carry no count/notional proof.
-   // Even a fresh timestamp must not imply the entire SBI position list was checked.
-   const evidence=a.reconciliationEvidence;
-   const sum=credit.reduce((total,p)=>total+numeric(p.entry)*numeric(p.qty),0);
-   const evTime=evidence&&time(evidence.verifiedAt);
-   const marginPrincipal=numeric(a.margin?.principal);
-   if(!evidence||evidence.source!=='manual-comparison'||evTime!==reconciled||
-      evidence.count!==credit.length||!Number.isFinite(sum)||!Number.isFinite(numeric(evidence.principal))||!Number.isFinite(marginPrincipal)||
-      !(marginPrincipal>0)||Math.abs(Number(evidence.principal)-sum)>Math.max(1,sum*0.001)||
-      Math.abs(marginPrincipal-sum)>Math.max(1,sum*0.001)){
-    reasons.push('SBI信用建玉の明細件数・建代金の照合記録が未確認、または現在の登録建玉と不一致です');
-   }
-  }
+  // The same credit reconciliation gate feeds every screen.
+  const gate=PretradePortfolio.creditReconciliation(a,existing,now);
+  if(!gate.valid)reasons.push(...gate.reasons);
   const orderRisk=validOrder?(direction==='short'?stop-entry:entry-stop)*qty:null;
   const riskPerShare=validOrder?orderRisk/qty:null;
   const total=orderRisk===null?null:existingRisk+orderRisk;

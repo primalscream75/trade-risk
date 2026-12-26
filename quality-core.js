@@ -1,4 +1,5 @@
 'use strict';
+const QualityPortfolio=typeof module!=='undefined'?require('./portfolio-core'):Portfolio;
 const QualityQuote=typeof module!=='undefined'?require('./price-update-core'):PriceUpdate;
 /* Data completeness review; never asserts live account safety. Pure and deterministic. */
 const TradeRiskQuality=(()=>{
@@ -16,6 +17,7 @@ const TradeRiskQuality=(()=>{
    const own=data.positions.filter(p=>p.account===a.id),credit=own.filter(p=>p.kind==='long'||p.kind==='short');
    if(!pos(a.equity))push('error',scope,'純資産が未登録または不正です');
    if(!own.length)push('warning',scope,'建玉登録0件。保有なしとは判定できません');
+   const gate=QualityPortfolio.creditReconciliation(a,own,now);if(!gate.valid)for(const reason of gate.reasons)push(gate.missing?'error':'warning',scope,reason);
    const distinct=new Set(),groups=new Map(),positionIds=new Set();
    for(const p of own){
     if(p.id&&positionIds.has(p.id))push('error',scope,'建玉IDが重複しています。二重計上の可能性があります');
@@ -41,25 +43,11 @@ const TradeRiskQuality=(()=>{
     if(!QualityQuote.fresh(p,now))push('warning',scope,`${p.name||'銘柄名不明'}：実際の価格時点が24時間以内と確認できません`);
    }
    if(credit.length){
-    const m=a.margin,mt=ts(a.marginUpdatedAt),rt=ts(a.reconciledAt);
+    const m=a.margin;
     if(!m||!pos(m.principal)||!Number.isFinite(Number(m.effective))||Number(m.collateral)<0)push('warning',scope,'保証金情報が欠落・不正です');
-    else{
-     const expected=credit.reduce((sum,p)=>sum+Number(p.entry)*Number(p.qty),0);
-     if(!Number.isFinite(expected)||Math.abs(expected-Number(m.principal))>Math.max(1,Number(m.principal)*.001))push('warning',scope,'SBI建代金と登録信用建玉代金が不一致です');
-     if(Number(m.effective)/Number(m.principal)*100<=Number(m.threshold||20))push('warning',scope,'入力値に基づく保証金率が追証基準以下です（SBIで要確認）');
-    }
-    if(!mt||now-mt>86400000||mt>now+300000)push('warning',scope,'保証金情報が24時間以内と確認できません');
-    const newest=credit.reduce((n,p)=>Math.max(n,QualityQuote.latestChange(p)),0);
-    if(!rt||(newest&&rt<newest))push('warning',scope,'SBI信用建玉全件との照合が未確認です');
-    const evidence=a.reconciliationEvidence;
-    const computed=credit.reduce((sum,p)=>sum+Number(p.entry)*Number(p.qty),0);
-    if(!evidence||evidence.source!=='manual-comparison'||ts(evidence.verifiedAt)!==rt||
-       evidence.count!==credit.length||!Number.isFinite(Number(evidence.principal))||
-       !Number.isFinite(computed)||Math.abs(Number(evidence.principal)-computed)>Math.max(1,computed*.001))
-      push('warning',scope,'SBI建玉の明細件数・建代金の手動照合記録がありません、または現在の登録値と一致しません');
-
+    else if(Number(m.effective)/Number(m.principal)*100<=Number(m.threshold||20))push('warning',scope,'入力値に基づく保証金率が追証基準以下です（SBIで要確認）');
    }
-   accountReports.push({name:scope,positions:own.length,credit:credit.length});
+   accountReports.push({name:scope,positions:own.length,credit:credit.length,coverageMissing:gate.missing,reconcileMissing:!gate.valid});
   }
   for(const p of data.positions)if(!ids.has(p.account))push('error','全口座',`${p.name||'名称不明'}：存在しない口座に紐付きます`);
   return {issues,errors,warnings,accountReports,checkedAt:new Date(now).toISOString(),readiness:errors===0&&warnings===0?'入力チェック通過（実口座の安全を意味しません）':'要確認・未判定'};

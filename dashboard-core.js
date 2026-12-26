@@ -5,18 +5,19 @@ const DashboardThemeTags=typeof module!=='undefined'?require('./theme-core'):The
 /* Pure calculations. No persisted data is changed. */
 const RiskDashboard = (() => {
   const finitePositive=x=>Number.isFinite(x)&&x>0;
-  function calculate(accounts,positions,shock=10,collateralShock=10){
+  function calculate(accounts,positions,shock=10,collateralShock=10,now=Date.now()){
     if(!Array.isArray(accounts)||!Array.isArray(positions)||!Number.isFinite(shock)||shock<0||shock>99||!Number.isFinite(collateralShock)||collateralShock<0||collateralShock>100)throw Error('試算条件が不正です');
-    let totalEquity=0,totalGross=0,totalCredit=0,totalRisk=0,totalStress=0,totalCreditStress=0,totalUnrealized=0,totalStopPnl=0,missing=0,breached=0,invalid=0,stale=0,unmatched=0,marginEligible=0,marginUnknown=0;
+    let totalEquity=0,totalGross=0,totalCredit=0,totalRisk=0,totalStress=0,totalCreditStress=0,totalUnrealized=0,totalStopPnl=0,missing=0,breached=0,invalid=0,stale=0,unmatched=0,coverageMissing=0,reconcileMissing=0,marginEligible=0,marginUnknown=0;
     const byAccount=[],themeMap=new Map(),accountIds=new Set(accounts.map(a=>a.id));
     for(const p of positions)if(!accountIds.has(p.account))unmatched++;
     for(const a of accounts){
       const equity=Number(a.equity),limit=Number(a.limit),themeLimit=Number(a.themeLimit),subset=positions.filter(p=>p.account===a.id);
       const row={id:a.id,name:String(a.name||'無名口座'),equity:finitePositive(equity)?equity:0,gross:0,credit:0,risk:0,stress:0,creditStress:0,unrealized:0,stopPnl:0,missing:0,breached:0,invalid:0,stale:0,limit,themeLimit,margin:null,positionCount:subset.length,updatedAt:a.updatedAt||null,marginUpdatedAt:a.marginUpdatedAt||null,reconciledAt:a.reconciledAt||null,lastPositionChange:subset.reduce((last,p)=>!last||p.updatedAt>last?p.updatedAt:last,null)};
+      const gate=DashboardPortfolio.creditReconciliation(a,subset,now);row.coverageMissing=gate.missing;row.coverageReason=gate.missing?gate.reasons[0]:null;row.reconcileMissing=!gate.valid;row.reconcileReasons=gate.reasons;if(gate.missing)coverageMissing++;if(!gate.valid)reconcileMissing++;
       totalEquity+=row.equity;
       let creditPrincipal=0;
       for(const p of subset){
-        const stalePrice=!DashboardQuote.fresh(p);if(stalePrice){stale++;row.stale++;}
+        const stalePrice=!DashboardQuote.fresh(p,now);if(stalePrice){stale++;row.stale++;}
         const qty=Number(p.qty),entry=Number(p.entry),current=Number(p.current),stop=Number(p.stop),kind=p.kind;
         if(!finitePositive(qty)||!Number.isInteger(qty)||!finitePositive(entry)||!finitePositive(current)||!['cash','long','short'].includes(kind)){invalid++;row.invalid++;continue;}
         const val=qty*current,credit=kind!=='cash',loss=val*shock/100; if(p.updatedAt&&(!row.updatedAt||p.updatedAt>row.updatedAt))row.updatedAt=p.updatedAt;
@@ -36,12 +37,13 @@ const RiskDashboard = (() => {
         row.stopPnl+=stopPnl;totalStopPnl+=stopPnl;
       }
       const m=a.margin;
-      if(m&&finitePositive(Number(m.principal))&&Number.isFinite(Number(m.effective))&&Number(m.collateral)>=0&&Number(m.threshold)>0&&Number(m.threshold)<=100){
+      if(!gate.valid){row.margin={valid:false,reason:gate.reasons[0]};marginUnknown++;}
+      else if(m&&finitePositive(Number(m.principal))&&Number.isFinite(Number(m.effective))&&Number(m.collateral)>=0&&Number(m.threshold)>0&&Number(m.threshold)<=100){
         const principal=Number(m.principal),effective=Number(m.effective),collateral=Number(m.collateral),threshold=Number(m.threshold);
         const matched=Math.abs(principal-creditPrincipal)<=Math.max(1,principal*0.001)&&row.invalid===0;
         const complete=!!(a.reconciledAt && (!row.lastPositionChange || Date.parse(a.reconciledAt)>=Date.parse(row.lastPositionChange)));
-        const marginFresh=!!(a.marginUpdatedAt && Number.isFinite(Date.parse(a.marginUpdatedAt)) && Date.now()-Date.parse(a.marginUpdatedAt)>=-300000 && Date.now()-Date.parse(a.marginUpdatedAt)<86400000);
-        const gate=DashboardPortfolio.marginGate(a,subset);
+        const marginFresh=!!(a.marginUpdatedAt && Number.isFinite(Date.parse(a.marginUpdatedAt)) && now-Date.parse(a.marginUpdatedAt)>=-300000 && now-Date.parse(a.marginUpdatedAt)<86400000);
+        const gate=DashboardPortfolio.marginGate(a,subset,now);
         if(matched && complete && marginFresh && gate.valid){
           const stressed=effective-row.creditStress-collateral*collateralShock/100;
           row.margin={valid:true,before:effective/principal*100,after:stressed/principal*100,threshold,
@@ -54,8 +56,8 @@ const RiskDashboard = (() => {
       }else if(row.credit>0){row.margin={valid:false,reason:'保証金情報が未登録または不正です'};marginUnknown++;}
       byAccount.push(row);
     }
-    const themes=[...themeMap.values()].sort((a,b)=>b.gross-a.gross);
-    return {totalEquity,totalGross,totalCredit,totalRisk,totalStress,totalCreditStress,totalUnrealized,totalStopPnl,missing,breached,invalid,stale,unmatched,marginEligible,marginUnknown,byAccount,themes,positionCount:byAccount.reduce((n,a)=>n+a.positionCount,0),riskComplete:missing+breached+invalid+stale+unmatched===0&&positions.length>0,hasAssets:totalEquity>0,shock,collateralShock};
+    const themes=[...themeMap.values()].map(t=>({...t,coverageMissing:coverageMissing>0,reconcileMissing:reconcileMissing>0})).sort((a,b)=>b.gross-a.gross);
+    return {totalEquity,totalGross,totalCredit,totalRisk,totalStress,totalCreditStress,totalUnrealized,totalStopPnl,missing,breached,invalid,stale,unmatched,coverageMissing,reconcileMissing,marginEligible,marginUnknown,byAccount,themes,positionCount:byAccount.reduce((n,a)=>n+a.positionCount,0),riskComplete:missing+breached+invalid+stale+unmatched+reconcileMissing===0&&positions.length>0,hasAssets:totalEquity>0,shock,collateralShock};
   }
   return {calculate};
 })();

@@ -209,6 +209,20 @@ async function scenario(engine,name,url,width=390){
   assert.equal(await page.locator('#pretradeResult h3').textContent(),'情報不足で未判定','cash order with missing credit rows remains unverified');
   assert.ok((await page.locator('#pretradeResult').innerText()).includes('信用建玉が未登録'),'missing credit warning visible');
   assert.equal(await page.locator('#pretradeFocus .risk-scenarios').count(),0,'no stock sizing suggestion for incomplete account');
+  if(!await page.locator('#extraTools').evaluate(x=>x.open))await page.locator('#extraTools > summary').click();
+  await page.locator('[data-tab="dashboard"]').click();
+  assert.ok((await page.locator('#dashboardAlerts').innerText()).includes('信用建玉が未登録の矛盾 1口座'),'dashboard flags missing credit coverage');
+  assert.ok((await page.locator('#dashboardAudit').innerText()).includes('信用建玉が未登録'),'readiness flags missing credit coverage');
+  assert.ok((await page.locator('#qualityReport').innerText()).includes('信用建玉が未登録'),'quality flags missing credit coverage');
+  assert.equal(await page.locator('#dashboardAccounts > .result').first().locator('.metric').filter({hasText:'口座リスク予算超過'}).locator('b').innerText(),'未判定','account dashboard cannot report clean budget');
+  await page.locator('#dashboardScope').selectOption('wife');
+  assert.ok(!(await page.locator('#dashboardAlerts').innerText()).includes('信用建玉が未登録の矛盾 1口座'),'other account isolated');
+  await page.locator('[data-tab="home"]').click();
+  assert.ok((await page.locator('#homeIssues').innerText()).includes('信用建玉が未登録'),'home shows missing credit issue');
+  await page.locator('[data-tab="stress"]').click();
+  await page.locator('#stressAccount').selectOption('husband');
+  assert.ok((await page.locator('#portfolioSummary').innerText()).includes('信用建玉が未登録'),'portfolio summary warns on missing credit rows');
+  assert.ok((await page.locator('#marginSummary').innerText()).includes('信用建玉が未登録'),'portfolio margin summary gate');
   // Quote freshness is independent from metadata edits. Use a synthetic
   // 48h-old cash holding and a second account as an isolation control.
   const oldQuote=new Date(Date.now()-48*3600000).toISOString();

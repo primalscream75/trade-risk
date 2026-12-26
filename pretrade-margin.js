@@ -1,5 +1,5 @@
 'use strict';
-const MarginQuote=typeof module!=='undefined'?require('./price-update-core'):PriceUpdate;
+const MarginPortfolio=typeof module!=='undefined'?require('./portfolio-core'):Portfolio;
 /* Conservative hypothetical margin-impact display; not an SBI margin-call calculation.
  * No guarantees about execution, cash collateral, regulatory initial margin, or broker adjustments.
  */
@@ -17,19 +17,8 @@ const PretradeMargin=(()=>{
   if(!credit.length)return unavailable('既存の信用建玉情報がありません。SBIの信用建玉と保証金を確認してください');
   const m=account.margin;
   if(!m||!valid(numeric(m.effective))||!valid(numeric(m.principal))||Number(m.principal)<=0||!valid(numeric(m.collateral))||Number(m.collateral)<0||!valid(numeric(m.threshold))||Number(m.threshold)<=0||Number(m.threshold)>100)return unavailable('保証金の金額・追証基準が未入力または不正です');
-  const basis=credit.reduce((n,p)=>n+Number(p.entry)*Number(p.qty),0);
-  if(credit.some(p=>!valid(Number(p.entry))||Number(p.entry)<=0||!valid(Number(p.current))||Number(p.current)<=0||!Number.isSafeInteger(Number(p.qty))||Number(p.qty)<=0))return unavailable('登録済み信用建玉に不正な価格・株数があります');
-  if(Math.abs(basis-Number(m.principal))>Math.max(1,Number(m.principal)*.001))return unavailable('登録済み信用建玉代金が保証金画面と一致しません');
-  const marginTime=stamp(account.marginUpdatedAt),reconciled=stamp(account.reconciledAt);
-  if(!marginTime||marginTime>now+300000||now-marginTime>=86400000)return unavailable('保証金情報の更新時刻が24時間以内と確認できません');
-  if(!reconciled||reconciled>now+300000||now-reconciled>=86400000)return unavailable('SBI信用建玉の照合時刻が24時間以内と確認できません');
-  const ev=account.reconciliationEvidence;
-  if(!ev||ev.source!=='manual-comparison'||stamp(ev.verifiedAt)!==reconciled||
-    ev.count!==credit.length||!Number.isFinite(numeric(ev.principal))||
-    Math.abs(numeric(ev.principal)-basis)>Math.max(1,basis*.001))
-    return unavailable('SBI信用建玉の明細件数・建代金の手動照合記録が未確認、または不一致です');
-  const bad=credit.some(p=>{return !MarginQuote.fresh(p,now)||reconciled<MarginQuote.latestChange(p);});
-  if(bad)return unavailable('既存信用建玉の価格が古い、またはSBI全件照合後に変更されています');
+  const gate=MarginPortfolio.creditReconciliation(account,positions,now);
+  if(!gate.valid)return unavailable(gate.reasons[0]);
   const collateralShock=numeric(order.collateralShock??0);
   if(!valid(collateralShock)||collateralShock<0||collateralShock>100)return unavailable('担保逆行率が不正です');
   const before=Number(m.effective)/Number(m.principal)*100;
