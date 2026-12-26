@@ -120,3 +120,5 @@ RC5統合draft基準024b8514aa84e9a3ab8c59f26fe06681a462c365は保全。専用Ci
 - RC6はRC5の安全性と試験硬化候補。PWA cache名/版表記を更新し、同名cacheの旧RC5資産混在を回避。公開main、Pages、RC4、RC5基準SHAは変更しない。全Node合成回帰、Chromium実拡張試験を通過。追加WebKit/4幅/PWAのRC6 CIは新しい専用検証枝で確認する。実iPhone・SBI実データ・独立審査未実施、販売/正式版不可。
 
 RC6最終ローカル追加：実同一origin 2タブで共通ロックを握り、復元処理を先・export処理を後に待機2件の順でキューへ投入。解放後の合成export JSONは復元後の口座／設定2鍵と完全一致。反対にexport先・全消去後を強制キューに入れた場合、合成export JSONは消去前の2鍵と完全一致し、その後の全消去も成功。ロック下の読み取りで混成ペアを作らないことを確認。復元・削除・単体部分書込失敗時の保存raw/revision・コミット済みメモリ復旧、真同時2書込の1勝1拒否、no-lock参照試算/保存拒否を同じChromium通し試験で全合格。アプリ実端末・SBIデータ・第三者のRC6審査は未確認。
+
+RC6コード基準：63c6c463038abc805551f39be10c9f3cdecc235a（development/rc6-storage-hardening）。[専用CI 51926977824](https://github.com/primalscream75/trade-risk/actions/runs/51926977824) はコード基準との差分がverify.yml push対象1行のみ。18:17 JST時点でverify成功、mobile_smokeブラウザ依存関係インストール中。追加WebKitを含む最終CIは未確認、公開不可。次の担当は同runの全ステップ/実ログを読み、WebKit起動・4幅・PWA40資産・同時保存/rollback/バックアップ競合/非lockの全テストを確認する。公開main74e835d、RC4docs961fc22、RC5コード024b8514はいずれも変更していない。
