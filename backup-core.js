@@ -35,7 +35,7 @@ const BackupCore=(()=>{
   for(const a of p.accounts){
    if(p.positions.some(x=>x.account===a.id&&['long','short'].includes(x.kind)))continue;
    const gate=Credit.creditReconciliation(a,p.positions);
-   if(!gate.valid)throw Error('信用資料と建玉が不整合です：'+gate.reasons[0]+'。通常バックアップ・復元を保留します。未照合rawの復旧用出力で原データを保全してください');
+   if(!gate.valid&&!gate.zeroConfirmationStale)throw Error('信用資料と建玉が不整合です：'+gate.reasons[0]+'。通常バックアップ・復元を保留します。未照合rawの復旧用出力で原データを保全してください');
   }
   const period=Period.check(p);if(!period.valid)throw Error(period.reason);const history=History.check(p);if(!history.valid)throw Error(history.reason);
   if(s.settings!==null&&s.settings!==undefined&&(typeof s.settings!=='object'||Array.isArray(s.settings)))throw Error('基本設定が不正です');
@@ -47,7 +47,7 @@ const BackupCore=(()=>{
  }
  function prepare(s){
   check(s);
-  const restored={...s.portfolio,accounts:s.portfolio.accounts.map(a=>({...a,reconciledAt:null,reconciliationEvidence:null,marginUpdatedAt:null})),positions:s.portfolio.positions.map(p=>({...p,updatedAt:null,quoteObservedAt:null,quoteSource:null}))};
+  const restored={...s.portfolio,accounts:s.portfolio.accounts.map(a=>({...a,reconciledAt:null,reconciliationEvidence:a.reconciliationEvidence?.source==='manual-comparison'&&a.reconciliationEvidence?.count===0&&a.reconciliationEvidence?.principal===0?a.reconciliationEvidence:null,marginUpdatedAt:null})),positions:s.portfolio.positions.map(p=>({...p,updatedAt:null,quoteObservedAt:null,quoteSource:null}))};
   const result=Period.restored(restored),history=History.check(result);if(!history.valid)throw Error(history.reason);
   return {[PORTFOLIO_KEY]:JSON.stringify(result),[SETTINGS_KEY]:s.settings===null||s.settings===undefined?null:JSON.stringify(s.settings)};
  }

@@ -293,6 +293,53 @@ async function scenario(engine,name,url,width=390){
   assert.match(await page.locator('#backupStatus').innerText(),/信用資料/);
   assert.equal(await page.evaluate(()=>localStorage.getItem('trade-risk-portfolio-v1')),malformedBackup.portfolioRaw);
   assert.equal(await page.evaluate(()=>localStorage.getItem('trade-risk-v01')),malformedBackup.settingsRaw);
+  // A positive historical reconciliation is not erased by ordinary
+  // holding edits, even when no margin document survives.
+  await page.evaluate(async()=>{
+   const prior=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1'));const next=JSON.parse(JSON.stringify(prior));
+   const h=next.accounts.find(a=>a.id==='husband');h.margin=null;h.reconciledAt=new Date().toISOString();h.reconciliationEvidence={source:'manual-comparison',count:1,principal:500000,verifiedAt:h.reconciledAt};
+   if(!StopHistoryIntegration.onPortfolioChange(prior,next).valid||!(await GuardedStorage.write({'trade-risk-portfolio-v1':JSON.stringify(next)})).valid)throw Error('synthetic historic evidence setup failed');
+  });
+  await page.reload({waitUntil:'load'});
+  await page.locator('[data-tab="portfolio"]').click();
+  await page.locator('#positionsList > .result').first().getByRole('button',{name:'編集',exact:true}).click();
+  await page.locator('#positionForm [name="theme"]').fill('半導体、合成追加');
+  await page.locator('#positionForm button.primary').click();
+  await page.waitForFunction(()=>{
+   const s=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1'));
+   return s.positions.find(p=>p.account==='husband').theme==='半導体、合成追加'&&!GuardedStorage.isBusy();
+  });
+  const retained=await page.evaluate(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).accounts.find(a=>a.id==='husband'));
+  assert.equal(retained.reconciledAt,null);assert.equal(retained.reconciliationEvidence.principal,500000,'ordinary edit retains prior credit data');
+  await page.locator('[data-tab="pretrade"]').click();
+  await page.locator('#pretradeForm [name="account"]').selectOption('husband');
+  await page.locator('[data-direction-pick="cash"]').click();
+  await page.locator('#pretradeThemePicker').selectOption('半導体');
+  await page.locator('#pretradeForm input[name="entry"]').fill('5000');
+  await page.locator('#pretradeQtyPicker').selectOption('100');
+  await page.locator('[data-stop-percent="3"]').click();
+  assert.equal(await page.locator('#pretradeResult h3').textContent(),'情報不足で未判定');
+  if(!await page.locator('#extraTools').evaluate(x=>x.open))await page.locator('#extraTools > summary').click();
+  await page.locator('[data-tab="stress"]').click();
+  await page.locator('#stressAccount').selectOption('husband');
+  for(const [name,val] of Object.entries({effective:50000,principal:0,collateral:0,threshold:20}))await page.locator('#marginForm [name="'+name+'"]').fill(String(val));
+  await page.locator('#marginForm button.primary').click();
+  await page.waitForFunction(()=>{
+   const a=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).accounts.find(a=>a.id==='husband');
+   return a.margin?.principal===0&&!GuardedStorage.isBusy();
+  });
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).accounts.find(a=>a.id==='husband').reconciliationEvidence.principal),500000,'margin editing alone does not erase positive evidence');
+  await page.locator('[data-tab="portfolio"]').click();
+  const zeroDetails=page.locator('#accountsList > .result').first().locator('details');
+  await zeroDetails.locator('summary').click();
+  await zeroDetails.locator('[data-sbi-field="count"]').fill('0');await zeroDetails.locator('[data-sbi-field="principal"]').fill('0');
+  page.once('dialog',d=>d.accept());
+  await zeroDetails.getByRole('button',{name:'件数・建代金を照合する'}).click();
+  await page.waitForFunction(()=>{
+   const a=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).accounts.find(a=>a.id==='husband');
+   return a.reconciliationEvidence?.count===0&&a.reconciliationEvidence?.principal===0&&a.reconciledAt&&!GuardedStorage.isBusy();
+  });
+  assert.equal(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1'));return Portfolio.creditReconciliation(s.accounts.find(a=>a.id==='husband'),s.positions).valid;}),true,'explicit zero reconciliation clears old positive evidence');
   // Quote freshness is independent from metadata edits. Use a synthetic
   // 48h-old cash holding and a second account as an isolation control.
   const oldQuote=new Date(Date.now()-48*3600000).toISOString();

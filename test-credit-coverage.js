@@ -90,3 +90,25 @@ for(const account of [ac('a'),{...ac('a'),margin:null,reconciliationEvidence:nul
  A.equal(P.assess([account,...others],holdings,order,now).status,'within-budget');
 }
 console.log('PASS malformed zero-credit documents fail closed across surfaces and preserve explicit zero/absent legacy, other account and known exceed');
+// Exercise the exact invalidate helper used by the actual portfolio handlers.
+const vm=require('node:vm'),fs=require('node:fs'),portfolioSrc=fs.readFileSync('portfolio.js','utf8');
+const start=portfolioSrc.indexOf('const invalidateReconciliation='),end=portfolioSrc.indexOf(';let committed=',start);
+A.ok(start>=0&&end>start);
+const helper=portfolioSrc.slice(start,end);
+for(const ev of [{count:1,principal:500000},{count:-1,principal:'不明'}]){
+ const account={...ac('a'),margin:null,reconciledAt:stamp,reconciliationEvidence:ev},state={accounts:[account,...others]};
+ vm.runInNewContext(helper+';invalidateReconciliation("a");',{state});
+ A.equal(account.reconciledAt,null);A.deepEqual(account.reconciliationEvidence,ev);
+ A.equal(P.assess(state.accounts,holdings,order,now).status,'unverified');A.equal(D.calculate(state.accounts,holdings,10,10,now).riskComplete,false);
+ A.throws(()=>require('./backup-core').make({accounts:state.accounts,positions:holdings},null),/信用資料/);
+}
+const zeroDated={...ac('a'),margin:{principal:0,effective:50000,collateral:0,threshold:20},marginUpdatedAt:stamp,reconciledAt:stamp,reconciliationEvidence:{count:0,principal:0,verifiedAt:stamp,source:'manual-comparison'}};
+A.equal(G.creditReconciliation(zeroDated,holdings,now).valid,true);
+vm.runInNewContext(helper+';invalidateReconciliation("a");',{state:{accounts:[zeroDated,...others]}});
+A.equal(G.creditReconciliation(zeroDated,holdings,now).valid,false,'ordinary edit invalidates dated zero confirmation');
+A.deepEqual(zeroDated.reconciliationEvidence,{count:0,principal:0,verifiedAt:stamp,source:'manual-comparison'});
+A.equal(P.assess([zeroDated,...others],holdings,order,now).status,'unverified');
+const restored=JSON.parse(require('./backup-core').prepare(require('./backup-core').make({accounts:[zeroDated,...others],positions:holdings},null))['trade-risk-portfolio-v1']);
+A.equal(restored.accounts[0].reconciledAt,null);A.equal(restored.accounts[0].reconciliationEvidence.count,0);
+A.equal(G.creditReconciliation(restored.accounts[0],holdings,now).valid,false,'restore does not turn prior explicit zero into unverified old legacy zero');
+console.log('PASS real portfolio invalidation retains positive/invalid historical evidence and expires dated zero through restore');

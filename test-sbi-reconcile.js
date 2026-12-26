@@ -23,3 +23,12 @@ ok(!R.compare(a,[{...p,qty:0}],1,500000,now).valid,'invalid quantity blocks conf
 ok(!R.compare(a,[{...p,entry:0}],1,500000,now).valid,'invalid entry price blocks confirmation');
 ok(R.compare({...a,margin:{...a.margin,principal:1000000}},[{...p,lotKey:'A'},{...p,id:'p2',lotKey:'B'}],2,1000000,now).valid,'two separate lots supported');
 console.log('PASS '+count+' SBI count/principal reconciliation checks');
+const zero={...a,margin:{...a.margin,principal:0}};
+ok(R.compare(zero,[],'0','0',now).valid,'explicit zero rows and exact zero margin document');
+for(const pair of [['',0],[null,0],[false,0],[0,''],[0,null],[0,false],[1,0],[0,1]])ok(!R.compare(zero,[],...pair,now).valid,'zero requires two explicit numeric values');
+ok(!R.compare(zero,[p],0,0,now).valid,'registered credit rows cannot be reconciled as zero');
+ok(!R.compare(a,[],0,0,now).valid,'positive margin cannot be reconciled as zero');
+ok(!R.compare({...zero,margin:null},[],0,0,now).valid,'missing margin document cannot prove zero');
+ok(!R.compare({...zero,marginUpdatedAt:new Date(now+1).toISOString()},[],0,0,now).valid,'future zero document not verified');
+ok(!R.compare({...zero,marginUpdatedAt:new Date(now-86400000).toISOString()},[],0,0,now).valid,'expired zero document not verified');
+console.log('PASS explicit zero comparison and invalid zero evidence regression');

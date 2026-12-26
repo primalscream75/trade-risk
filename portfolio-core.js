@@ -27,6 +27,17 @@ const Portfolio={
    const malformedMargin=m!==undefined&&m!==null&&(!record(m)||!validZero(m.principal));
    const malformedEvidence=ev!==undefined&&ev!==null&&(!record(ev)||!validZero(ev.count)||!validZero(ev.principal));
    if(malformedMargin||malformedEvidence)return {valid:false,applicable:true,missing:false,reasons:['登録信用建玉が0件ですが、保証金資料の信用建代金または照合記録の件数・建代金が不明・不正です。SBIと照合してください']};
+   // New explicit zero confirmations are dated evidence, not a permanent
+   // assertion that credit rows can never exist. Preserve old numeric-only
+   // zero records, but stale/edited new confirmations remain unverified.
+   if(ev&&Object.prototype.hasOwnProperty.call(ev,'source')){
+    const observed=typeof ev.verifiedAt==='string'?Date.parse(ev.verifiedAt):NaN,
+     reconciled=typeof account.reconciledAt==='string'?Date.parse(account.reconciledAt):NaN,
+     marginAt=typeof account.marginUpdatedAt==='string'?Date.parse(account.marginUpdatedAt):NaN;
+    const fresh=t=>Number.isFinite(t)&&t<=now&&now-t<86400000;
+    if(ev.source!=='manual-comparison'||!Number.isFinite(observed)||!m||!validZero(m.principal))return {valid:false,applicable:true,missing:false,reasons:['信用0件の照合証跡と保証金資料が不明・不正です。SBIと照合してください']};
+    if(!fresh(observed)||!fresh(reconciled)||!fresh(marginAt)||observed!==reconciled||reconciled<marginAt)return {valid:false,applicable:true,missing:false,zeroConfirmationStale:true,reasons:['信用0件・0円の確認時刻が失効または未確認です。SBIと再照合してください']};
+   }
    return {valid:true,applicable:false,missing:false,reasons:[]};
   }
   const number=v=>v===null||v===undefined||typeof v==='boolean'||(typeof v==='string'&&!v.trim())?NaN:Number(v);
