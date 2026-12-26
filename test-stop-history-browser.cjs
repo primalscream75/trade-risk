@@ -19,7 +19,7 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
  await page.locator('#stopHistoryPanel > summary').click();await page.locator('#stopHistoryPanel [name=historyAccount]').selectOption('a');
  A.match(await page.locator('#stopHistoryRows').innerText(),/緩和.*900円.*850円/);
  await page.locator('#stopHistoryPanel [name=historyAccount]').selectOption('b');A.doesNotMatch(await page.locator('#stopHistoryRows').innerText(),/850円/);
- await page.locator('#stopHistoryPanel [name=historyAccount]').selectOption('a');await stopEdit(0);await savedCount(2);
+ await page.locator('#stopHistoryPanel [name=historyAccount]').selectOption('a');await stopEdit('');await savedCount(2);
  A.match(await page.locator('#stopHistoryRows').innerText(),/撤退価格の解除/);
  const before=await raw();
  await page.evaluate(()=>{const orig=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k===StorageGuard.revisionKey('trade-risk-portfolio-v1')){Storage.prototype.setItem=orig;throw Error('synthetic failure');}return orig.call(this,k,v);};});
