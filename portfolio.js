@@ -64,6 +64,11 @@ async function importPositions(payload){
 }
 document.addEventListener('trade-risk-import',event=>{const task=importPositions(event.detail?.positions||[]);event.detail?.resolve?.(task);});
 const bulkAccount=get('bulkPriceAccount'),bulkRows=get('bulkPriceRows'),bulkTime=get('bulkPriceTime'),bulkInfo=get('bulkPriceInfo');
+const bulkPaste=get('bulkPricePaste');
+function discardBulkDraft(){for(const input of bulkRows.querySelectorAll('input'))input.value='';bulkTime.value='';}
+bulkPaste.addEventListener('input',()=>{discardBulkDraft();bulkInfo.textContent='貼り付け一覧が変更されたため未保存の候補を消去しました。一覧から入力するか、価格を新たに手入力してください。登録済み価格・時点は変わりません。';});
+bulkRows.addEventListener('input',()=>{bulkTime.value='';bulkInfo.textContent='候補価格が変更されました。この価格の実際の時点を入力し直してください。';});
+
 function refreshBulkPrices(){
  get('bulkPricePaste').value='';
  const old=bulkAccount.value;bulkAccount.replaceChildren(new Option('口座を選択',''));
@@ -79,8 +84,8 @@ function renderBulkRows(){
  }
 }
 bulkAccount.onchange=()=>{get('bulkPricePaste').value='';bulkInfo.textContent='';renderBulkRows();};
-get('bulkPriceRequest').onclick=async()=>{const codes=PriceUpdate.symbols(state.positions,bulkAccount.value);if(!codes.length){bulkInfo.textContent='口座を選択し、銘柄コードを登録してください。';return;}const request='次の日本株の確認可能な最新価格を取得してください。出典、価格の時点（日本時間）、遅延の有無を明記し、取得不能な銘柄は除外してください。異なる価格時点は別々の一覧にし、各一覧は銘柄コード,価格 の形式で出力してください。\n'+codes.join('、');try{await navigator.clipboard.writeText(request);bulkInfo.textContent='銘柄コードだけの取得依頼をコピーしました。';}catch(e){get('bulkPricePaste').value=request;bulkInfo.textContent='コピーできませんでした。表示した取得依頼を手動でコピーしてください。';}};
-get('bulkPriceFill').onclick=()=>{bulkTime.value='';const result=PriceUpdate.parseQuotes(get('bulkPricePaste').value,state.positions,bulkAccount.value);if(!result.valid){bulkInfo.textContent=result.reason+'。前の入力価格は変更していません。価格時点を再確認してください。';return;}const map=new Map(result.rows.map(x=>[x.id,x.price]));for(const input of bulkRows.querySelectorAll('input'))input.value=map.has(input.dataset.priceId)?String(map.get(input.dataset.priceId)):'';bulkInfo.textContent=result.coverage.total+'件中'+result.coverage.updated+'件を入力、未入力'+result.coverage.omitted+'件。未入力の登録価格・価格時点は更新されません。この一覧の実際の価格時点を再入力して保存してください。'+(result.unmatched.length?' 対象外：'+result.unmatched.join('、'):'');};
+get('bulkPriceRequest').onclick=async()=>{const codes=PriceUpdate.symbols(state.positions,bulkAccount.value);if(!codes.length){bulkInfo.textContent='口座を選択し、銘柄コードを登録してください。';return;}const request='次の日本株の確認可能な最新価格を取得してください。出典、価格の時点（日本時間）、遅延の有無を明記し、取得不能な銘柄は除外してください。異なる価格時点は別々の一覧にし、各一覧は銘柄コード,価格 の形式で出力してください。\n'+codes.join('、');try{await navigator.clipboard.writeText(request);bulkInfo.textContent='銘柄コードだけの取得依頼をコピーしました。';}catch(e){bulkPaste.value=request;discardBulkDraft();bulkInfo.textContent='コピーできませんでした。表示した取得依頼を手動でコピーしてください。未保存の候補を消去しました。';}};
+get('bulkPriceFill').onclick=()=>{discardBulkDraft();const result=PriceUpdate.parseQuotes(get('bulkPricePaste').value,state.positions,bulkAccount.value);if(!result.valid){bulkInfo.textContent=result.reason+'。未保存の候補価格と時点を消去しました。登録済み価格・時点は変更していません。正しい一覧を入力するか価格を新たに手入力してください。';return;}const map=new Map(result.rows.map(x=>[x.id,x.price]));for(const input of bulkRows.querySelectorAll('input'))input.value=map.has(input.dataset.priceId)?String(map.get(input.dataset.priceId)):'';bulkInfo.textContent=result.coverage.total+'件中'+result.coverage.updated+'件を入力、未入力'+result.coverage.omitted+'件。未入力の登録価格・価格時点は更新されません。この一覧の実際の価格時点を再入力して保存してください。'+(result.unmatched.length?' 対象外：'+result.unmatched.join('、'):'');};
 get('bulkPriceSave').onclick=async()=>{if(!readyToSave())return;
  const rows=[...bulkRows.querySelectorAll('input')].filter(x=>x.value!=='').map(x=>({id:x.dataset.priceId,price:x.value}));
  const time=Date.parse(bulkTime.value),observedAt=Number.isFinite(time)?new Date(time).toISOString():'';

@@ -33,3 +33,34 @@ A.deepEqual(manualPartial.updates.map(x=>x.id),['p1','p2']);
 A.equal(JSON.stringify(multi),before,'partial plan must not change original prices or timestamps');
 A.deepEqual(P.plan(multi,'a',[{id:'p4',price:310}],t,now).coverage,{total:4,updated:1,omitted:3});
 console.log('PASS partial quote coverage and unchanged omitted observations');
+
+// Execute the actual portfolio bulk handler source in a minimal DOM VM.
+// No production storage, network, or actual account data is used.
+(async()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const src=fs.readFileSync('portfolio.js','utf8');
+ const start=src.indexOf("const bulkAccount=get('bulkPriceAccount')"),end=src.indexOf('async function updatePeriod',start);
+ A.ok(start>=0&&end>start);
+ const element=(value='')=>({value,textContent:'',listeners:{},addEventListener(k,f){this.listeners[k]=f;},input(value){this.value=value;this.listeners.input?.();}});
+ const row=element();row.dataset={priceId:'p1'};
+ const fields=Object.fromEntries(['bulkPriceAccount','bulkPriceRows','bulkPriceTime','bulkPriceInfo','bulkPricePaste','bulkPriceRequest','bulkPriceFill','bulkPriceSave'].map(id=>[id,element()]));
+ fields.bulkPriceAccount.value='a';fields.bulkPriceRows.querySelectorAll=()=>[row];
+ const state={positions:[{id:'p1',account:'a',code:'1000',current:120,quoteObservedAt:'2026-11-28T08:00:00.000Z',quoteSource:'manual-confirmation'}]};
+ let saves=0,confirmations=0;
+ vm.runInNewContext(src.slice(start,end),{
+  get:k=>fields[k],state,PriceUpdate:{...P,plan:(positions,account,rows,observedAt)=>P.plan(positions,account,rows,observedAt,now)},
+  Date,Number,Map,readyToSave:()=>true,confirm:()=>{confirmations++;return true;},invalidateReconciliation:()=>{},save:async()=>{saves++;return true;},render:()=>{}
+ });
+ const paste=value=>fields.bulkPricePaste.input(value);
+ const fill=()=>fields.bulkPriceFill.onclick();
+ const save=()=>fields.bulkPriceSave.onclick();
+ paste('1000,125');fill();fields.bulkPriceTime.value=t;A.equal(row.value,'125');
+ paste('1000,130\n1000,140');A.equal(row.value,'');A.equal(fields.bulkPriceTime.value,'');
+ fields.bulkPriceTime.value=t;await save();A.equal(saves,0);A.equal(confirmations,0);
+ fill();A.match(fields.bulkPriceInfo.textContent,/重複コード/);A.equal(row.value,'');A.equal(fields.bulkPriceTime.value,'');
+ fields.bulkPriceTime.value=t;await save();A.equal(saves,0);A.equal(confirmations,0);A.equal(state.positions[0].current,120);A.equal(state.positions[0].quoteObservedAt,'2026-11-28T08:00:00.000Z');
+ // New deliberate hand input is permitted even after invalid pasted text.
+ row.value='131';fields.bulkPriceRows.listeners.input();A.equal(fields.bulkPriceTime.value,'');await save();A.equal(saves,0);
+ fields.bulkPriceTime.value=t;await save();A.equal(saves,1);A.equal(confirmations,1);A.equal(state.positions[0].current,131);A.equal(state.positions[0].quoteObservedAt,'2026-11-29T09:00:00.000Z');
+ console.log('PASS real bulk handlers reject replaced/invalid stale drafts; explicit fresh manual input saves');
+})().catch(e=>{console.error(e);process.exitCode=1;});

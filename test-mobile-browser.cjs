@@ -289,6 +289,22 @@ async function scenario(engine,name,url,width=390){
   assert.match(await page.locator('#bulkPriceInfo').innerText(),/未入力[0-9]+件/);
   await page.locator('#bulkPriceSave').click();
   assert.equal(await page.evaluate(()=>localStorage.getItem('trade-risk-portfolio-v1')),beforePaste,'list without its own time cannot save');
+  // Invalid replacement must discard both the old candidate and its time.
+  await page.locator('#bulkPriceTime').fill(bulkTime);
+  await page.locator('#bulkPricePaste').fill('5803,5170\n5803,5180');
+  assert.equal(await page.locator('#bulkPriceRows [data-price-id="h1"]').inputValue(),'','replacement text alone discards candidate');
+  assert.equal(await page.locator('#bulkPriceTime').inputValue(),'','replacement text alone discards time');
+  await page.locator('#bulkPriceTime').fill(bulkTime);
+  await page.locator('#bulkPriceFill').click();
+  assert.match(await page.locator('#bulkPriceInfo').innerText(),/重複コード/);
+  assert.equal(await page.locator('#bulkPriceRows [data-price-id="h1"]').inputValue(),'','invalid replacement cannot retain prior draft');
+  assert.equal(await page.locator('#bulkPriceTime').inputValue(),'','invalid replacement clears time');
+  await page.locator('#bulkPriceTime').fill(bulkTime);
+  await page.locator('#bulkPriceSave').click();
+  assert.equal(await page.evaluate(()=>localStorage.getItem('trade-risk-portfolio-v1')),beforePaste,'invalid replacement plus new time cannot save old price');
+  // Explicit fresh hand input still works after a failed pasted list.
+  await page.locator('#bulkPriceRows [data-price-id="h1"]').fill('5160');
+  assert.equal(await page.locator('#bulkPriceTime').inputValue(),'','fresh manual candidate requires its own time');
   await page.locator('#bulkPriceTime').fill(bulkTime);
   page.once('dialog',async d=>d.accept());
   await page.locator('#bulkPriceSave').click();
