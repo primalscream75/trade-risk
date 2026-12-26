@@ -192,6 +192,23 @@ async function scenario(engine,name,url,width=390){
   await page.getByRole('button',{name:'建玉・口座データを確認'}).click();
   assert.equal(await page.locator('section#portfolio').isVisible(),true,'warning shortcut goes to holdings');
   await page.screenshot({path:path.join(screenshotDir,name+'-duplicate-warning.png'),fullPage:true});
+  // Positive credit principal with no registered credit rows must not
+  // silently become a clean cash-order risk verdict. Other account stays intact.
+  await page.evaluate(()=>{
+   const data=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1'));
+   data.positions=data.positions.filter(p=>p.id!=='badDuplicate').map(p=>p.account==='husband'?{...p,kind:'cash'}:p);
+   localStorage.setItem('trade-risk-portfolio-v1',JSON.stringify(data));
+  });
+  await page.reload({waitUntil:'load'});
+  await page.locator('#pretradeForm [name="account"]').selectOption('husband');
+  await page.locator('[data-direction-pick="cash"]').click();
+  await page.locator('#pretradeThemePicker').selectOption('半導体');
+  await page.locator('#pretradeForm input[name="entry"]').fill('5000');
+  await page.locator('#pretradeQtyPicker').selectOption('100');
+  await page.locator('[data-stop-percent="3"]').click();
+  assert.equal(await page.locator('#pretradeResult h3').textContent(),'情報不足で未判定','cash order with missing credit rows remains unverified');
+  assert.ok((await page.locator('#pretradeResult').innerText()).includes('信用建玉が未登録'),'missing credit warning visible');
+  assert.equal(await page.locator('#pretradeFocus .risk-scenarios').count(),0,'no stock sizing suggestion for incomplete account');
   // Browser-level restore with synthetic data, never broker information.
   await page.evaluate(()=>{const b=BackupCore.make({accounts:[{id:'restored',name:'試験口座',equity:1000000,reconciledAt:new Date().toISOString()}],positions:[{id:'r1',account:'restored',kind:'long',entry:1000,current:1100,qty:100,stop:950,updatedAt:new Date().toISOString()}]},null);window.__fixtureBackup=JSON.stringify(b);});
   const backupText=await page.evaluate(()=>window.__fixtureBackup);

@@ -83,3 +83,23 @@ check(P.assess([],[],{direction:'long',entry:5000,stop:4800,qty:100,lossBudget:-
 {const unknown=P.assess(accounts,[{...positions[0],theme:'未分類'},positions[1]],{...order,qty:100});check(!unknown.complete&&unknown.reasons.some(x=>x.includes('テーマ未分類')),'unclassified holding cannot imply complete theme risk');}
 {const huge=P.assess(accounts,positions,{...order,entry:1e308,stop:1,qty:100});check(huge.status==='invalid','overflow order rejected');}
 {const bad=P.assess(accounts,positions,{...order,lotSize:0});check(bad.upperQty===null,'invalid lot never generates cap');}
+
+// A cash holding cannot stand in for absent credit rows when margin data
+// or preserved reconciliation evidence indicates an unaccounted credit position.
+{
+ const cash={...positions[0],kind:'cash'};
+ const cashOrder={...order,direction:'cash',qty:100};
+ const mismatch=P.assess(accounts,[cash,positions[1]],cashOrder);
+ check(mismatch.status==='unverified'&&!mismatch.complete,'known credit principal missing rows must not report clean budget');
+ check(mismatch.reasons.some(x=>x.includes('信用建玉が未登録')),'missing-credit reason is actionable');
+ const {summarize}=require('./pretrade-view-core'),{scenarios}=require('./pretrade-adjust');
+ check(!summarize(mismatch,null,'cash').canShowMax,'incomplete credit rows cannot enable quantity cap');
+ check(scenarios(mismatch,100,null).length===0,'incomplete credit rows cannot show reduction scenario');
+ const evidenceOnly=P.assess([{...accounts[0],margin:null},accounts[1]],[cash,positions[1]],cashOrder);
+ check(evidenceOnly.status==='unverified','credit evidence alone still blocks clean verdict');
+ const exceeded=P.assess(accounts,[cash,positions[1]],{...cashOrder,qty:1000});
+ check(exceeded.status==='exceeded'&&!exceeded.complete,'known over-budget warning survives missing credit data');
+ const cashOnly={...accounts[0],margin:{principal:0},reconciledAt:null,reconciliationEvidence:null};
+ check(P.assess([cashOnly,accounts[1]],[cash,positions[1]],cashOrder).status==='within-budget','actual cash-only account remains usable; other account credit is isolated');
+}
+console.log('PASS '+n+' total pretrade risk checks including missing credit rows');

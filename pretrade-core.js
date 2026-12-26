@@ -83,6 +83,10 @@ const PretradeCore=(()=>{
   if(unclassified)reasons.push('テーマ未分類の既存建玉：'+unclassified+'件。テーマ集中リスクは未確認');
   if(stale)reasons.push('既存建玉の価格更新が24時間以内と確認できない：'+stale+'件');
   const credit=existing.filter(p=>p.kind==='long'||p.kind==='short');
+  // A remaining positive credit balance is evidence of missing credit rows.
+  // Cash holdings must not make an incomplete account look fully reconciled.
+  const reportedCredit=[a.margin?.principal,a.reconciliationEvidence?.principal,a.reconciliationEvidence?.count].some(v=>finitePositive(numeric(v)));
+  if(!credit.length&&reportedCredit)reasons.push('信用建代金または照合記録があるのに信用建玉が未登録です。SBIと照合してください');
   if(credit.length){
    const marginTime=time(a.marginUpdatedAt);
    if(!marginTime||marginTime>now+300000||now-marginTime>=86400000)
