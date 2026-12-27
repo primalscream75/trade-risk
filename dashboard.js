@@ -92,7 +92,7 @@
   panel?.scrollIntoView({block:'start'});
  }
  function eventScope(state,id){return PretradeView.holdingEventScope(state,id,Date.now());}
- function pruneHoldingEvents(state){for(const [id,record] of holdingEvents){const m=PretradeView.holdingEventReview(record,eventScope(state,id),Date.now());if(m.kind==='unknown')holdingEvents.delete(id);}}
+ function pruneHoldingEvents(state){let changed=false;for(const [id,record] of holdingEvents){const m=PretradeView.holdingEventReview(record,eventScope(state,id),Date.now());if(m.kind==='unknown'){holdingEvents.delete(id);changed=true;}}return changed;}
  function clearHoldingEvents(){if(holdingEvents.size){holdingEvents.clear();return true;}return false;}
  function renderHoldingEvent(card,state,account,scope,model){
   if(!scope.selectable){note(card,'決算・重要イベント：登録建玉が未確認です。');return;}
@@ -184,8 +184,8 @@
  get('dashboardScope').addEventListener('change',render);for(const id of ['dashboardShock','dashboardCollateralShock','dashboardStopDistance'])get(id).addEventListener('input',render);
  document.querySelector('[data-tab="dashboard"]').addEventListener('click',refreshStopProximity);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearHoldingEvents();else refreshStopProximity();});
- window.addEventListener('pageshow',event=>{if(event.persisted&&clearHoldingEvents())render();});
+ window.addEventListener('pageshow',event=>{if(event.persisted){clearHoldingEvents();render();}});
  document.addEventListener('trade-risk-portfolio-change',render);document.addEventListener('trade-risk-period-change',render);
  // Re-evaluate the opening/session context and ledger date, without changing inputs.
- let clockKey='';setInterval(()=>{if(!document.hidden){const k=PeriodLossCore.dateJST(Date.now())+'|'+PriceUpdate.marketContext().kind;if(k!==clockKey){clockKey=k;render();}}},60000);window.TradeRiskDashboard={render};render();
+ let clockKey='';setInterval(()=>{if(!document.hidden){const k=PeriodLossCore.dateJST(Date.now())+'|'+PriceUpdate.marketContext().kind;const state=window.TradeRiskPortfolio?.snapshot?.();const pruned=holdingEvents.size>0&&state&&pruneHoldingEvents(state);if(k!==clockKey||pruned){clockKey=k;render();}}},60000);window.TradeRiskDashboard={render};render();
 })();

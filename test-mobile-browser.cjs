@@ -969,12 +969,25 @@ async function coverageScenario(engine,name,url){
   await page.locator('#dashboardScope').selectOption('a');
   assert.equal(await eventSelect().inputValue(),'scheduled','same account only retains its own session observation');
   const resumedBefore=await eventRaw();
+  // An already-cleared map must still redraw restored DOM on pageshow.
+  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));delete document.hidden;});
+  assert.equal(await eventSelect().inputValue(),'scheduled','hidden event clears memory before restored DOM redraw');
   await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
   assert.equal(await eventSelect().inputValue(),'unknown','page resume invalidates old observation');
   assert.deepEqual(await eventRaw(),resumedBefore);
   await page.locator('#dashboardScope').selectOption('c');
   assert.equal(await eventSelect().inputValue(),'unknown','resume invalidates other account observation too');
   await page.locator('#dashboardScope').selectOption('a');
+  // Clock rollback inside same JST/session must revoke before user action.
+  await eventSelect().selectOption('scheduled');
+  const observedClock=await page.evaluate(()=>Date.now());
+  await page.clock.setSystemTime(observedClock-180000);
+  await page.clock.fastForward(61000);
+  assert.equal(await eventSelect().inputValue(),'unknown','minute watch invalidates future observation even in same session');
+  await page.clock.setSystemTime(observedClock+1000);
+  await page.clock.fastForward(61000);
+  assert.equal(await eventSelect().inputValue(),'unknown','clock restoration cannot resurrect revoked observation');
+  assert.deepEqual(await eventRaw(),resumedBefore,'clock rollback and resume are read-only');
 
   await page.locator('#holdingReviewContents').getByRole('button',{name:'保有縮小を試算',exact:true}).click();
   assert.equal(await page.locator('#stressAccount').inputValue(),'a');
