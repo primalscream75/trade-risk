@@ -579,7 +579,9 @@ async function scenario(engine,name,url,width=390){
   assert.match(await page.locator('#importRows').innerText(),/5803/);
 
   // No real holdings; stale candidate can never reach persistent state.
-  const importBaseline=await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('trade-risk')).map(k=>[k,localStorage.getItem(k)])));
+  const readImportStorage=()=>page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('trade-risk')).map(k=>[k,localStorage.getItem(k)])));
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('trade-risk-v01')||'{}').importAccount==='husband'&&!GuardedStorage.isBusy());
+  const importBaseline=await readImportStorage();
   const sourceText=await page.locator('#ocrText').inputValue();
   await page.locator('#ocrText').fill('');
   assert.equal(await page.locator('#importSave').isDisabled(),true);
@@ -591,12 +593,28 @@ async function scenario(engine,name,url,width=390){
   page.once('dialog',d=>d.accept());
   await page.locator('#importParse').click();
   assert.equal(await page.locator('#importSave').isDisabled(),false);
+  assert.deepEqual(await readImportStorage(),importBaseline,'text/failed-parse stale save attempts preserve all four keys');
+  // The pre-existing app settings handler intentionally persists the selected
+  // account. Test that separate committed change, then compare *all four*
+  // raw/revision keys around each prohibited stale save.
   await page.locator('#importAccount').selectOption('wife');
+  await page.waitForFunction(prev=>JSON.parse(localStorage.getItem('trade-risk-v01')||'{}').importAccount==='wife'&&localStorage.getItem('trade-risk-revision:trade-risk-v01')!==prev&&!GuardedStorage.isBusy(),importBaseline['trade-risk-revision:trade-risk-v01']);
+  const wifeBaseline=await readImportStorage();
+  assert.equal(wifeBaseline['trade-risk-portfolio-v1'],importBaseline['trade-risk-portfolio-v1']);
+  assert.equal(wifeBaseline['trade-risk-revision:trade-risk-portfolio-v1'],importBaseline['trade-risk-revision:trade-risk-portfolio-v1']);
+  assert.deepEqual(JSON.parse(wifeBaseline['trade-risk-v01']),{...JSON.parse(importBaseline['trade-risk-v01']),importAccount:'wife'});
   assert.equal(await page.locator('#importSave').isDisabled(),true,'cross-account stale candidate invalidated');
   await page.evaluate(()=>document.querySelector('#importSave').onclick());
+  assert.deepEqual(await readImportStorage(),wifeBaseline,'stale save while selected account B preserves all four keys');
   await page.locator('#importAccount').selectOption('husband');
+  await page.waitForFunction(prev=>JSON.parse(localStorage.getItem('trade-risk-v01')||'{}').importAccount==='husband'&&localStorage.getItem('trade-risk-revision:trade-risk-v01')!==prev&&!GuardedStorage.isBusy(),wifeBaseline['trade-risk-revision:trade-risk-v01']);
+  const returnedBaseline=await readImportStorage();
+  assert.equal(returnedBaseline['trade-risk-portfolio-v1'],importBaseline['trade-risk-portfolio-v1']);
+  assert.equal(returnedBaseline['trade-risk-revision:trade-risk-portfolio-v1'],importBaseline['trade-risk-revision:trade-risk-portfolio-v1']);
+  assert.equal(returnedBaseline['trade-risk-v01'],importBaseline['trade-risk-v01']);
   assert.equal(await page.locator('#importSave').isDisabled(),true,'switching back cannot revalidate previous batch');
-  assert.deepEqual(await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('trade-risk')).map(k=>[k,localStorage.getItem(k)]))),importBaseline,'stale batch attempts preserve all stored values');
+  await page.evaluate(()=>document.querySelector('#importSave').onclick());
+  assert.deepEqual(await readImportStorage(),returnedBaseline,'returning to account A cannot save old batch; four keys unchanged');
   page.once('dialog',d=>d.accept());
   await page.locator('#importParse').click();
   assert.equal(await page.locator('#importSave').isDisabled(),false,'fresh explicit parse can proceed');
@@ -609,14 +627,14 @@ async function scenario(engine,name,url,width=390){
   assert.match(await page.locator('#importInfo').innerText(),/確認中に候補が変わりました/);
   await page.evaluate(()=>{const original=window.confirm;window.confirm=()=>{document.querySelector('#ocrText').value+='別資料';return true;};try{document.querySelector('#importParse').onclick();}finally{window.confirm=original;}});
   assert.equal(await page.locator('#importSave').isDisabled(),true,'replacement confirmation cannot relabel old source');
-  assert.deepEqual(await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('trade-risk')).map(k=>[k,localStorage.getItem(k)]))),importBaseline,'direct/confirm-time mutation attempts do not persist anything');
+  assert.deepEqual(await readImportStorage(),returnedBaseline,'direct/confirm-time mutation attempts preserve all four keys');
   assert.deepEqual(outsideRequests,[],'paused image route and text parser make no external request');
   page.off('request',trackRequest);
-  const directBefore=await page.evaluate(()=>localStorage.getItem('trade-risk-portfolio-v1'));
+  const directBefore=await readImportStorage();
   page.once('dialog',d=>d.accept());
   const duplicateResult=await page.evaluate(()=>TradeRiskPortfolio.importPositions([{account:'husband',code:'5803',name:'銘柄A',kind:'cash',entry:5000,current:5170,qty:100,theme:'半導体'},{account:'husband',code:'5803',name:'銘柄A',kind:'cash',entry:5000,current:5180,qty:200,theme:'半導体'}]));
   assert.equal(duplicateResult.valid,false,'direct conflicting duplicates cannot persist first row');
-  assert.equal(await page.evaluate(()=>localStorage.getItem('trade-risk-portfolio-v1')),directBefore,'conflicting duplicate preserves portfolio');
+  assert.deepEqual(await readImportStorage(),directBefore,'conflicting duplicate preserves all four keys');
   // Exercise the real import event handler with synthetic OCR output, not real images.
   page.once('dialog',async d=>d.accept());
   const importedResult=await page.evaluate(()=>TradeRiskPortfolio.importPositions([{account:'husband',code:'5803',name:'銘柄A',kind:'cash',entry:5000,current:5170,qty:100,theme:'半導体'}]));
