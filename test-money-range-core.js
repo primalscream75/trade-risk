@@ -1,0 +1,23 @@
+'use strict';
+const a=require('node:assert/strict'),M=require('./money-range-core');
+for(const [raw,ticks] of [['123.4567',1234567n],['0.1',1000n],['12.30000',123000n],['1.2e3',12000000n],['.5e-1',500n],['900719925474.0991',9007199254740991n]])a.equal(M.decimalTicks(raw),ticks);
+for(const x of ['9007199254740993','900719925474.0992','1e100','0.00001','1.00001','1e-100','1,000','NaN','Infinity','',null,[],true,0,-1])a.equal(M.decimalTicks(x),null,String(x));
+a.equal(M.qty('9007199254740993'),null);a.equal(M.qty('9007199254740991'),9007199254740991n);a.equal(M.qty('100.5'),null);a.equal(M.qty('1e2'),100n);a.equal(M.qty('100.000'),100n);a.equal(M.qty('9007199254740990.999'),null);
+a.equal(M.amount('1100.1','100'),1100100000n);a.equal(M.amount('100000000000','100'),null);
+a.equal(M.loss('9007199254740993','9007199254740990','1','cash').kind,'unknown');
+a.deepEqual(M.loss('1100.1','1000','100','cash'),{kind:'known',ticks:100100000n});
+a.deepEqual(M.loss('1900','2000.1','100','short'),{kind:'known',ticks:100100000n});
+a.equal(M.loss('900','1000',100,'long').kind,'breached');
+a.equal(M.loss('2000','1900',100,'short').kind,'breached');
+const unknown={kind:'unknown',ticks:null},good=M.loss('1100.1','1000','100','cash');
+a.equal(M.assess(1000000,1,[good,unknown]).kind,'exceeded');
+a.equal(M.assess(2000000,1,[good,unknown]).kind,'unknown');
+a.equal(M.assess(2000000,1,[good]).kind,'reference');
+a.equal(M.assess(1,.1,[{kind:'known',ticks:10n}]).kind,'reference'); // 0.001 yen exact
+a.equal(M.assess(1,.1,[{kind:'known',ticks:11n}]).kind,'exceeded');
+a.equal(M.assess(250,1,[{kind:'known',ticks:1000n},unknown]).kind,'unknown');
+a.equal(M.assess(250,1,[{kind:'known',ticks:31000n}]).kind,'exceeded');
+a.equal(M.assess(100,1,[{kind:'known',ticks:M.MAX},{kind:'known',ticks:M.MAX}]).kind,'exceeded');
+a.equal(M.assess(100,1,[{kind:'known',ticks:M.MAX},{kind:'known',ticks:M.MAX}]).knownTicks,null);
+a.equal(M.assess(100,1,[]).kind,'unknown');
+console.log('PASS proposed exact ticks: normal decimal/exponent, precision/overflow, cash/buy/sell, known breach with unknown, exact boundary, group overflow');
