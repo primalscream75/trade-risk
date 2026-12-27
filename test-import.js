@@ -62,9 +62,16 @@ console.log('ImportCore: 9 assertions PASS');
  const exclude=get('importRows').querySelectorAll().find(e=>String(e.textContent).startsWith('候補を除外'));
  confirmHook=()=>false;exclude.onclick();assert.equal(get('importRows').children.length,1);
  confirmHook=()=>true;exclude.onclick();assert.match(get('importCount').textContent,/候補除外 1件/);assert.equal(get('importSave').disabled,true);assert.equal(writes.length,2);
- get('importParse').onclick();let partial=get('importSave').onclick();assert.equal(writes.length,3);assert.equal(writes[2].length,1);assert.equal(writes[2][0].code,'7011');assert.equal(writes[2][0].sourceRowIndex,3);assert.equal(writes[2][0].sourceRecognizedCount,3);
- resolver({valid:true,inserted:1,updated:0,skipped:0});await partial;assert.equal(get('importSave').disabled,true);assert.match(get('importInfo').textContent,/資料内重複等の保留 2行/);assert.match(get('importCount').textContent,/前回の登録結果（再保存不可）/);assert.equal(get('importBlockedRows').hidden,false);
- console.log('PASS RC34A single-source duplicate cash/credit/price/lot-label/missing rows held; independent row, explicit exclusion and source ordinal');
+ get('importParse').onclick();assert.equal(get('importSave').disabled,true,'unresolved duplicate source blocks even independent row');await get('importSave').onclick();assert.equal(writes.length,2);
+ assert.match(get('importInfo').textContent,/独立候補を含め全候補を保存しません/);assert.equal(get('importBlockedRows').hidden,false);
+ get('importAddRow').onclick();assert.equal(get('importRows').children.length,1);assert.match(get('importInfo').textContent,/手動部分登録もできません/);
+ get('ocrText').value=raw;get('importParse').onclick();assert.equal(get('importSave').disabled,false,'new unambiguous single source can be reviewed');
+ const unknownSource='保有証券\n架空甲\n5803 現物 特定\n架空乙（コード欠落）\n保有数量 200株\n取得単価 3,000円\n現在値 2,800円\n評価額 560,000円';
+ for(const fragment of [unknownSource,raw+'\n架空乙\n保有数量 100株\n現在値 900円','信用建玉\n架空甲\n5803 買建 特定\n架空乙\n建株数 100株\n平均建単価 1000円\n現在値 900円']){
+  get('ocrText').value=fragment;get('importParse').onclick();assert.equal(get('importRows').children.length,0);assert.equal(get('importSave').disabled,true);assert.match(get('importCount').textContent,/未識別箇所/);await get('importSave').onclick();assert.equal(writes.length,2);
+ }
+ get('ocrText').value=raw;get('importParse').onclick();assert.equal(get('importSave').disabled,false);
+ console.log('PASS RC34A single-source duplicate cash/credit/price/lot-label/missing rows held; independent row also blocked, explicit exclusion, new source required');
  console.log('PASS RC32 actual import handlers: stale source/account/failed parse, confirm-time change, save lock, retry and consumed candidate');
 })().catch(e=>{console.error(e);process.exitCode=1;});
 
@@ -84,4 +91,20 @@ console.log('ImportCore: 9 assertions PASS');
  assert.equal(B.isolateSourceRows([{...base,lotKey:'A'},{...base,lotKey:'B'}]).accepted.length,2);
  assert.equal(B.isolateSourceRows([{...base,lotKey:'A'},{...base,lotKey:'A'}]).blockedRows,2);
  assert.equal(B.isolateSourceRows([base,{...base,lotKey:'A'},{...base,lotKey:'B'}]).blockedRows,3);
+}
+
+// Source grammar intentionally rejects unsupported layout instead of claiming
+// unknown values belong to a nearby recognized security.
+{
+ const B=require('./batch-core');
+ const cash=['保有証券','架空甲','5803 現物 特定','保有数量 100株','取得単価 1000円','現在値 900円','評価額 90000円'].join('\n');
+ const credit=['信用建玉','架空甲','5803 買建/特定','6カ月','建株数 100株','平均建単価 1000円','現在値 900円','評価損益 -10000円'].join('\n');
+ let x=B.parseExplicitSource(cash,'cash');assert.equal(x.issues.length,0);assert.equal(x.rows[0].qty,100);assert.equal(x.rows[0].entry,1000);assert.equal(x.rows[0].current,900);assert.equal(x.rows[0].name,'架空甲');
+ x=B.parseExplicitSource(credit,'quantity');assert.equal(x.issues.length,0);assert.equal(x.rows[0].kind,'long');assert.equal(x.rows[0].pnl,-10000);
+ x=B.parseExplicitSource(credit+'\n架空乙\n581A 売建 特定\n建株数 200株\n平均建単価 2000円\n現在値 2200円','quantity');assert.equal(x.issues.length,0);assert.deepEqual(x.rows.map(r=>[r.code,r.kind,r.qty]),[['5803','long',100],['581A','short',200]]);
+ x=B.parseExplicitSource(credit+'\n5803 売建 特定\n建株数 200株\n平均建単価 2000円\n現在値 2200円','quantity');assert.equal(x.issues.length,0);assert.equal(B.isolateSourceRows(x.rows).blockedRows,0);
+ const unknown=['保有証券','架空甲','5803 現物 特定','架空乙（コード欠落）','保有数量 200株','取得単価 3,000円','現在値 2,800円','評価額 560,000円'].join('\n');
+ const neg=[unknown,cash+'\n架空乙\n保有数量 200株\n取得単価 3000円\n現在値 2800円',cash+'\n架空乙', '保有数量 100株\n'+cash,cash+'\n保有数量 100株',cash+'\n現在値 800円',cash.replace('保有数量 100株','100株'),cash.replace('現在値 900円','900円'),cash.replace('100株','100株200株'),cash.replace('100株','1,00株'),cash.replace('100株','100.5株'),cash.replace('取得単価 1000円','取得単価 -100円'),cash.replace('取得単価 1000円','取得単価 100円別'),cash.replace('5803 現物 特定','5803 特定'),cash.replace('5803 現物 特定','5803 現物 581A 特定'),cash.replace('5803 現物 特定','5803 現物 売建 特定'),cash.replace('5803 現物 特定','5803 現物 信用 特定'),cash.replace('5803 現物 特定','5803 現物 特定 架空乙'),cash.replace('取得単価 1000円','取得単価 1000円 現在値 900円'),credit.replace('6カ月','架空乙（コード欠落）'),credit.replace('5803 買建/特定','5803 買建 売建 特定')];
+ for(const raw of neg){const m=B.parseExplicitSource(raw,raw.includes('信用建玉')?'quantity':'cash');assert.ok(m.issues.length,raw);assert.deepEqual(m.rows,[],raw);assert.ok(m.anchors.every(a=>!Object.hasOwn(a,'qty')&&!Object.hasOwn(a,'entry')&&!Object.hasOwn(a,'current')),'no untrusted numeric allocation');}
+ console.log('PASS RC34A explicit single-source grammar and unknown boundary, no value attribution');
 }

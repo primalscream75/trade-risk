@@ -621,10 +621,27 @@ async function scenario(engine,name,url,width=390){
    await page.evaluate(()=>document.querySelector('#importSave').onclick());
    assert.deepEqual(await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('trade-risk')).map(k=>[k,localStorage.getItem(k)]))),repeatedBefore,'all duplicate source rows held without four-key writes');
   }
+  await page.locator('#ocrText').fill('保有証券\n架空甲\n5803 現物 特定\n架空乙（コード欠落）\n保有数量 200株\n取得単価 3,000円\n現在値 2,800円\n評価額 560,000円');
+  page.once('dialog',d=>d.accept());await page.locator('#importParse').click();
+  assert.equal(await page.locator('#importRows .importrow').count(),0,'unknown next row cannot transfer its quantities to preceding code');
+  assert.equal(await page.locator('#importSave').isDisabled(),true);
+  assert.match(await page.locator('#importCount').innerText(),/未識別箇所/);
+  await page.locator('#importBlockedRows summary').filter({hasText:'未識別箇所の確認'}).click();
+  assert.match(await page.locator('#importBlockedRows').innerText(),/後続値は割り当てない/);
+  await page.evaluate(()=>document.querySelector('#importSave').onclick());
+  assert.deepEqual(await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('trade-risk')).map(k=>[k,localStorage.getItem(k)]))),repeatedBefore,'unknown source boundary does not persist anything');
   await page.locator('#ocrText').fill(originalSource+'\n'+originalSource+'\n7011 現物 特定\n保有数量 100株\n取得単価 1,000円\n現在値 1,200円');
   page.once('dialog',d=>d.accept());await page.locator('#importParse').click();
   assert.match(await page.locator('#importCount').innerText(),/認識 3行／重複等で全件保留 2行／1候補/);
   assert.match(await page.locator('#importRows').innerText(),/7011[\s\S]*認識順 3 \/ 3行（明細IDではありません）/);
+  assert.equal(await page.locator('#importSave').isDisabled(),true,'independent third row also held until the entire source is resolved');
+  await page.evaluate(()=>document.querySelector('#importSave').onclick());
+  assert.match(await page.locator('#importInfo').innerText(),/独立候補を含め全候補を保存しません/);
+  await page.locator('#importAddRow').click();
+  assert.match(await page.locator('#importInfo').innerText(),/手動部分登録もできません/);
+  assert.equal(await page.locator('#importRows .importrow').count(),1);
+  assert.deepEqual(await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('trade-risk')).map(k=>[k,localStorage.getItem(k)]))),repeatedBefore,'unresolved source is wholly read-only');
+
   const remove=page.locator('#importRows').getByRole('button',{name:'候補を除外（登録済みは維持）'});
   page.once('dialog',d=>d.dismiss());await remove.click();assert.equal(await page.locator('#importRows .importrow').count(),1);
   page.once('dialog',d=>d.accept());await remove.click();assert.equal(await page.locator('#importRows .importrow').count(),0);
