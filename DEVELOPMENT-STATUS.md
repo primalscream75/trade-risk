@@ -512,3 +512,8 @@ R3 ab7bfde3e244d82ccd603849a68101ad18687e71。R2独立HOLD：未解析非空raw�
 - [前後実画・ログ](https://github.com/primalscream75/trade-risk/blob/2afce447fa8418b5aeb695f28f097ab98d5211d4/qa/rc35-ui/RC35-IMPORT-UX.md) 同合成Chromium320/390、混在保留領域1664→802/1557→743px（約−52%）、未知折畳852→675/762→636px。赤banner/独立候補編集欄なし・全拒否4鍵exact・正常Aのみ登録、他口座/旧stop/theme保持、quote時点null。実DOM clipboard stubで明示許可・TV禁止/合成コード5803のみ、late A failureでBの候補1300/4鍵不変、再操作案内、外部通信/ページエラーなし。独立画像支持。実OS clipboard/実人入力時間/iPhone/SBI形式・全保有/画像OCR未確認。
 - SBI-CSV-LOCAL-IMPORT-PLAN.md：既存PC信用CSVの公式確認、株アプリ別ビュー/現物一括個別と単価表示差、Apple Live Text/Shortcuts共有シート/clipboard公式参照、実形式不明のため合成contractのみ。IMPORT-COVERAGE-MARKER-DESIGN.md：将来の安全部分取込には全保有不足markerの原子保存/復元carry/明示全件照合まで解除しない条件（設計のみ）。外部API/画像/実口座/実データ/実注文なし。
 - 次RC36は保全した元RC34仮定比較を本候補に追従させ、読取専用Risk.addComparisonの建値基準損益と旧撤退条件差を分離、既存1R/注文/口座損失予算/確定損とは混同しない。まだ別draft。main/Pages不変。
+
+
+### RC34A依存環境の取消確定、RC35統合CIへ
+RC34A-R3 [52088644215](https://github.com/primalscream75/trade-risk/actions/runs/52088644215) verify161061889701 success、mobile161061889956 cancelled・依存Ubuntu apt DLが15分を超過（アプリ実行前）、後続全skip。詳細はRC34A STATUS87f5ef73e4e3b801665346094847c116dca3769b。アプリ試験合格とはしない。R3を再度起動せず、R3安全core/テスト＋RC35 read-only/copy整合の独立/実Chrome合格を前提に、RC35 integrated [専用CI52090416429](https://github.com/primalscream75/trade-risk/actions/runs/52090416429) trigger1b7a58d6f9a274d11286d615cdd21382dde78eee、ci/verify-rc35-2d4f9a、workflowの対象枝追加・mobile job timeout15→30分のみ。依存環境時間を確保する変更でengine/試験順/全assertを維持。明示公開/正式基準凍結は全結果確認後のみ検討。
+- CSV汎用syntax合成研究：research/csv-synthetic-contract 23420cd305b01e09c3a4ca2a5c933db20e213a4d。RFC4180相当引用/カンマ/改行・明示UTF-8/Shift_JIS、重複header/列不一致/破損/limits・数式文字列・raw同コード行を潰さない。合成unit PASS、SBI実形式/mapping/アプリ取込には未統合、全件性を証明しない。次の実形式確認またはユーザー受入を優先し大機能の追加を目的にしない。
