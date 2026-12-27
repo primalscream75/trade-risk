@@ -1,0 +1,52 @@
+[
+  {
+    "width": 320,
+    "metrics": {
+      "mixedHeld": 1664,
+      "unknownCollapsed": 852
+    },
+    "parseMachineMs": [
+      45,
+      51,
+      41,
+      39,
+      34,
+      33,
+      43
+    ],
+    "manualNonemptyBlocked": true,
+    "entireDuplicateMixedSourceNoWrites": true,
+    "unknownBoundaryNoAssignment": true,
+    "typeMismatchNoWrites": true,
+    "oldCandidateStale": true,
+    "normalTargetOnlySaved": true,
+    "fourKeyExactOnRejection": true,
+    "errors": [],
+    "external": []
+  },
+  {
+    "width": 390,
+    "metrics": {
+      "mixedHeld": 1557,
+      "unknownCollapsed": 762
+    },
+    "parseMachineMs": [
+      46,
+      43,
+      38,
+      26,
+      35,
+      38,
+      29
+    ],
+    "manualNonemptyBlocked": true,
+    "entireDuplicateMixedSourceNoWrites": true,
+    "unknownBoundaryNoAssignment": true,
+    "typeMismatchNoWrites": true,
+    "oldCandidateStale": true,
+    "normalTargetOnlySaved": true,
+    "fourKeyExactOnRejection": true,
+    "errors": [],
+    "external": []
+  }
+]

@@ -1,0 +1,56 @@
+[
+  {
+    "width": 320,
+    "metrics": {
+      "mixedHeld": 802,
+      "unknownCollapsed": 675
+    },
+    "clipboardPolicyOnlyCodes": true,
+    "clipboardLateFailurePreservedNewDraft": true,
+    "parseMachineMs": [
+      53,
+      46,
+      29,
+      34,
+      36,
+      43,
+      31
+    ],
+    "manualNonemptyBlocked": true,
+    "entireDuplicateMixedSourceNoWrites": true,
+    "unknownBoundaryNoAssignment": true,
+    "typeMismatchNoWrites": true,
+    "oldCandidateStale": true,
+    "normalTargetOnlySaved": true,
+    "fourKeyExactOnRejection": true,
+    "errors": [],
+    "external": []
+  },
+  {
+    "width": 390,
+    "metrics": {
+      "mixedHeld": 743,
+      "unknownCollapsed": 636
+    },
+    "clipboardPolicyOnlyCodes": true,
+    "clipboardLateFailurePreservedNewDraft": true,
+    "parseMachineMs": [
+      37,
+      31,
+      44,
+      42,
+      29,
+      38,
+      45
+    ],
+    "manualNonemptyBlocked": true,
+    "entireDuplicateMixedSourceNoWrites": true,
+    "unknownBoundaryNoAssignment": true,
+    "typeMismatchNoWrites": true,
+    "oldCandidateStale": true,
+    "normalTargetOnlySaved": true,
+    "fourKeyExactOnRejection": true,
+    "errors": [],
+    "external": []
+  }
+]
