@@ -289,3 +289,40 @@ assert.equal(R.stopProximity([a],[{...qbase,current:10000,stop:9999}],'.009',now
  assert.equal(R.audit([a],[p],now,full).accounts[0].status,'要確認');
  assert.match(R.audit([a],[p],now,{accounts:[a,b],positions:[p,{...q,id:'q'}]}).accounts[0].status,/登録条件/);
 }
+
+// RC37 exact input/registered risk comparison; original values are never
+// rounded into a safe determination. Everything in this fixture is synthetic.
+{
+ const G=require('./portfolio-core'),P=require('./pretrade-core'),D=require('./dashboard-core'),V=require('./pretrade-view-core'),B=require('./backup-core'),Batch=require('./batch-core'),Price=require('./price-update-core'),I=require('./import-core'),Risk=require('./risk'),M=Risk.money;
+ const now=Date.parse('2026-12-25T03:00:00Z'),iso=new Date(now).toISOString(),a={id:'a',name:'架空A',equity:250,limit:1,themeLimit:1};
+ const mk=(id,account,code='1000',kind='cash',entry=100,current=100,stop=99.9,qty=1)=>({id,account,code,name:'架空',kind,entry,current,stop,qty,theme:'X',quoteObservedAt:iso,quoteSource:'manual-confirmation',updatedAt:iso});
+ const p=mk('p1','a'),order={account:'a',direction:'cash',entry:'9007199254740993',stop:'9007199254740990',qty:'1',lotSize:'1',theme:'X',shock:10};
+ let r=P.assess([a],[p],order,now);assert.notEqual(r.status,'within-budget');assert.equal(r.newRisk,null);assert.equal(r.upperQty,null);assert.equal(r.complete,false);
+ let s=P.assess([],[],{...order,account:'',lossBudget:'2.5'},now);assert.equal(s.status,'invalid');assert.equal(s.standaloneCap,null);
+ assert.equal(BigInt(order.entry)-BigInt(order.stop),3n);assert.equal(M.decimalTicks('0.10000'),1000n);assert.equal(M.decimalTicks('1e-1'),1000n);assert.equal(M.decimalTicks('1.0000000000000000001'),null);assert.equal(M.qty('100.00000000000001'),null);
+ assert.equal(M.display(9007199254740988n),'900719925474.0988');assert.equal(M.display(9007199254740987n),'900719925474.0987');
+ assert.equal(M.assess(100,1,[{kind:'known',ticks:0n}]).kind,'unknown');
+ const boundary={...a,equity:40};const q=mk('p2','a','1001','cash',100,100,99.7);
+ r=P.assess([boundary],[p],{...order,entry:'100',stop:'99.7'},now);assert.equal(r.status,'within-budget');assert.equal(r.exceeds,false);assert.equal(r.upperQty,1);
+ r=P.assess([boundary],[q],{...order,entry:'100',stop:'99.8999'},now);assert.equal(r.status,'exceeded');assert.equal(r.themeExceeds,true);
+ const b={...a,id:'b',name:'架空B',equity:1000000},c={...b,id:'c',name:'架空C'},d={...b,id:'d',name:'架空D'};
+ const good=mk('pa','a','1001','cash',100,100,96),bad=mk('pb','a','1002','cash','9007199254740993','9007199254740993','9007199254740990'),normal=mk('pc','b'),breach=mk('pd','c','2000','short',100000000000,200000000000,100000000000,100),legacy=mk('pe','d','3000','cash',100.12345,100.12345,95,100);
+ const all=[good,bad,normal,breach,legacy],accounts=[a,b,c,d],before=JSON.stringify({accounts,all});
+ const dashboard=D.calculate(accounts,all,10,10,now);
+ assert.equal(dashboard.riskComplete,false);assert.equal(dashboard.byAccount[0].budgetStatus,'exceeded');assert.equal(dashboard.byAccount[0].riskComplete,false);
+ assert.equal(dashboard.byAccount[1].riskComplete,true);assert.equal(dashboard.byAccount[1].budgetStatus,'reference');
+ assert.equal(dashboard.byAccount[2].breached,1);assert.equal(dashboard.byAccount[2].riskComplete,false);assert.equal(dashboard.byAccount[3].riskComplete,false);
+ const summary=G.summarizeRegistered(a,all,10,now);assert.equal(summary.budgetStatus,'exceeded');assert.equal(summary.riskComplete,false);
+ r=P.assess(accounts,all,{...order,entry:'100',stop:'99.7'},now);assert.equal(r.status,'exceeded');assert.equal(r.upperQty,null);
+ r=P.assess(accounts,all,order,now);assert.equal(V.summarize(r,null,'cash').kind,'exceeded');assert.equal(r.upperQty,null);assert.equal(JSON.stringify({accounts,all}),before);
+ const basis=M.costBasis([{entry:1000,qty:1},{entry:1001,qty:2}]);assert.equal(M.meanForDisplay(basis),1000+2/3);assert.equal(M.atStop(basis,1000,'long'),-20000n);assert.equal(M.atStop(basis,1002,'short'),-40000n);
+ const add=Risk.addComparison(1000,1,1001,2,1000,'buy',999);assert.equal(add.loss,2);assert.equal(add.total,3);assert.equal(add.avg,1000+2/3);
+ const source='保有証券\n架空\n1000 現物 特定\n保有数量 100株\n取得単価 100.0000000000000001円\n現在値 90円';
+ assert.ok(Batch.parseExplicitSource(source,'cash').issues.length);assert.equal(Batch.parseExplicitSource(source,'cash').rows.length,0);
+ assert.equal(Price.parseQuotes('1000,100.0000000000000001',[p],'a').valid,false);
+ assert.ok(I.validatePosition({code:'1000',kind:'cash',entry:'100.0000000000000001',current:100,qty:1}).length);
+ assert.throws(()=>B.parseRaw('{"positions":[{"entry":100.0000000000000001}]}'),/丸め/);
+ assert.equal(B.parseRaw('{"positions":[{"entry":100.12345}]}').positions[0].entry,100.12345);
+ assert.equal(B.parseRaw('{"note":"\\"entry\\":100.0000000000000001","entry":100}').entry,100);
+ console.log('PASS RC37 exact monetary range, raw lexical gate, four accounts/known exceed/quantity caps, prior aggregate arithmetic, restore raw preservation');
+}

@@ -2,10 +2,11 @@
 /* One-glance decision helper. Warning states are NOT order permissions. */
 const AdditionPortfolio=typeof module!=='undefined'?require('./portfolio-core'):Portfolio;
 const AdditionRisk=typeof module!=='undefined'?require('./risk'):Risk;
+const AdditionMoney=AdditionRisk.money;
 const PretradeView=(()=>{
  function summarize(r,margin,direction){
   if(!r||r.status==='unavailable')return {kind:'unavailable',headline:'口座情報が必要',detail:'取引口座と建玉を登録してください',canShowMax:false};
-  if(r.status==='invalid')return {kind:'invalid',headline:'注文条件を確認',detail:'建値・撤退価格・株数などを修正してください',canShowMax:false};
+  if(r.status==='invalid'&&!r.exceeds&&!r.themeExceeds)return {kind:'invalid',headline:'注文条件を確認',detail:'建値・撤退価格・株数などを修正してください',canShowMax:false};
   if(r.standalone)return {kind:'standalone',headline:'注文単体の参考試算',detail:'口座全体・テーマ・信用維持率は未判定',canShowMax:false};
   // A known limit breach must not be hidden even with stale other data.
   if(r.exceeds||r.themeExceeds||r.status==='exceeded'){
@@ -84,26 +85,26 @@ const PretradeView=(()=>{
   const rows=ev.rows.filter(r=>same.some(x=>x.p===r.p));
   // Cost-basis comparison does not assume current quote correctness:
   // quantity and entry only, never current or market-value estimates.
-  let qty=0,total=0;for(const row of rows){
-   if(!Number.isSafeInteger(row.qty)||row.qty<=0||!Number.isFinite(row.entry)||row.entry<=0||!Number.isSafeInteger(qty+row.qty)||!Number.isFinite(total+row.qty*row.entry))return out;
-   qty+=row.qty;total+=row.qty*row.entry;
-  }
-  if(!qty||rows.length!==same.length)return out;
-  const strict=v=>typeof v==='number'?v:typeof v==='string'&&/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(v.trim())?Number(v):NaN;
-  const weightedEntry=total/qty,entry=strict(order.entry),stop=strict(order.stop),planned=strict(order.qty);
-  const adverse=Number.isFinite(entry)&&entry>0?(dir==='short'?entry>weightedEntry:entry<weightedEntry):null;
-  const loss=(dir==='short'?stop-entry:entry-stop)*planned,addedRisk=Number.isFinite(loss)&&loss>0&&entry>0&&stop>0&&Number.isSafeInteger(planned)&&planned>0&&result?.newRisk===loss&&result.status!=='invalid'&&result.status!=='unavailable'?loss:null;
+  if(rows.length!==same.length)return out;
+  const basis=AdditionMoney.costBasis(rows.map(r=>({entry:r.p.entry,qty:r.p.qty})));
+  if(!basis)return out;
+  const qty=Number(basis.units),weightedEntry=AdditionMoney.meanForDisplay(basis),plannedTicks=AdditionMoney.qty(order.qty),entryTicks=AdditionMoney.decimalTicks(order.entry);
+  const adverse=entryTicks===null?null:(dir==='short'?entryTicks*basis.units>basis.principal:entryTicks*basis.units<basis.principal);
+  const proposedLoss=AdditionMoney.loss(order.entry,order.stop,order.qty,dir),planned=plannedTicks===null?null:Number(plannedTicks);
+  const loss=proposedLoss.kind==='known'?Number(AdditionMoney.display(proposedLoss.ticks)):null;
+  const addedRisk=loss!==null&&result?.newRisk===loss&&result.status!=='invalid'&&result.status!=='unavailable'?loss:null;
   let comparison=null;
-  // Same-stop cost-basis scenario, separate from current-price budget risk.
-  // Prior stop is usable only when every same-kind lot shares a positive
-  // registered value. Mixed/unknown values never become the proposed stop.
-  if(addedRisk!==null&&Number.isSafeInteger(qty+planned)){
-   const prior=rows.every(r=>Number.isFinite(r.stop)&&r.stop>0&&r.stop===rows[0].stop)?rows[0].stop:null;
-   try{
-    const calculated=AdditionRisk.addComparison(weightedEntry,qty,entry,planned,stop,dir==='short'?'sell':'buy',prior);
-    if(calculated.addition===addedRisk&&Number.isSafeInteger(calculated.total)&&Number.isFinite(calculated.avg)&&Number.isFinite(calculated.loss)&&calculated.priorKnown===(prior!==null))
-     comparison={...calculated,priorStop:prior,plannedStop:stop,currentConfirmed:false};
-   }catch{} // leave unknown without changing existing warnings
+  if(addedRisk!==null&&plannedTicks!==null&&Number.isSafeInteger(qty+planned)){
+   const prior=rows.every(r=>AdditionMoney.decimalTicks(r.p.stop)!==null&&AdditionMoney.decimalTicks(r.p.stop)===AdditionMoney.decimalTicks(rows[0].p.stop))?rows[0].p.stop:null,
+    totalBasis=AdditionMoney.costBasis([...rows.map(r=>({entry:r.p.entry,qty:r.p.qty})),{entry:order.entry,qty:order.qty}]),
+    prev=AdditionMoney.atStop(basis,order.stop,dir),all=AdditionMoney.atStop(totalBasis,order.stop,dir);
+   const n=t=>Number(AdditionMoney.display(t));
+   if(prev!==null&&all!==null&&totalBasis&&AdditionMoney.display(proposedLoss.ticks)!==null){
+    comparison={total:Number(totalBasis.units),avg:AdditionMoney.meanForDisplay(totalBasis),loss:n(-all),sameStopBefore:n(-prev),addition:addedRisk,priorKnown:false,priorStop:null,plannedStop:Number(order.stop),currentConfirmed:false};
+    if(prior!==null){const old=AdditionMoney.atStop(basis,prior,dir),change=old===null?null:old-prev,totalChange=old===null?null:old-all;
+     if(old!==null&&AdditionMoney.display(change)!==null&&AdditionMoney.display(totalChange)!==null)Object.assign(comparison,{priorKnown:true,priorStop:Number(prior),priorLoss:n(-old),stopChange:n(change),totalChange:n(totalChange),relaxed:change>0n});
+    }
+   }
   }
   return {...out,kind:'registered-addition',weightedEntry,qty,adverse,addedRisk,comparison};
  }

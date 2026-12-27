@@ -1,4 +1,5 @@
 'use strict';
+const BatchMoney=(typeof module!=='undefined'?require('./risk'):Risk).money;
 /* Account-scoped OCR batches: never merge the same symbol across accounts. */
 const BatchCore=(()=>{
  const code=r=>String(r.code||'').trim().toUpperCase();
@@ -76,8 +77,9 @@ const BatchCore=(()=>{
     active.seen.add(label.field);
     const rest=text.slice(label.name.length).replace(/^\s*[:：]?\s*/,'').trim(),m=rest.match(/^(?<num>[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*(?<unit>円|株|%)?$/);
     if(!m||m.groups.unit&&m.groups.unit!==label.unit){issue(line,'ラベルの値・単位を判別できない');continue;}
-    const n=Number(m.groups.num.replace(/,/g,''));
-    if(!Number.isFinite(n)||label.positive&&n<=0||label.field==='qty'&&!Number.isSafeInteger(n)||label.field==='orderQty'&&(!Number.isSafeInteger(n)||n<0)){issue(line,'ラベルの数値が不正');continue;}
+    const raw=m.groups.num.replace(/,/g,''),n=Number(raw);
+    const numericOK=['qty','orderQty'].includes(label.field)?(label.field==='orderQty'&&n===0?raw.match(/^[+]?0+(?:\.0+)?$/)!==null:BatchMoney.qty(raw)!==null):BatchMoney.decimalTicks(raw,{signed:true,allowZero:true})!==null;
+    if(!numericOK||!Number.isFinite(n)||label.positive&&n<=0||label.field==='qty'&&!Number.isSafeInteger(n)||label.field==='orderQty'&&(!Number.isSafeInteger(n)||n<0)){issue(line,'ラベルの数値が不正');continue;}
     if(keys.has(label.field))active[label.field]=n;continue;
    }
    if(/^(?:6カ月|6か月|6ヶ月|無期限|一般信用|制度信用)$/.test(text)&&active&&active.kind!=='cash'){if(active.seen.has('term')){issue(line,'信用期限ラベルが複数');continue;}active.seen.add('term');continue;}

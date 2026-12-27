@@ -1,4 +1,5 @@
 'use strict';
+const DashboardMoney=(typeof module!=='undefined'?require('./risk'):Risk).money;
 const DashboardQuote=typeof module!=='undefined'?require('./price-update-core'):PriceUpdate;
 const DashboardPortfolio=typeof module!=='undefined'?require('./portfolio-core'):Portfolio;
 const DashboardPeriod=typeof module!=='undefined'?require('./period-loss-core'):PeriodLossCore;
@@ -43,9 +44,11 @@ const RiskDashboard = (() => {
         for(const theme of tags)accountThemes.set(theme,(accountThemes.get(theme)||0)+risk);
         if(Number.isFinite(stopPnl)&&Number.isFinite(row.stopPnl+stopPnl)&&Number.isFinite(totalStopPnl+stopPnl)){row.stopPnl+=stopPnl;totalStopPnl+=stopPnl;}
       }
+      const accountExact=DashboardPortfolio.riskBudgetEvidence(a,evidence.rows),themeExact=new Map([...accountThemes.keys()].map(t=>[t,DashboardPortfolio.riskBudgetEvidence(a,evidence.rows,t)]));
+      if(!accountExact.displayable||[...themeExact.values()].some(x=>!x.displayable)){row.invalid++;invalid++;row.evidenceReasons.push('登録損失合計の金額精度・計算範囲を確認してください');}
       row.riskComplete=evidence.complete&&!row.duplicate&&row.invalid===0;
-      row.budgetStatus=row.accountBudget===null?'unknown':row.risk>row.accountBudget?'exceeded':row.riskComplete?'reference':'unknown';
-      row.themeRisks=[...accountThemes].map(([theme,risk])=>({theme,risk,budget:row.themeBudget,status:row.themeBudget===null?'unknown':risk>row.themeBudget?'exceeded':row.riskComplete?'reference':'unknown'}));
+      row.budgetStatus=row.accountBudget===null?'unknown':accountExact.kind==='exceeded'?'exceeded':row.riskComplete?'reference':'unknown';
+      row.themeRisks=[...accountThemes].map(([theme,risk])=>({theme,risk,budget:row.themeBudget,status:row.themeBudget===null?'unknown':themeExact.get(theme)?.kind==='exceeded'?'exceeded':row.riskComplete?'reference':'unknown'}));
       row.budgetRemaining=row.accountBudget!==null&&row.riskComplete?Math.max(0,row.accountBudget-row.risk):null;
       const m=a.margin;row.recordedMargin=DashboardPortfolio.recordedMarginRatio(a);
       if(!gate.valid||row.duplicate||row.invalid){row.margin={valid:false,reason:!gate.valid?gate.reasons[0]:'建玉内容・IDの整合性を確認してください'};marginUnknown++;}
@@ -67,7 +70,10 @@ const RiskDashboard = (() => {
       }else if(row.credit>0){row.margin={valid:false,reason:'保証金情報が未登録または不正です'};marginUnknown++;}
       byAccount.push(row);
     }
-    const riskComplete=accounts.length>0&&unmatched===0&&byAccount.every(a=>a.riskComplete);
+    const amountBound=Number(DashboardMoney.MAX)/Number(DashboardMoney.SCALE);
+    const aggregateOverflow=[totalEquity,totalGross,totalCredit,totalRisk,totalStress,totalCreditStress,totalUnrealized,totalStopPnl].some(x=>!Number.isFinite(x)||Math.abs(x)>amountBound);
+    if(aggregateOverflow)invalid++;
+    const riskComplete=accounts.length>0&&unmatched===0&&!aggregateOverflow&&byAccount.every(a=>a.riskComplete);
     const themes=[...themeMap.values()].map(t=>({...t,coverageMissing:coverageMissing>0,reconcileMissing:reconcileMissing>0,riskComplete})).sort((a,b)=>b.gross-a.gross);
     return {totalEquity,totalGross,totalCredit,totalRisk,totalStress,totalCreditStress,totalUnrealized,totalStopPnl,missing,breached,invalid,stale,unmatched,coverageMissing,reconcileMissing,marginEligible,marginUnknown,emptyAccounts,duplicateAccounts,unclassified,budgetUnknown,byAccount,themes,positionCount:byAccount.reduce((n,a)=>n+a.positionCount,0),riskComplete,hasAssets:totalEquity>0,shock,collateralShock};
   }
