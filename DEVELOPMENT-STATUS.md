@@ -467,3 +467,8 @@ R2 1f27e921656d02d36cc2a494cc0d114dba5f7fa4 はテストだけを修正。テキ
 - 全既存Node/static212/CJS構文PASS。新合成：4口座/別方向/別区分/加重lot/誤コード/孤児/重複・数量/価格不明・追加損失食違い・既知超過・無保存。既存mobile回帰に同銘柄警告・詳細展開と一操作、入力/4鍵exactを追加。独立R2合成13合格（重大HOLDなし）。専用CI待ち。
 - [同条件の前後実画・機械ログ](https://github.com/primalscream75/trade-risk/blob/885191964e755074a9d470b31a7965df86331050/qa/rc33-ui/RC33-ADDITION-UI.md) 4口座7明細のChromium320/390×844。警告欄284→174px（−39%）/263→156px（−41%）、建値入力まで605→495/564→457px。A400株加重1150・不利追加・追加損失10000と既知超過、B同コード分離、C売不利、D登録なしと実保有未確認、未入力時照合不能、詳細・非相殺。1操作46/36ms機械のみ、注文/add入力/4鍵不変、外部通信/pageerror/横overflowなし。独立実画短縮限定支持。320の縦圧迫はなお残り、20秒等実人・実iPhone/SBI未確認。
 - 次RC34は追加比較での再入力削減を検討。既存Risk.addComparison読取専用仮定・旧撤退条件は全lot一致時のみ、vs 空のナンピン欄への明示選択転記（既存設定永続化/1R混同のリスク）。別設計で検証。RC32複数候補compactもUX課題。公開main/Pages不変、画像OCR停止/自動外部取得なし。
+
+
+### RC33-R2 CI失敗とR3テスト状態の復元
+run52085978583 trigger4aef3240ad46e3b203d79243baf83869a7cb2633：verify161053409060成功、mobile161053409293のChromium/WebKit優先警告混在・期限成功後、旧scenario test-mobile-browser.cjs:228 のpositionボタンclickがhiddenで30秒timeout、PWA/2tab等skip。新ナンピン導線は既存app.js仕様通りsecondary menuを開く。新scenario終了後にpretradeへ戻ったもののsecondary openを復元せず、後段旧scenarioの既定閉状態から開くクリックが逆に閉じた。アプリ本体・算術の失敗ではなく、追加テストのfixture状態未復元。
+R3 18b8e64792176bc094a7796f30944188467a0744 はtest-mobile-browser.cjsのみ変更：新導線でsecondary openを明示assert、pretrade復帰後summary操作で閉状態へ復元・assert、既存注文/add draft・永続4鍵exactは維持。旧後段の開く操作/position表示/secondary stays openは完全保持。全Node・CJS PASS。独立差分→専用CI待ち。候補凍結不可、main/Pages不変。
