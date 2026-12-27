@@ -525,3 +525,9 @@ RC36-PRECLOSE-ACCEPTANCE-ADDENDUM.md に引け前4口座の操作棚卸し、既
 
 ### RC36 CI公開前ゲートHOLD
 [専用CI52090952311](https://github.com/primalscream75/trade-risk/actions/runs/52090952311) trigger6cae794f4fe782d33520384eee22622d82058a06、workflowはRC35全回帰・timeout30分を維持。verify161069382165成功、mobile161069381804は依存導入成功・Chromium/WebKit opening priority合格後、旧銘柄候補選択のassert line107で失敗（期待光通信、実picker空）。後続PWA/2タブ/期間/縮小/履歴skip、凍結不可。RC35最新凍結候補を維持。既存テーマ候補クリックはtoggle、複数テーマのpicker空は既存設計。RC35/36の実画面における初期テーマ保持と候補選択のhidden field/タグ/pickerを比較し、原因確定まで仕様／テストを変更しない。main74e835d33129230a714ee59e4a78895e9c2036d9確認・Pages未変更。
+
+## RC36-R2候補凍結（正式公開なし）
+app fea346b2ca3d367ff1a7e70e18219589e0e45478、test-only66d09a05693a23795694fc588084f78c9463eb4a development/rc36-r2-theme-assert。RC36テストで事前半導体選択1行を新規追加したのに、旧単独候補assertはテーマ空前提だった。RC35/36実Chrome320/390条件一致：追加画面往復後も半導体保持、光通信を押すとhidden半導体、光通信、単一picker空・2タグ同時pressed、明示半導体解除→旧単一光通信。R2はこの既存動作に対し、旧単一assert維持、2タグ・3回の値/pressed・4鍵完全一致を追加。Chrome320/390強化prefix合格、独立test-only合格、旧末尾779行完全一致/本体不変。
+[専用CI52091494761](https://github.com/primalscream75/trade-risk/actions/runs/52091494761) trigger739b5b3fb4ab14108ad364eaafc96115a14a7fe5、verify161071133235/mobile161071132975両success。直接ログ：212静的/Node全、Chromium/WebKit opening priority、320/390全4 touch操作（RC36仮定・テーマ選択・旧assert）、1.33.0→RC36 48資産exact PWA保持/失敗保全/offline、真2タブ両engineの復元/全消去/競合/rollback/export/no-lock、期間/縮小/撤退履歴全合格。artifact17968244158。候補凍結（公開/main/Pages未変更、main74e835d33129230a714ee59e4a78895e9c2036d9直接確認）。実iPhone/SBI/実時点・人間60/20/60秒未評価。既存数値精度の範囲外合成値による登録値誤判定は別修正優先・販売/正式2.0ゲート未達。
+### 次期精度研究（アプリ変更なし）
+research/safe-money-range 83104a12c2d688aa187f1aa9e04376803ab9dab3、元の旧Core合成（厳密3.1円>予算2.5、Number丸めで2.1 within）の再現と、原文字列・数量・4小数ticks・有理予算の厳密比較モデルを別枝保全。通常小数・売買・既知超過と未知混在・範囲外合計を含む純粋テスト合格。4桁契約の許容入力・旧Risk/Portfolio/Dashboard/Pretradeの全表面共通ゲートは独立設計審査待ち、アプリ統合なし。RC36-R2へ混ぜない。
