@@ -472,3 +472,8 @@ R2 1f27e921656d02d36cc2a494cc0d114dba5f7fa4 はテストだけを修正。テキ
 ### RC33-R2 CI失敗とR3テスト状態の復元
 run52085978583 trigger4aef3240ad46e3b203d79243baf83869a7cb2633：verify161053409060成功、mobile161053409293のChromium/WebKit優先警告混在・期限成功後、旧scenario test-mobile-browser.cjs:228 のpositionボタンclickがhiddenで30秒timeout、PWA/2tab等skip。新ナンピン導線は既存app.js仕様通りsecondary menuを開く。新scenario終了後にpretradeへ戻ったもののsecondary openを復元せず、後段旧scenarioの既定閉状態から開くクリックが逆に閉じた。アプリ本体・算術の失敗ではなく、追加テストのfixture状態未復元。
 R3 18b8e64792176bc094a7796f30944188467a0744 はtest-mobile-browser.cjsのみ変更：新導線でsecondary openを明示assert、pretrade復帰後summary操作で閉状態へ復元・assert、既存注文/add draft・永続4鍵exactは維持。旧後段の開く操作/position表示/secondary stays openは完全保持。全Node・CJS PASS。独立差分→専用CI待ち。候補凍結不可、main/Pages不変。
+
+
+### RC33-R3基準凍結（候補、公開保留）
+アプリR2 7b72cd58f8ed60ffb98a3b8495b1f7806e681b8b、test-only R3 18b8e64792176bc094a7796f30944188467a0744。独立R3差分合格（新導線開状態assert・旧fixture復元、既存assert/4鍵維持）。[CI52086456568](https://github.com/primalscream75/trade-risk/actions/runs/52086456568) trigger6a91924ac6f3fb81371c336b576783c9de4ef829、verify161054932567/mobile161054932992全成功。直接ログ：静的212/既存Nodeと追加純粋、両engine320/390全実操作、PWA48 exact旧→RC33/失敗保全/全タブclose/raw/offline、実2タブ/競合/restore/export/rollback/無lock、期間、縮小両幅、撤退履歴全成功。R2 fixture失敗後も旧操作・検証を弱めず再通過。main/Pages変更なし、実iPhone/SBI/20秒未確認。
+- 次優先：独立合成で単一貼付の現物・信用数量/価格の同コード区分2行が1候補に縮む（同数値でも、別建日のラベルもlot未抽出）重大過小計上経路を確認。予定RC34読取専用仮定比較は保全し、安全候補RC34Aを先に実装する。同資料反復の未知lotは全グループ保留、認識行番号/元件数を保持（行番号はlotIDでない）、原資料の集約数量/明細ID確認、候補除外と部分登録を明示。旧複数画像補完は別仕様、画像OCR停止維持。実口座/実画像なし。
