@@ -1,43 +1,51 @@
 'use strict';
 const DashboardQuote=typeof module!=='undefined'?require('./price-update-core'):PriceUpdate;
 const DashboardPortfolio=typeof module!=='undefined'?require('./portfolio-core'):Portfolio;
+const DashboardPeriod=typeof module!=='undefined'?require('./period-loss-core'):PeriodLossCore;
+const DashboardPeriodIntegration=typeof module!=='undefined'?require('./period-loss-integration'):PeriodLossIntegration;
 const DashboardThemeTags=typeof module!=='undefined'?require('./theme-core'):ThemeCore;
 /* Pure calculations. No persisted data is changed. */
 const RiskDashboard = (() => {
   const finitePositive=x=>Number.isFinite(x)&&x>0;
   function calculate(accounts,positions,shock=10,collateralShock=10,now=Date.now()){
     if(!Array.isArray(accounts)||!Array.isArray(positions)||!Number.isFinite(shock)||shock<0||shock>99||!Number.isFinite(collateralShock)||collateralShock<0||collateralShock>100)throw Error('試算条件が不正です');
-    let totalEquity=0,totalGross=0,totalCredit=0,totalRisk=0,totalStress=0,totalCreditStress=0,totalUnrealized=0,totalStopPnl=0,missing=0,breached=0,invalid=0,stale=0,unmatched=0,coverageMissing=0,reconcileMissing=0,marginEligible=0,marginUnknown=0;
-    const byAccount=[],themeMap=new Map(),accountIds=new Set(accounts.map(a=>a.id));
+    let totalEquity=0,totalGross=0,totalCredit=0,totalRisk=0,totalStress=0,totalCreditStress=0,totalUnrealized=0,totalStopPnl=0,missing=0,breached=0,invalid=0,stale=0,unmatched=0,coverageMissing=0,reconcileMissing=0,marginEligible=0,marginUnknown=0,emptyAccounts=0,duplicateAccounts=0,unclassified=0,budgetUnknown=0;
+    const byAccount=[],themeMap=new Map(),accountIds=new Set(accounts.map(a=>a.id)),ids=new Map();
+    for(const a of accounts)ids.set(a.id,(ids.get(a.id)||0)+1);
     for(const p of positions)if(!accountIds.has(p.account))unmatched++;
     for(const a of accounts){
       const equity=Number(a.equity),limit=Number(a.limit),themeLimit=Number(a.themeLimit),subset=positions.filter(p=>p.account===a.id);
       const row={id:a.id,name:String(a.name||'無名口座'),equity:finitePositive(equity)?equity:0,gross:0,credit:0,risk:0,stress:0,creditStress:0,unrealized:0,stopPnl:0,missing:0,breached:0,invalid:0,stale:0,limit,themeLimit,margin:null,positionCount:subset.length,updatedAt:a.updatedAt||null,marginUpdatedAt:a.marginUpdatedAt||null,reconciledAt:a.reconciledAt||null,lastPositionChange:subset.reduce((last,p)=>!last||p.updatedAt>last?p.updatedAt:last,null)};
-      const gate=DashboardPortfolio.creditReconciliation(a,subset,now);row.coverageMissing=gate.missing;row.coverageReason=gate.missing?gate.reasons[0]:null;row.reconcileMissing=!gate.valid;row.reconcileReasons=gate.reasons;if(gate.missing)coverageMissing++;if(!gate.valid)reconcileMissing++;
+      const evidence=DashboardPortfolio.holdingEvidence(a,positions,now),gate=evidence.credit;
+      row.evidenceReasons=[...evidence.reasons];row.empty=evidence.counts.empty;row.duplicate=evidence.counts.duplicate||ids.get(a.id)!==1;row.unclassified=evidence.counts.unclassified;row.accountBudget=evidence.accountBudget;row.themeBudget=evidence.themeBudget;
+      row.missing=evidence.counts.missing;row.breached=evidence.counts.breached;row.invalid=evidence.counts.invalid;row.stale=evidence.counts.stale;
+      missing+=row.missing;breached+=row.breached;invalid+=row.invalid;stale+=row.stale;unclassified+=row.unclassified;emptyAccounts+=Number(row.empty);duplicateAccounts+=Number(row.duplicate);budgetUnknown+=Number(row.accountBudget===null||row.themeBudget===null);
+      if(ids.get(a.id)!==1)row.evidenceReasons.push('口座IDが重複しています');row.coverageMissing=gate.missing;row.coverageReason=gate.missing?gate.reasons[0]:null;row.reconcileMissing=!gate.valid;row.reconcileReasons=gate.reasons;if(gate.missing)coverageMissing++;if(!gate.valid)reconcileMissing++;
       totalEquity+=row.equity;
-      let creditPrincipal=0;
-      for(const p of subset){
-        const stalePrice=!DashboardQuote.fresh(p,now);if(stalePrice){stale++;row.stale++;}
-        const qty=Number(p.qty),entry=Number(p.entry),current=Number(p.current),stop=Number(p.stop),kind=p.kind;
-        if(!finitePositive(qty)||!Number.isInteger(qty)||!finitePositive(entry)||!finitePositive(current)||!['cash','long','short'].includes(kind)){invalid++;row.invalid++;continue;}
-        const val=qty*current,credit=kind!=='cash',loss=val*shock/100; if(p.updatedAt&&(!row.updatedAt||p.updatedAt>row.updatedAt))row.updatedAt=p.updatedAt;
+      let creditPrincipal=0;const accountThemes=new Map();
+      for(const item of evidence.rows){
+        const {p,qty,entry,current,kind,tags,fresh,valid,exposureValid,risk,stopPnl}=item;
+        for(const tag of tags)if(!accountThemes.has(tag))accountThemes.set(tag,0);
+        if(!exposureValid){for(const tag of tags){if(!themeMap.has(tag))themeMap.set(tag,{name:tag,gross:0,risk:0,missing:0,breached:0,stale:0,count:0,stress:0});const t=themeMap.get(tag);t.count++;if(!fresh)t.stale++;}continue;}
+        const val=qty*current,credit=kind!=='cash',loss=val*shock/100;
+        if(![row.gross+val,totalGross+val,row.stress+loss,totalStress+loss].every(Number.isFinite)){row.invalid++;invalid++;continue;}
         row.gross+=val;row.stress+=loss;totalGross+=val;totalStress+=loss;
-        const direction=kind==='short'?-1:1;
-        const unrealized=(current-entry)*qty*direction;
-        row.unrealized+=unrealized;totalUnrealized+=unrealized;
-        if(credit){row.credit+=val;row.creditStress+=loss;totalCredit+=val;totalCreditStress+=loss;creditPrincipal+=entry*qty;}
-        const tags=DashboardThemeTags.list(p.theme||'未分類');
-        const ts=(tags.length?tags:['未分類']).map(theme=>{if(!themeMap.has(theme))themeMap.set(theme,{name:theme,gross:0,risk:0,missing:0,breached:0,stale:0,count:0,stress:0});const t=themeMap.get(theme);t.gross+=val;t.count++;t.stress+=loss;if(stalePrice)t.stale++;return t;});
-        const sign=direction;
-        if(!finitePositive(stop)){missing++;row.missing++;ts.forEach(t=>t.missing++);continue;}
-        const distance=(current-stop)*sign;
-        if(!(distance>0)){breached++;row.breached++;ts.forEach(t=>t.breached++);continue;}
-        const risk=distance*qty;row.risk+=risk;totalRisk+=risk;ts.forEach(t=>t.risk+=risk);
-        const stopPnl=(stop-entry)*qty*direction;
-        row.stopPnl+=stopPnl;totalStopPnl+=stopPnl;
+        const direction=kind==='short'?-1:1,unrealized=valid?(current-entry)*qty*direction:null;
+        if(Number.isFinite(unrealized)&&Number.isFinite(row.unrealized+unrealized)&&Number.isFinite(totalUnrealized+unrealized)){row.unrealized+=unrealized;totalUnrealized+=unrealized;}
+        if(credit){row.credit+=val;row.creditStress+=loss;totalCredit+=val;totalCreditStress+=loss;if(valid)creditPrincipal+=entry*qty;}
+        const ts=tags.map(theme=>{if(!themeMap.has(theme))themeMap.set(theme,{name:theme,gross:0,risk:0,missing:0,breached:0,stale:0,count:0,stress:0});const t=themeMap.get(theme);t.gross+=val;t.count++;t.stress+=loss;if(!fresh)t.stale++;return t;});
+        if(risk===null){if(!(item.stop>0))ts.forEach(t=>t.missing++);else ts.forEach(t=>t.breached++);continue;}
+        if(!Number.isFinite(row.risk+risk)||!Number.isFinite(totalRisk+risk)){row.invalid++;invalid++;continue;}
+        row.risk+=risk;totalRisk+=risk;ts.forEach(t=>t.risk+=risk);
+        for(const theme of tags)accountThemes.set(theme,(accountThemes.get(theme)||0)+risk);
+        if(Number.isFinite(stopPnl)&&Number.isFinite(row.stopPnl+stopPnl)&&Number.isFinite(totalStopPnl+stopPnl)){row.stopPnl+=stopPnl;totalStopPnl+=stopPnl;}
       }
+      row.riskComplete=evidence.complete&&!row.duplicate&&row.invalid===0;
+      row.budgetStatus=row.accountBudget===null?'unknown':row.risk>row.accountBudget?'exceeded':row.riskComplete?'reference':'unknown';
+      row.themeRisks=[...accountThemes].map(([theme,risk])=>({theme,risk,budget:row.themeBudget,status:row.themeBudget===null?'unknown':risk>row.themeBudget?'exceeded':row.riskComplete?'reference':'unknown'}));
+      row.budgetRemaining=row.accountBudget!==null&&row.riskComplete?Math.max(0,row.accountBudget-row.risk):null;
       const m=a.margin;
-      if(!gate.valid){row.margin={valid:false,reason:gate.reasons[0]};marginUnknown++;}
+      if(!gate.valid||row.duplicate||row.invalid){row.margin={valid:false,reason:!gate.valid?gate.reasons[0]:'建玉内容・IDの整合性を確認してください'};marginUnknown++;}
       else if(m&&finitePositive(Number(m.principal))&&Number.isFinite(Number(m.effective))&&Number(m.collateral)>=0&&Number(m.threshold)>0&&Number(m.threshold)<=100){
         const principal=Number(m.principal),effective=Number(m.effective),collateral=Number(m.collateral),threshold=Number(m.threshold);
         const matched=Math.abs(principal-creditPrincipal)<=Math.max(1,principal*0.001)&&row.invalid===0;
@@ -56,8 +64,9 @@ const RiskDashboard = (() => {
       }else if(row.credit>0){row.margin={valid:false,reason:'保証金情報が未登録または不正です'};marginUnknown++;}
       byAccount.push(row);
     }
-    const themes=[...themeMap.values()].map(t=>({...t,coverageMissing:coverageMissing>0,reconcileMissing:reconcileMissing>0})).sort((a,b)=>b.gross-a.gross);
-    return {totalEquity,totalGross,totalCredit,totalRisk,totalStress,totalCreditStress,totalUnrealized,totalStopPnl,missing,breached,invalid,stale,unmatched,coverageMissing,reconcileMissing,marginEligible,marginUnknown,byAccount,themes,positionCount:byAccount.reduce((n,a)=>n+a.positionCount,0),riskComplete:missing+breached+invalid+stale+unmatched+reconcileMissing===0&&positions.length>0,hasAssets:totalEquity>0,shock,collateralShock};
+    const riskComplete=accounts.length>0&&unmatched===0&&byAccount.every(a=>a.riskComplete);
+    const themes=[...themeMap.values()].map(t=>({...t,coverageMissing:coverageMissing>0,reconcileMissing:reconcileMissing>0,riskComplete})).sort((a,b)=>b.gross-a.gross);
+    return {totalEquity,totalGross,totalCredit,totalRisk,totalStress,totalCreditStress,totalUnrealized,totalStopPnl,missing,breached,invalid,stale,unmatched,coverageMissing,reconcileMissing,marginEligible,marginUnknown,emptyAccounts,duplicateAccounts,unclassified,budgetUnknown,byAccount,themes,positionCount:byAccount.reduce((n,a)=>n+a.positionCount,0),riskComplete,hasAssets:totalEquity>0,shock,collateralShock};
   }
   // Compare canonical decimal values without binary floating point error at
   // the user's inclusive boundary. Numbers have already passed finite/positive
@@ -105,6 +114,48 @@ const RiskDashboard = (() => {
     rows.sort((x,y)=>severity[x.status]-severity[y.status]||(x.distance??Infinity)-(y.distance??Infinity));
     return {configured,threshold:configured?threshold:null,counts,rows,neverLive:true};
   }
-  return {calculate,stopProximity};
+  // One read-only opening view, independent of the detail filter and order draft.
+  // Ranking uses known warnings, never invents a market signal or trade action.
+  function overview(snapshot,{shock=10,collateralShock=10,threshold='',expectedAccounts=4}={},now=Date.now()){
+    const result=calculate(snapshot.accounts,snapshot.positions,shock,collateralShock,now);
+    const proximity=stopProximity(snapshot.accounts,snapshot.positions,threshold,now),market=DashboardQuote.marketContext(now);
+    const issues=[],add=(rank,kind,account,label,value=null)=>issues.push({rank,kind,account,label,value});
+    const money=n=>Number.isFinite(n)?Math.round(n).toLocaleString('ja-JP')+'円':'未確認';
+    const pct=n=>Number.isFinite(n)?n.toFixed(1)+'%':'未確認';
+    const periodCheck=DashboardPeriodIntegration.check(snapshot,now),periodRows=[];
+    if(!periodCheck.valid)add(1,'period-unknown','全口座','期間損失の保存形式が不明：'+periodCheck.reason);
+    for(const a of result.byAccount){
+      if(a.margin?.valid&&a.margin.before<=a.margin.threshold)add(0,'margin-breach',a.name,'登録値の信用維持率が基準以下 '+pct(a.margin.before));
+      if(a.budgetStatus==='exceeded')add(1,'budget-breach',a.name,'通常損失予算を登録値で超過 '+money(a.risk)+' / '+money(a.accountBudget)+(a.riskComplete?'':'（未確認あり）'));
+      for(const t of a.themeRisks.filter(t=>t.status==='exceeded'))add(1,'theme-breach',a.name,t.theme+' の通常テーマ予算を登録値で超過 '+money(t.risk)+' / '+money(t.budget)+(a.riskComplete?'':'（未確認あり）'));
+      if(a.empty||a.duplicate||a.reconcileMissing||a.invalid||a.stale||a.missing||a.breached||a.unclassified||!a.riskComplete)add(2,'holding-unknown',a.name,a.evidenceReasons[0]||'保有建玉・価格・撤退条件を確認');
+      if(a.accountBudget===null||a.themeBudget===null)add(3,'budget-unknown',a.name,'通常口座/テーマの損失予算が未設定または不正');
+      if(a.margin?.valid&&a.margin.after<=a.margin.threshold&&a.margin.before>a.margin.threshold)add(3,'margin-stress',a.name,shock+'%逆行等で維持率 '+pct(a.margin.after)+' の仮定（基準以下）');
+      if(periodCheck.valid){
+       const m=DashboardPeriod.assess({ledger:periodCheck.ledger,accountIds:snapshot.accounts.map(a=>a.id),accountId:a.id,now,requiredObservedAt:DashboardPeriodIntegration.requiredObservedAt(snapshot,a.id),positionsAfterRealizedConfirmed:false});
+       if(!m.valid){add(2,'period-unknown',a.name,'日週損失予算未確認');continue;}
+       const slots=[['本日',m.account.day],['今週',m.account.week],...m.themes.flatMap(t=>[[t.theme+' 本日',t.day],[t.theme+' 今週',t.week]])];
+       const accountSlots=slots.slice(0,2).map(([label,s])=>({label,limit:s.limit,known:s.knownLoss,remaining:s.realizedRemaining,status:s.realizedStatus}));
+       periodRows.push({id:a.id,name:a.name,slots:accountSlots});
+       for(const [label,s] of slots){
+        if(s.realizedExceeded)add(1,'period-breach',a.name,label+' 確定損失の既知分が上限超過 '+money(s.knownLoss)+' / '+money(s.limit));
+        else if(['unverified','invalid-limit'].includes(s.realizedStatus))add(2,'period-unknown',a.name,label+' 確定損失の確認不足');
+       }
+      }
+    }
+    for(const p of proximity.rows){
+      if(p.status==='reached'||p.registeredReached)add(0,'stop-breach',p.account,p.name+' 撤退価格到達・突破相当（'+(p.fresh?'登録値':'価格時点未確認の登録値')+'）');
+      else if(p.status==='near')add(3,'stop-near',p.account,p.name+' 指定幅に接近（登録値）');
+    }
+    if(result.unmatched)add(1,'unmatched','全口座',result.unmatched+'建玉の口座紐付けが不明');
+    if(snapshot.accounts.length!==expectedAccounts)add(2,'account-coverage','全口座','登録 '+snapshot.accounts.length+' / '+expectedAccounts+'口座。全口座の網羅性は未確認');
+    const sessionOlder=market.referenceAfter===null?0:proximity.rows.filter(p=>p.fresh&&p.observed!==null&&p.observed<market.referenceAfter).length;
+    if(sessionOlder)add(2,'session-quote','全口座',sessionOlder+'明細は現在の予定区分より前の価格時点。最新価格を確認');
+    issues.sort((a,b)=>a.rank-b.rank);
+    const credit=result.byAccount.filter(a=>a.credit>0).sort((a,b)=>b.credit-a.credit)[0]||null;
+    const theme=result.themes[0]||null;
+    return {result,proximity,market,sessionOlder,issues,periodRows,credit,theme,allRegisteredComplete:result.riskComplete&&snapshot.accounts.length===expectedAccounts,neverLive:true};
+  }
+  return {calculate,stopProximity,overview};
 })();
 if(typeof module!=='undefined')module.exports=RiskDashboard;

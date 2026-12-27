@@ -4,7 +4,7 @@ const H=require('./home-core');let count=0;
 function check(v,msg){assert.ok(v,msg);count++;}
 const now=Date.parse('2026-11-29T02:30:00Z'),fresh=new Date(now-60000).toISOString();
 const a=id=>({id,name:id,equity:10000000,limit:2,themeLimit:1});
-const p=(account,opts={})=>({id:'p'+account,account,name:'TEST',code:'5803',kind:'cash',qty:100,entry:5000,current:5500,stop:4900,updatedAt:fresh,quoteObservedAt:fresh,quoteSource:'manual-confirmation',...opts});
+const p=(account,opts={})=>({id:'p'+account,account,name:'TEST',code:'5803',kind:'cash',qty:100,entry:5000,current:5500,stop:4900,theme:'合成テーマ',updatedAt:fresh,quoteObservedAt:fresh,quoteSource:'manual-confirmation',...opts});
 let x=H.summarize({accounts:[],positions:[]},now);
 check(x.accountCount===0,'empty account count');
 check(x.status==='口座登録が必要','empty setup instruction');

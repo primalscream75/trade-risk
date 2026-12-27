@@ -30,6 +30,11 @@ async function scenario(engine,name,url,width=390){
   await page.goto(url,{waitUntil:'load'});
   await page.waitForSelector('#pretradeResult h3');
   assert.equal(await page.locator('section#pretrade').isVisible(),true,'pretrade is startup screen');
+  assert.equal(await page.locator('#openingRiskOverview').isVisible(),true,'all-account priority visible immediately without replacing quick order screen');
+  assert.match(await page.locator('#openingRiskOverview').innerText(),/2口座 \/ 2件/);
+  assert.match(await page.locator('#openingRiskOverview').innerText(),/全口座の網羅性は未確認/);
+  await page.locator('#openingRiskPanel > summary').click();
+
   assert.equal(await page.locator('section#home').isVisible(),false,'hidden tabs stay hidden');
   assert.equal(await page.locator('#pretradeForm [name="account"]').inputValue(),'','trade account must be chosen at startup');
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
@@ -291,6 +296,9 @@ async function scenario(engine,name,url,width=390){
   assert.equal(await page.locator('#dashboardAccounts > .result').first().locator('.metric').filter({hasText:'口座リスク予算超過'}).locator('b').innerText(),'未判定','account dashboard cannot report clean budget');
   await page.locator('#dashboardScope').selectOption('wife');
   assert.ok(!(await page.locator('#dashboardAlerts').innerText()).includes('信用建玉が未登録の矛盾 1口座'),'other account isolated');
+  assert.match(await page.locator('#dashboardPriority').innerText(),/2口座/,'priority remains global even when detail filter is a single account');
+  assert.match(await page.locator('#dashboardPriority').innerText(),/信用建玉が未登録/,'global priority retains another account warning');
+
   // Scope selection uses the ordinary asynchronous settings save. Take the
   // read-only proximity baseline only after that unrelated write commits.
   await page.waitForFunction(()=>{
@@ -620,4 +628,46 @@ async function scenario(engine,name,url,width=390){
   await context.close();
  }finally{await browser.close();}
 }
-(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';try{await scenario(chromium,'chromium-390',url,390);await scenario(webkit,'webkit-390',url,390);await scenario(chromium,'chromium-320',url,320);await scenario(webkit,'webkit-320',url,320);assert.deepEqual(errors,[],'no unhandled JS page errors');console.log('PASS mobile smoke verification');}finally{server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+// Isolated synthetic mixed-risk fixture. Browser clock crosses the actual
+// expiry timer; no real broker, storage mutation, or waiting 24h.
+async function coverageScenario(engine,name,url){
+ const browser=await engine.launch({headless:true});
+ try{
+  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  const page=await context.newPage(),base=Date.parse('2026-12-28T10:30:00+09:00'),stamp=new Date(base-86400000+60000).toISOString(),fresh=new Date(base-1000).toISOString(),old=new Date(base-86400000).toISOString();
+  const ac=id=>({id,name:'合成'+id,equity:1000000,limit:5,themeLimit:3}),row=(id,account,extra={})=>({id,account,name:'合成'+id,kind:'cash',code:'1000',entry:1000,current:1100,stop:1000,qty:100,theme:'合成テーマ',updatedAt:fresh,quoteObservedAt:fresh,quoteSource:'manual-confirmation',...extra});
+  const fixture={accounts:['a','b','c','d'].map(ac),positions:[row('a1','a',{quoteObservedAt:stamp}),row('c1','c',{qty:400}),row('d1','d',{kind:'short',current:1200,stop:1100,quoteObservedAt:old})]};
+  await context.addInitScript(data=>{if(!localStorage.getItem('trade-risk-portfolio-v1'))localStorage.setItem('trade-risk-portfolio-v1',JSON.stringify(data));},fixture);
+  page.on('pageerror',e=>errors.push(name+' coverage: '+e.message));
+  await page.clock.install({time:base});
+  await page.goto(url,{waitUntil:'load'});
+  await page.waitForSelector('#openingRiskOverview h3');
+  assert.match(await page.locator('#openingRiskOverview').innerText(),/4口座 \/ 3件/);
+  assert.match(await page.locator('#openingRiskOverview').innerText(),/撤退価格到達・突破相当/);
+  assert.match(await page.locator('#openingRiskOverview').innerText(),/テーマ予算を登録値で超過/);
+  await page.locator('#openingRiskDetail').click();
+  assert.match(await page.locator('#dashboardAccounts > .result').filter({has:page.getByRole('heading',{name:'合成b',exact:true})}).innerText(),/口座リスク予算超過[\s\S]*未判定/);
+  await page.locator('#dashboardScope').selectOption('a');
+  assert.match(await page.locator('#dashboardAccounts').innerText(),/登録値の試算範囲内/);
+  await page.locator('[data-tab="pretrade"]').click();
+  await page.locator('#pretradeForm [name="account"]').selectOption('a');
+  await page.locator('[data-direction-pick="cash"]').click();
+  await page.locator('#pretradeThemePicker').selectOption('__custom__');
+  await page.locator('#pretradeForm [name="theme"]').fill('合成テーマ');
+  await page.locator('#pretradeForm [name="entry"]').fill('1000');
+  await page.locator('#pretradeQtyPicker').selectOption('100');
+  await page.locator('#pretradeForm [name="stop"]').fill('950');
+  assert.match(await page.locator('#pretradeResult h3').textContent(),/損失予算内/);
+  const raw=await page.evaluate(async()=>{await GuardedStorage.readConsistent();return ['trade-risk-portfolio-v1','trade-risk-v01','trade-risk-revision:trade-risk-portfolio-v1','trade-risk-revision:trade-risk-v01'].map(k=>localStorage.getItem(k));});
+  await page.clock.fastForward(61000);
+  assert.equal(await page.locator('#pretradeResult h3').textContent(),'情報不足で未判定','exact expiry changes displayed pretrade verdict without interaction');
+  assert.equal(await page.locator('#pretradeForm [name="entry"]').inputValue(),'1000','expiry does not discard order draft');
+  assert.equal(await page.locator('#pretradeForm [name="stop"]').inputValue(),'950');
+  await page.locator('[data-tab="dashboard"]').click();
+  assert.match(await page.locator('#dashboardAccounts').innerText(),/口座リスク予算超過[\s\S]*未判定/);
+  assert.match(await page.locator('#dashboardPriority').innerText(),/テーマ予算を登録値で超過/);
+  assert.deepEqual(await page.evaluate(()=>['trade-risk-portfolio-v1','trade-risk-v01','trade-risk-revision:trade-risk-portfolio-v1','trade-risk-revision:trade-risk-v01'].map(k=>localStorage.getItem(k))),raw,'expiry and navigation are read-only');
+  console.log('PASS '+name+' opening global priority, mixed stale/breach/empty, detail isolation and automatic expiry');await context.close();
+ }finally{await browser.close();}
+}
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';try{await coverageScenario(chromium,'chromium',url);await coverageScenario(webkit,'webkit',url);await scenario(chromium,'chromium-390',url,390);await scenario(webkit,'webkit-390',url,390);await scenario(chromium,'chromium-320',url,320);await scenario(webkit,'webkit-320',url,320);assert.deepEqual(errors,[],'no unhandled JS page errors');console.log('PASS mobile smoke verification');}finally{server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

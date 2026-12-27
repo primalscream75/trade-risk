@@ -47,6 +47,13 @@ const TradeRiskQuality=(()=>{
     if(!m||!pos(m.principal)||!Number.isFinite(Number(m.effective))||Number(m.collateral)<0)push('warning',scope,'保証金情報が欠落・不正です');
     else if(Number(m.effective)/Number(m.principal)*100<=Number(m.threshold||20))push('warning',scope,'入力値に基づく保証金率が追証基準以下です（SBIで要確認）');
    }
+   // Data-format checks above retain their detailed messages. Add risk evidence
+   // defects that were not previously audited (including cross-account ID clashes).
+   const evidence=QualityPortfolio.holdingEvidence(a,data.positions,now);
+   if(evidence.counts.unclassified)push('warning',scope,'テーマ未分類の既存建玉：'+evidence.counts.unclassified+'件。テーマ集中リスクは未確認です');
+   if(evidence.counts.invalid&&!issues.some(x=>x.scope===scope&&x.msg.includes('建玉の種類・株数・価格')))push('error',scope,'建玉の種類・株数・価格が不正です');
+   if(evidence.counts.duplicate&&!issues.some(x=>x.scope===scope&&/重複|二重計上/.test(x.msg)))push('error',scope,'建玉IDの欠落または重複、集約/明細の整合性を確認してください');
+   if(evidence.accountBudget===null||evidence.themeBudget===null)push('warning',scope,'口座・テーマ損失予算が未設定または不正です');
    accountReports.push({name:scope,positions:own.length,credit:credit.length,coverageMissing:gate.missing,reconcileMissing:!gate.valid});
   }
   for(const p of data.positions)if(!ids.has(p.account))push('error','全口座',`${p.name||'名称不明'}：存在しない口座に紐付きます`);

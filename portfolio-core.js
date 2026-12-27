@@ -4,6 +4,54 @@ const PortfolioThemeTags=typeof module!=='undefined'?require('./theme-core'):The
 const PortfolioCreditNumber=v=>typeof v==='number'?v:typeof v==='string'&&/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(v.trim())?Number(v):NaN;
 const PortfolioCreditZero=v=>Number.isFinite(PortfolioCreditNumber(v))&&PortfolioCreditNumber(v)===0;
 const Portfolio={
+ // Shared read-only gate for registered holdings, not proof of broker coverage.
+ holdingEvidence(account,positions,now=Date.now()){
+  const own=positions.filter(p=>p.account===account?.id),num=PortfolioCreditNumber,positive=x=>Number.isFinite(x)&&x>0;
+  const budget=limit=>positive(num(account?.equity))&&positive(num(limit))&&num(limit)<=100&&positive(num(account.equity)*num(limit)/100)?num(account.equity)*num(limit)/100:null;
+  const counts={empty:own.length===0,invalid:0,missing:0,breached:0,stale:0,unclassified:0,duplicate:false};
+  const idCount=new Map();for(const p of positions)if(p.id)idCount.set(p.id,(idCount.get(p.id)||0)+1);
+  const groups=new Map(),rows=[];
+  for(const p of own){
+   const qty=num(p.qty),entry=num(p.entry),current=num(p.current),stop=num(p.stop),kind=p.kind;
+   const exposureValid=positive(current)&&Number.isSafeInteger(qty)&&qty>0&&['cash','long','short'].includes(kind)&&Number.isFinite(current*qty);
+   const valid=exposureValid&&positive(entry)&&Number.isFinite(entry*qty);
+   const fresh=PortfolioQuote.fresh(p,now),tags=typeof p.theme==='string'?PortfolioThemeTags.list(p.theme):[];
+   if(!valid)counts.invalid++;if(!fresh)counts.stale++;if(!tags.length||tags.includes('未分類'))counts.unclassified++;
+   if(typeof p.id!=='string'||!p.id.trim()||idCount.get(p.id)>1)counts.duplicate=true;
+   const security=(String(p.code||'').trim()||String(p.name||'').match(/\[([0-9]{4}|[0-9]{3}[A-Z])\]/)?.[1]||String(p.name||'').trim()).normalize('NFKC').trim().toUpperCase();
+   if(security){
+    const key=JSON.stringify([security,kind]),g=groups.get(key)||{aggregate:0,lots:new Set()},lot=String(p.lotKey||'').trim().normalize('NFKC');
+    if(!lot)g.aggregate++;else {if(g.lots.has(lot))counts.duplicate=true;g.lots.add(lot);}
+    if(g.aggregate>1||g.aggregate&&g.lots.size)counts.duplicate=true;groups.set(key,g);
+   }
+   let risk=null,stopPnl=null;
+   if(!positive(stop))counts.missing++;
+   else if(exposureValid){
+    const sign=kind==='short'?-1:1,dist=(current-stop)*sign;
+    if(dist<=0)counts.breached++;
+    else if(!Number.isFinite(dist*qty)){if(valid)counts.invalid++;}
+    else {risk=dist*qty;if(valid&&Number.isFinite((stop-entry)*qty*sign))stopPnl=(stop-entry)*qty*sign;}
+   }
+   rows.push({p,qty,entry,current,stop,kind,tags:tags.length?tags:['未分類'],fresh,valid,exposureValid,risk,stopPnl});
+  }
+  const accountBudget=budget(account?.limit),themeBudget=budget(account?.themeLimit),credit=this.creditReconciliation(account,own,now),reasons=[];
+  if(counts.empty)reasons.push('建玉登録0件。保有なしとは判定できません');
+  if(counts.duplicate)reasons.push('建玉ID・集約/明細・明細IDの重複またはID欠落。二重計上の可能性があります');
+  if(counts.invalid)reasons.push('既存建玉の種類・株数・価格が不正：'+counts.invalid+'件');
+  if(counts.missing+counts.breached)reasons.push('既存建玉の撤退価格（損切り）が未設定・突破済み・不正：'+(counts.missing+counts.breached)+'件');
+  if(counts.stale)reasons.push('既存建玉の価格更新（実際の価格時点）が24時間以内と確認できない：'+counts.stale+'件');
+  if(counts.unclassified)reasons.push('テーマ未分類の既存建玉：'+counts.unclassified+'件。テーマ集中リスクは未確認');
+  if(!credit.valid)reasons.push(...credit.reasons);
+  if(!positive(num(account?.equity)))reasons.push('口座純資産が未登録・不正です');
+  return {rows,counts,credit,accountBudget,themeBudget,complete:reasons.length===0,reasons};
+ },
+ // Earliest next expiry of explicit observations; never prolong the 24h gate.
+ evidenceExpiry(accounts,positions,now=Date.now()){
+  let next=null;const consider=t=>{if(Number.isFinite(t)&&t<=now&&t+86400000>now&&(next===null||t+86400000<next))next=t+86400000;};
+  for(const p of positions)consider(PortfolioQuote.observedTime(p));
+  for(const a of accounts)for(const v of [a.marginUpdatedAt,a.reconciledAt,a.reconciliationEvidence?.verifiedAt])if(typeof v==='string')consider(Date.parse(v));
+  return next;
+ },
  isDatedZeroEvidence(ev){return !!ev&&ev.source==='manual-comparison'&&PortfolioCreditZero(ev.count)&&PortfolioCreditZero(ev.principal);},
  invalidateReconciliation(account,positions,now=Date.now()){
   if(!account)return;

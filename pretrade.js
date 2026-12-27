@@ -6,7 +6,7 @@
  const money=x=>Number.isFinite(x)?Math.round(x).toLocaleString('ja-JP')+'円':'未判定';
  let inputStarted=null;
  let lastMeasured=null;
- let comparisonOpen=false;
+ let comparisonOpen=false,expiryTimer;
  let targetRecord=null;
  const targetField=form.elements.namedItem('plannedTarget');
  function targetIdentity(data){return JSON.stringify([PretradeView.eventIdentity(data.account,data.securityCode),data.direction,String(data.entry||''),PeriodLossCore.dateJST(Date.now())]);}
@@ -85,6 +85,8 @@
   const state=window.TradeRiskPortfolio?.snapshot?.();if(!state)return;
   out.replaceChildren();
   const data=Object.fromEntries(new FormData(form));
+  clearTimeout(expiryTimer);const deadline=Portfolio.evidenceExpiry(state.accounts.filter(a=>a.id===data.account),state.positions.filter(p=>p.account===data.account));
+  if(deadline!==null)expiryTimer=setTimeout(calculate,Math.max(1,deadline-Date.now()+1));
   renderEventReview(data);
   byId('standaloneBudgetPanel').hidden=!!data.account;
   form.querySelector('.pretrade-verify').hidden=!data.account;
@@ -401,7 +403,7 @@
  });
  let lastPeriodDate=PeriodLossCore.dateJST(Date.now());
  function refreshPeriodDate(){const date=PeriodLossCore.dateJST(Date.now());if(date!==lastPeriodDate){lastPeriodDate=date;clearTarget();calculate();}}
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPeriodDate();});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshPeriodDate();calculate();}});
  setInterval(()=>{if(!document.hidden)refreshPeriodDate();},60000);
  document.addEventListener('trade-risk-period-change',calculate);
  document.addEventListener('trade-risk-portfolio-change',refreshAccounts);

@@ -92,3 +92,62 @@ assert.equal(R.stopProximity([a],[{...qbase,current:10000,stop:9999}],'.009',now
  assert.throws(()=>Risk.addComparison(1e308,100,90,100,80,'buy',95));
  console.log('PASS supplementary add-on prior-stop/quantity-risk comparison');
 }
+
+// RC29: dashboard/pretrade/readiness use the same registered-holding evidence.
+{
+ const A=require('node:assert/strict'),P=require('./pretrade-core'),G=require('./portfolio-core'),Q=require('./quality-core'),L=require('./period-loss-core'),B=require('./backup-core'),F=require('./price-update-core');
+ const now=Date.parse('2026-12-28T10:30:00+09:00'),stamp=new Date(now-60000).toISOString(),old=new Date(now-86400000).toISOString();
+ const ac=id=>({id,name:'合成'+id,equity:1000000,limit:5,themeLimit:3});
+ const p=(id,account,extra={})=>({id,account,name:'合成'+id,code:'1000',kind:'cash',entry:1000,current:1100,stop:1000,qty:100,theme:'半導体、AI',updatedAt:stamp,quoteObservedAt:stamp,quoteSource:'manual-confirmation',...extra});
+ const accounts=['a','b','c','d'].map(ac),positions=[p('a1','a'),p('b1','b'),p('d1','d')];
+ const order={account:'a',direction:'cash',entry:1000,stop:950,qty:100,theme:'半導体',lotSize:100};
+ const d=(ps=positions,as=accounts)=>R.calculate(as,ps,10,10,now),pt=(ps=positions,as=accounts,o=order)=>P.assess(as,ps,o,now);
+ let model=d();A.equal(model.riskComplete,false);A.equal(model.emptyAccounts,1);A.equal(model.byAccount[2].budgetStatus,'unknown');A.equal(model.byAccount[2].budgetRemaining,null);A.equal(model.byAccount[0].budgetStatus,'reference');A.equal(pt().complete,true);
+ A.equal(d([positions[0]],[accounts[0]]).riskComplete,true,'other account must remain isolated');
+ for(const corrupted of [
+  [p('a1','a',{quoteObservedAt:old}),...positions.slice(1)],
+  [p('a1','a',{entry:false}),...positions.slice(1)],
+  [p('a1','a',{theme:''}),...positions.slice(1)],
+  [p('a1','a',{qty:true}),...positions.slice(1)],
+  [p('a1','a'),p('a2','a',{lotKey:'detail'}),...positions.slice(1)],
+  [p('duplicate','a'),p('duplicate','b'),positions[2]]
+ ]){
+  A.equal(d(corrupted).byAccount[0].riskComplete,false);A.equal(pt(corrupted).complete,false);
+  A.notEqual(d(corrupted).byAccount[0].budgetStatus,'reference');
+  A.equal(Q.audit({accounts,positions:corrupted},now).readiness,'要確認・未判定');
+ }
+ const noThemeBudget=accounts.map(a=>a.id==='a'?{...a,themeLimit:'不明'}:a);
+ A.equal(d(positions,noThemeBudget).byAccount[0].themeRisks[0].status,'unknown');A.equal(pt(positions,noThemeBudget).complete,false);
+ const breach=[p('a1','a',{qty:400}),p('a2','a',{code:'2000',quoteObservedAt:old,stop:1090}),positions[1],positions[2]];
+ model=d(breach);let a=model.byAccount[0];A.equal(a.riskComplete,false);A.equal(a.themeRisks.find(t=>t.theme==='半導体').status,'exceeded');
+ A.equal(pt(breach).status,'exceeded');A.equal(pt(breach).complete,false);
+ // Missing entry cannot erase the risk known from current/stop/qty.
+ const noEntry=[p('a1','a',{entry:false,qty:600}),positions[1],positions[2]];
+ A.equal(d(noEntry).byAccount[0].risk,60000);A.equal(d(noEntry).byAccount[0].budgetStatus,'exceeded');A.equal(pt(noEntry).status,'exceeded');
+ // Explicit credit zero is not proof of zero cash holdings; known cash position remains supported.
+ const zero={...accounts[2],margin:{principal:0,effective:0,collateral:0,threshold:20},reconciliationEvidence:{count:0,principal:0,source:'manual-comparison',verifiedAt:stamp},reconciledAt:stamp,marginUpdatedAt:stamp};
+ A.equal(G.creditReconciliation(zero,positions,now).valid,true);A.equal(d(positions,accounts.map(a=>a.id==='c'?zero:a)).byAccount[2].budgetStatus,'unknown');
+ // Expiry and restored observations.
+ A.equal(G.evidenceExpiry(accounts,positions,now),Date.parse(stamp)+86400000);
+ A.equal(G.evidenceExpiry(accounts,positions,Date.parse(stamp)+86400000),null);
+ const restored=JSON.parse(B.prepare(B.make({accounts,positions},null),null)[B.PORTFOLIO_KEY]);A.equal(d(restored.positions,restored.accounts).riskComplete,false);
+ A.equal(pt(restored.positions,restored.accounts).complete,false);
+ for(const [t,k] of [['2026-12-28T08:59:59+09:00','preopen'],['2026-12-28T09:00:00+09:00','morning'],['2026-12-28T11:30:00+09:00','break'],['2026-12-28T12:30:00+09:00','afternoon'],['2026-12-28T15:30:00+09:00','postclose'],['2027-01-01T10:00:00+09:00','closed'],['2026-12-27T10:00:00+09:00','closed'],['2026-09-22T10:00:00+09:00','closed'],['2028-01-05T10:00:00+09:00','unknown']])A.equal(F.marketContext(Date.parse(t)).kind,k);
+ A.equal(F.fresh(p('a1','a',{quoteObservedAt:old}),now),false,'no weekend or session extension');
+ // Period warnings use realized scope only; never combine unconfirmed risk.
+ let ledger=L.setLimits(L.empty(),accounts.map(a=>a.id),'a',{day:10000,week:50000,themes:{'半導体':{day:5000,week:10000}}}).state;
+ ledger=L.upsert(ledger,accounts.map(a=>a.id),{accountId:'a',dateJST:L.dateJST(now),loss:12000,scope:'incomplete',basis:'gross-loss',observedAt:stamp,themesComplete:false,themeLosses:{'半導体':12000}},now).state;
+ const snap={accounts,positions:[...breach,p('d2','d',{code:'3000',kind:'short',current:1200,stop:1100,quoteObservedAt:old})],periodLossBudget:ledger};
+ const before=JSON.stringify(snap),view=R.overview(snap,{threshold:'7'},now);
+ A.ok(view.issues.some(i=>i.kind==='period-breach'&&i.account==='合成a'));
+ A.ok(view.issues.some(i=>i.kind==='theme-breach'&&i.account==='合成a'));
+ A.ok(view.issues.some(i=>i.kind==='stop-breach'&&i.account==='合成d'&&/未確認/.test(i.label)));
+ A.equal(view.issues[0].kind,'stop-breach');A.equal(view.periodRows.find(a=>a.id==='a').slots[0].remaining,null);
+ A.equal(view.allRegisteredComplete,false);A.equal(JSON.stringify(snap),before);
+ // Four synthetic accounts, 1000 holdings, multi-theme and same code by account.
+ const many=[];for(const a of accounts)for(let i=0;i<250;i++)many.push(p(a.id+'-'+i,a.id,{code:String(1000+i),theme:'半導体、AI'}));
+ model=d(many);A.equal(model.positionCount,1000);A.equal(model.totalRisk,10000000);A.equal(model.riskComplete,true);
+ A.ok(model.byAccount.every(a=>a.risk===2500000&&a.budgetStatus==='exceeded'&&a.themeRisks.every(t=>t.risk===2500000)));
+ A.equal(R.overview({accounts,positions:many},{},now).issues.filter(i=>i.kind==='budget-breach').length,4);
+ console.log('PASS RC29 shared holding evidence, empty/duplicate/unclassified, known breaches, expiry, calendar advisory, period priority, four-account 1000-row fixture');
+}

@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),Q=require('./quality-core');let n=0;function t(v,label){assert.ok(v,label);n++}const now=Date.parse('2026-11-29T01:00:00Z'),ago=new Date(now-3600e3).toISOString(),old=new Date(now-90000e3).toISOString();
 const a=(id)=>({id,name:id,equity:10000000,limit:2,themeLimit:1,margin:null});
-const p=(account,opts={})=>({id:'p'+account,account,name:'銘柄'+account,code:'5803',kind:'cash',qty:100,entry:5000,current:5100,stop:4900,updatedAt:ago,quoteObservedAt:ago,quoteSource:'manual-confirmation',...opts});
+const p=(account,opts={})=>({id:'p'+account,account,name:'銘柄'+account,code:'5803',kind:'cash',qty:100,entry:5000,current:5100,stop:4900,theme:'合成テーマ',updatedAt:ago,quoteObservedAt:ago,quoteSource:'manual-confirmation',...opts});
 let r=Q.audit({accounts:[],positions:[]},now);t(r.warnings>=1,'missing account warning');
 r=Q.audit({accounts:[a('a'),a('b'),a('c'),a('d')],positions:[p('a'),p('b'),p('c'),p('d')]},now);t(r.errors===0,'valid data no errors');t(r.warnings===0,'valid synthetic data no warnings');t(r.readiness.includes('実口座の安全を意味しません'),'never claims account safe');
 r=Q.audit({accounts:[a('a')],positions:[p('a',{stop:0})]},now);t(r.issues.some(x=>x.msg.includes('撤退価格')),'missing stop flagged');
@@ -29,3 +29,5 @@ one.reconciliationEvidence={source:'manual-comparison',verifiedAt:ago,count:1,pr
 r=Q.audit({accounts:[one],positions:[p('a',{kind:'long',entry:5000})]},now);
 t(!r.issues.some(x=>x.msg.includes('明細件数・建代金')),'matching manual evidence passes count and principal gate');
 console.log('PASS '+n+' v1.6 additional data quality assertions');
+
+r=Q.audit({accounts:[a('a')],positions:[p('a',{theme:''})]},now);t(r.issues.some(x=>x.msg.includes('テーマ未分類')),'unclassified theme prevents clean risk readiness');

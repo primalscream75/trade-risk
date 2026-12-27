@@ -39,53 +39,23 @@ const PretradeCore=(()=>{
   const validOrder=finitePositive(entry)&&finitePositive(stop)&&positiveInt(qty)&&['long','short','cash'].includes(direction)&&(direction==='short'?stop>entry:stop<entry);
   if(validOrder&&(!Number.isFinite(entry*qty)||!Number.isFinite(Math.abs(entry-stop)*qty)))reasons.push('新規注文の金額が計算範囲を超えています');
   if(!validOrder)reasons.push('新規注文の価格・株数・撤退方向を確認してください');
-  if(!selectedThemes.length)reasons.push('銘柄テーマを入力してください');
+  if(!selectedThemes.length||selectedThemes.includes('未分類'))reasons.push('銘柄テーマを入力してください');
   if(!positiveInt(lotSize)||qty%lotSize!==0)reasons.push('株数は売買単位の整数倍にしてください');
   if(!Number.isFinite(shock)||shock<0||shock>99)reasons.push('逆行率は0〜99%で入力してください');
-  const budget=Number(a.equity)*Number(a.limit)/100;
-  const themeBudget=Number(a.equity)*Number(a.themeLimit)/100;
-  const accountBudgetValid=finitePositive(Number(a.equity))&&within(Number(a.limit),100)&&finitePositive(budget);
-  const themeBudgetValid=finitePositive(Number(a.equity))&&within(Number(a.themeLimit),100)&&finitePositive(themeBudget);
+  const evidence=PretradePortfolio.holdingEvidence(a,positions,now);
+  const budget=evidence.accountBudget,themeBudget=evidence.themeBudget,accountBudgetValid=budget!==null,themeBudgetValid=themeBudget!==null;
   if(!accountBudgetValid)reasons.push('口座の損失予算が未設定・不正です');
   if(!themeBudgetValid)reasons.push('テーマ別の損失予算が未設定・不正です');
-  const existing=positions.filter(p=>p.account===a.id);
-  if(!existing.length)reasons.push('既存建玉が0件です。保有なしと確認できません');
-  const lotGroups=new Map(),seenIds=new Set();
-  let collision=false;
-  for(const p of existing){
-   if(p.id&&seenIds.has(p.id))collision=true;
-   if(p.id)seenIds.add(p.id);
-   const security=(String(p.code||'').trim()||String(p.name||'').match(/\[([0-9]{4}|[0-9]{3}[A-Z])\]/)?.[1]||String(p.name||'').trim()).normalize('NFKC').toUpperCase();
-   if(!security)continue;
-   const k=[p.account,security,p.kind].join('|'),g=lotGroups.get(k)||{aggregate:0,detail:new Set(),repeated:false};
-   const lot=String(p.lotKey||'').trim().normalize('NFKC');
-   if(!lot)g.aggregate++;
-   else {if(g.detail.has(lot))g.repeated=true;g.detail.add(lot);}
-   lotGroups.set(k,g);
-  }
-  for(const g of lotGroups.values())if(g.aggregate>1||g.repeated||(g.aggregate>0&&g.detail.size>0))collision=true;
-  if(collision)reasons.push('同一銘柄の集約・明細建玉または明細IDに重複があります。二重計上の可能性があるため要照合');
-
-  let existingRisk=0,themeRisk=0,missing=0,stale=0,unclassified=0;
-  for(const p of existing){
-   const current=Number(p.current),exit=Number(p.stop),n=Number(p.qty);
-   if(!PretradeQuote.fresh(p,now))stale++;
-   if(!finitePositive(current)||!positiveInt(n)||!['cash','long','short'].includes(p.kind)){missing++;continue;}
-   const distance=p.kind==='short'?exit-current:current-exit;
-   if(!finitePositive(exit)||!finitePositive(distance)){missing++;continue;}
-   const r=distance*n;
-   if(!Number.isFinite(r)||!Number.isFinite(existingRisk+r)){missing++;continue;}
-   existingRisk+=r;
-   const tags=PretradeThemeTags.list(p.theme);if(!tags.length||tags.includes('未分類'))unclassified++;
-   for(const tag of PretradeThemeTags.list(p.theme||'未分類'))if(themeRisks.has(tag))themeRisks.set(tag,themeRisks.get(tag)+r);
+  if(accounts.filter(x=>x.id===order.account).length!==1)reasons.push('口座IDが重複しています');
+  reasons.push(...evidence.reasons);
+  let existingRisk=0,themeRisk=0,missing=evidence.counts.missing+evidence.counts.breached+evidence.counts.invalid,stale=evidence.counts.stale;
+  for(const row of evidence.rows){
+   if(row.risk===null)continue;
+   if(!Number.isFinite(existingRisk+row.risk)){reasons.push('既存建玉リスクの合計が計算範囲を超えています');missing++;continue;}
+   existingRisk+=row.risk;
+   for(const tag of row.tags)if(themeRisks.has(tag))themeRisks.set(tag,themeRisks.get(tag)+row.risk);
   }
   const themeBreakdown=[...themeRisks].map(([name,risk])=>({name,risk})).sort((a,b)=>b.risk-a.risk);themeRisk=themeBreakdown[0]?.risk||0;
-  if(missing)reasons.push('既存建玉の撤退価格が未設定・突破済み・不正：'+missing+'件');
-  if(unclassified)reasons.push('テーマ未分類の既存建玉：'+unclassified+'件。テーマ集中リスクは未確認');
-  if(stale)reasons.push('既存建玉の価格更新（実際の価格時点）が24時間以内と確認できない：'+stale+'件');
-  // The same credit reconciliation gate feeds every screen.
-  const gate=PretradePortfolio.creditReconciliation(a,existing,now);
-  if(!gate.valid)reasons.push(...gate.reasons);
   const orderRisk=validOrder?(direction==='short'?stop-entry:entry-stop)*qty:null;
   const riskPerShare=validOrder?orderRisk/qty:null;
   const total=orderRisk===null?null:existingRisk+orderRisk;
