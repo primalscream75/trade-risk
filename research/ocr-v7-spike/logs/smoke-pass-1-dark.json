@@ -1,0 +1,12 @@
+{
+  "synthetic": true,
+  "startedAt": "2026-12-27T08:28:12.696Z",
+  "finishedAt": "2026-12-27T08:28:14.705Z",
+  "prepare": "準備完了（790ms）。ここで試験ハーネスによるネット出口遮断を行う。",
+  "output": "認識時間 476ms\n合成 試験 専用 ・ 実 口座 で は あり ませ ん\n\n架空 建玉 一 覧\n\n1000 架空 電機 100 株 450.0 円\n2026/12/01 買 建 500.5 円\n",
+  "serverRequestsBefore": 19,
+  "serverRequestsAfter": 19,
+  "networkRequestCountBefore": 19,
+  "networkRequestCountAfter": 19,
+  "pass": true
+}

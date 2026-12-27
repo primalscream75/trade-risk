@@ -1,0 +1,254 @@
+{
+  "synthetic": true,
+  "startedAt": "2026-12-27T08:32:58.566Z",
+  "finishedAt": "2026-12-27T08:33:16.131Z",
+  "passNetwork": true,
+  "missing": {
+    "message": "停止：asset missing dist/lang/jpn.traineddata.gz",
+    "runDisabled": true,
+    "workers": 0
+  },
+  "scoreNote": "Original scoring accidentally recognized YYYY date lines as codes. Rescoring excludes YYYY/ without altering OCR output or correcting fields. Header and page coverage remain separate.",
+  "cases": [
+    {
+      "fixture": "synthetic-1-dark",
+      "prepare": "準備完了（1334ms）。ここで試験ハーネスによるネット出口遮断を行う。",
+      "output": "認識時間 411ms\n合成 試験 専用 ・ 実 口座 で は あり ませ ん\n\n架空 建玉 一 覧\n\n1000 架空 電機 100 株 450.0 円\n2026/12/01 買 建 500.5 円\n",
+      "workersAfter": 0,
+      "serverBefore": 38,
+      "serverAfter": 38,
+      "browserBefore": 19,
+      "browserAfter": 19,
+      "networkZero": true,
+      "memoryPrepared": {
+        "sumRSSKiB": 483068,
+        "note": "point-in-time RSS, shared pages may be double counted; not peak/iPhone"
+      },
+      "memoryAfter": {
+        "sumRSSKiB": 398500,
+        "note": "point-in-time RSS, shared pages may be double counted; not peak/iPhone"
+      },
+      "ocrCorrected": {
+        "rows": 1,
+        "completeRows": 1,
+        "fields": 7,
+        "exactFields": 7,
+        "errors": [],
+        "unexpectedCodes": [],
+        "duplicates": [],
+        "headerExact": true,
+        "wholePageConfirmed": false
+      }
+    },
+    {
+      "fixture": "synthetic-1-light",
+      "prepare": "準備完了（774ms）。ここで試験ハーネスによるネット出口遮断を行う。",
+      "output": "認識時間 290ms\n合成 試験 専用 ・ 実 口座 で は あり ませ ん\n\n架空 建玉 一 覧\n\n1000 架空 電機 100 株 450.0 円\n2026/12/01 買 建 500.5 円\n",
+      "workersAfter": 0,
+      "serverBefore": 54,
+      "serverAfter": 54,
+      "browserBefore": 35,
+      "browserAfter": 35,
+      "networkZero": true,
+      "memoryPrepared": {
+        "sumRSSKiB": 519292,
+        "note": "point-in-time RSS, shared pages may be double counted; not peak/iPhone"
+      },
+      "memoryAfter": {
+        "sumRSSKiB": 447700,
+        "note": "point-in-time RSS, shared pages may be double counted; not peak/iPhone"
+      },
+      "ocrCorrected": {
+        "rows": 1,
+        "completeRows": 1,
+        "fields": 7,
+        "exactFields": 7,
+        "errors": [],
+        "unexpectedCodes": [],
+        "duplicates": [],
+        "headerExact": true,
+        "wholePageConfirmed": false
+      }
+    },
+    {
+      "fixture": "synthetic-5-dark",
+      "prepare": "準備完了（948ms）。ここで試験ハーネスによるネット出口遮断を行う。",
+      "output": "認識時間 1047ms\n合成 試験 専用 ・ 実 口座 で は あり ませ ん\n\n架空 建玉 一 覧\n\n1000 架空 電機 100 株 450.0 円\n2026/12/01 買 建 500.5 円\n1001 架空 食品 200 株 550.0 円\n2026/12/02 売 建 600.5 円\n1002 架空 化学 300 株 650.0 円\n2026/12/03 買 建 700.5 円\n1003 架空 商 運 400 株 750.0 円\n2026/12/04 買 建 800.5 円\n1004 架空 製紙 500 株 850.0 円\n2026/12/05 売 建 900.5 円\n",
+      "workersAfter": 0,
+      "serverBefore": 70,
+      "serverAfter": 70,
+      "browserBefore": 51,
+      "browserAfter": 51,
+      "networkZero": true,
+      "memoryPrepared": {
+        "sumRSSKiB": 548796,
+        "note": "point-in-time RSS, shared pages may be double counted; not peak/iPhone"
+      },
+      "memoryAfter": {
+        "sumRSSKiB": 467852,
+        "note": "point-in-time RSS, shared pages may be double counted; not peak/iPhone"
+      },
+      "ocrCorrected": {
+        "rows": 5,
+        "completeRows": 5,
+        "fields": 35,
+        "exactFields": 35,
+        "errors": [],
+        "unexpectedCodes": [],
+        "duplicates": [],
+        "headerExact": true,
+        "wholePageConfirmed": false
+      }
+    },
+    {
+      "fixture": "synthetic-5-light",
+      "prepare": "準備完了（659ms）。ここで試験ハーネスによるネット出口遮断を行う。",
+      "output": "認識時間 639ms\n合成 試験 専用 ・ 実 口座 で は あり ませ ん\n\n架空 建玉 一 覧\n\n1000 架空 電機 100 株 450.0 円\n2026/12/01 買 建 500.5 円\n1001 架空 食品 200 株 550.0 円\n2026/12/02 売 建 600.5 円\n1002 架空 化学 300 株 650.0 円\n2026/12/03 買 建 700.5 円\n1003 架空 商 運 400 株 750.0 円\n2026/12/04 買 建 800.5 円\n1004 架空 製紙 500 株 850.0 円\n2026/12/05 売 建 900.5 円\n",
+      "workersAfter": 0,
+      "serverBefore": 86,
+      "serverAfter": 86,
+      "browserBefore": 67,
+      "browserAfter": 67,
+      "networkZero": true,
+      "memoryPrepared": {
+        "sumRSSKiB": 581088,
+        "note": "point-in-time RSS, shared pages may be double counted; not peak/iPhone"
+      },
+      "memoryAfter": {
+        "sumRSSKiB": 518032,
+        "note": "point-in-time RSS, shared pages may be double counted; not peak/iPhone"
+      },
+      "ocrCorrected": {
+        "rows": 5,
+        "completeRows": 5,
+        "fields": 35,
+        "exactFields": 35,
+        "errors": [],
+        "unexpectedCodes": [],
+        "duplicates": [],
+        "headerExact": true,
+        "wholePageConfirmed": false
+      }
+    },
+    {
+      "fixture": "synthetic-5-dark-small",
+      "prepare": "準備完了（844ms）。ここで試験ハーネスによるネット出口遮断を行う。",
+      "output": "認識時間 1074ms\n合成 試験 専用 ・ 実 口座 で は あり ませ ん\n\n架空 建玉 一 覧\n\n1000 架空 電機 100 株 450.0 円\n2026/12/01 買 建 500.5 円\n1001 架空 食品 200 株 550.0 円\n2026/12/02 売 建 600.5 円\n1002 架空 化学 300 株 650.0 円\n2026/12/03 買 建 700.5 円\n1003 架空 商 運 400 株 750.0 円\n2026/12/04 買 建 800.5 円\n1004 架空 製紙 500 株 850.0 円\n2026/12/05 売 建 900.5 円\n",
+      "workersAfter": 0,
+      "serverBefore": 102,
+      "serverAfter": 102,
+      "browserBefore": 83,
+      "browserAfter": 83,
+      "networkZero": true,
+      "memoryPrepared": {
+        "sumRSSKiB": 618132,
+        "note": "point-in-time RSS, shared pages may be double counted; not peak/iPhone"
+      },
+      "memoryAfter": {
+        "sumRSSKiB": 557960,
+        "note": "point-in-time RSS, shared pages may be double counted; not peak/iPhone"
+      },
+      "ocrCorrected": {
+        "rows": 5,
+        "completeRows": 5,
+        "fields": 35,
+        "exactFields": 35,
+        "errors": [],
+        "unexpectedCodes": [],
+        "duplicates": [],
+        "headerExact": true,
+        "wholePageConfirmed": false
+      }
+    },
+    {
+      "fixture": "synthetic-5-dark-cut",
+      "prepare": "準備完了（800ms）。ここで試験ハーネスによるネット出口遮断を行う。",
+      "output": "認識時間 989ms\nREEL EH\n\n1000 架空 電機 100 株 450.0 円\n2026/12/01 買 建 500.5 円\n1001 架空 食品 200 株 550.0 円\n2026/12/02 売 建 600.5 円\n1002 架空 化学 300 株 650.0 円\n2026/12/03 買 建 700.5 円\n1003 架空 商 運 400 株 750.0 円\n2026/12/04 買 建 800.5 円\n1004 架空 製紙 500 株 850.0 円\n2026/12/05 売 建 900.5 円\n",
+      "workersAfter": 0,
+      "serverBefore": 118,
+      "serverAfter": 118,
+      "browserBefore": 99,
+      "browserAfter": 99,
+      "networkZero": true,
+      "memoryPrepared": {
+        "sumRSSKiB": 635124,
+        "note": "point-in-time RSS, shared pages may be double counted; not peak/iPhone"
+      },
+      "memoryAfter": {
+        "sumRSSKiB": 571436,
+        "note": "point-in-time RSS, shared pages may be double counted; not peak/iPhone"
+      },
+      "ocrCorrected": {
+        "rows": 5,
+        "completeRows": 5,
+        "fields": 35,
+        "exactFields": 35,
+        "errors": [],
+        "unexpectedCodes": [],
+        "duplicates": [],
+        "headerExact": false,
+        "wholePageConfirmed": false
+      }
+    },
+    {
+      "fixture": "synthetic-15-dark",
+      "prepare": "準備完了（698ms）。ここで試験ハーネスによるネット出口遮断を行う。",
+      "output": "認識時間 2557ms\n合成 試験 専用 ・ 実 口座 で は あり ませ ん\n\n架空 建玉 一 覧\n\n1000 架空 電機 100 株 450.0 円\n2026/12/01 買 建 500.5 円\n1001 架空 食品 200 株 550.0 円\n2026/12/02 売 建 600.5 円\n1002 架空 化学 300 株 650.0 円\n2026/12/03 買 建 700.5 円\n1003 架空 商 運 400 株 750.0 円\n2026/12/04 買 建 800.5 円\n1004 架空 製紙 500 株 850.0 円\n2026/12/05 売 建 900.5 円\n1005 架空 電機 600 株 950.0 円\n2026/12/06 買 建 1000.5 円\n1006 架空 食品 700 株 1050.0 円\n2026/12/07 買 建 1100.5 円\n1007 架空 化学 800 株 1150.0 円\n2026/12/08 売 建 1200.5 円\n1008 架空 商 運 900 株 1250.0 円\n2026/12/09 買 建 1300.5 円\n1009 架空 製紙 1,000 株 1350.0 円\n2026/12/10 買 建 1400.5 円\n1010 架空 電機 1,100 株 1450.0 円\n2026/12/11 売 建 1500.5 円\n1011 架空 食品 1,200 株 1550.0 円\n2026/12/12 買 建 1600.5 円\n1012 架空 化学 1,300 株 1650.0 円\n2026/12/13 買 建 1700.5 円\n1013 架空 商 運 1,400 株 1750.0 円\n2026/12/14 売 建 1800.5 円\n1014 架空 製紙 1,500 株 1850.0 円\n2026/12/15 買 建 1900.5 円\n",
+      "workersAfter": 0,
+      "serverBefore": 134,
+      "serverAfter": 134,
+      "browserBefore": 115,
+      "browserAfter": 115,
+      "networkZero": true,
+      "memoryPrepared": {
+        "sumRSSKiB": 680716,
+        "note": "point-in-time RSS, shared pages may be double counted; not peak/iPhone"
+      },
+      "memoryAfter": {
+        "sumRSSKiB": 621756,
+        "note": "point-in-time RSS, shared pages may be double counted; not peak/iPhone"
+      },
+      "ocrCorrected": {
+        "rows": 15,
+        "completeRows": 15,
+        "fields": 105,
+        "exactFields": 105,
+        "errors": [],
+        "unexpectedCodes": [],
+        "duplicates": [],
+        "headerExact": true,
+        "wholePageConfirmed": false
+      }
+    },
+    {
+      "fixture": "synthetic-15-light",
+      "prepare": "準備完了（628ms）。ここで試験ハーネスによるネット出口遮断を行う。",
+      "output": "認識時間 1622ms\n合成 試験 専用 ・ 実 口座 で は あり ませ ん\n\n架空 建玉 一 覧\n\n1000 架空 電機 100 株 450.0 円\n2026/12/01 買 建 500.5 円\n1001 架空 食品 200 株 550.0 円\n2026/12/02 売 建 600.5 円\n1002 架空 化学 300 株 650.0 円\n2026/12/03 買 建 700.5 円\n1003 架空 商 運 400 株 750.0 円\n2026/12/04 買 建 800.5 円\n1004 架空 製紙 500 株 850.0 円\n2026/12/05 売 建 900.5 円\n1005 架空 電機 600 株 950.0 円\n2026/12/06 買 建 1000.5 円\n1006 架空 食品 700 株 1050.0 円\n2026/12/07 買 建 1100.5 円\n1007 架空 化学 800 株 1150.0 円\n2026/12/08 売 建 1200.5 円\n1008 架空 商 運 900 株 1250.0 円\n2026/12/09 買 建 1300.5 円\n1009 架空 製紙 1,000 株 1350.0 円\n2026/12/10 買 建 1400.5 円\n1010 架空 電機 1,100 株 1450.0 円\n2026/12/11 売 建 1500.5 円\n1011 架空 食品 1,200 株 1550.0 円\n2026/12/12 買 建 1600.5 円\n1012 架空 化学 1,300 株 1650.0 円\n2026/12/13 買 建 1700.5 円\n1013 架空 商 運 1,400 株 1750.0 円\n2026/12/14 売 建 1800.5 円\n1014 架空 製紙 1,500 株 1850.0 円\n2026/12/15 買 建 1900.5 円\n",
+      "workersAfter": 0,
+      "serverBefore": 150,
+      "serverAfter": 150,
+      "browserBefore": 131,
+      "browserAfter": 131,
+      "networkZero": true,
+      "memoryPrepared": {
+        "sumRSSKiB": 732268,
+        "note": "point-in-time RSS, shared pages may be double counted; not peak/iPhone"
+      },
+      "memoryAfter": {
+        "sumRSSKiB": 629172,
+        "note": "point-in-time RSS, shared pages may be double counted; not peak/iPhone"
+      },
+      "ocrCorrected": {
+        "rows": 15,
+        "completeRows": 15,
+        "fields": 105,
+        "exactFields": 105,
+        "errors": [],
+        "unexpectedCodes": [],
+        "duplicates": [],
+        "headerExact": true,
+        "wholePageConfirmed": false
+      }
+    }
+  ]
+}

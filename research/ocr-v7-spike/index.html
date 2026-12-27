@@ -1,0 +1,6 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>合成OCR研究・金融画像禁止</title><body>
+<h1>合成OCR研究専用</h1><p>架空画像のみ。口座情報・実画像の入力禁止。口座保存、画像ファイル選択、保存、外部通信機能は実装していません。</p>
+<label>合成fixture<select id="fixture"><option>synthetic-1-dark</option><option>synthetic-1-light</option><option>synthetic-5-dark</option><option>synthetic-5-light</option><option>synthetic-5-dark-small</option><option>synthetic-5-dark-cut</option><option>synthetic-15-dark</option><option>synthetic-15-light</option></select></label>
+<button id="prepare">資産確認・worker準備・fixture読込</button><button id="run" disabled>準備済み合成画像を認識（遮断状態でのみ試験）</button>
+<button id="stop">worker停止</button><pre id="out">未準備</pre><img id="preview" alt="合成fixture" width="320">
+<script src="/dist/tesseract.min.js" integrity="sha256-AAwn2c0N72Vfd7NscqOJwKsTeTqjHLTXqrVtCcCvvH4="></script><script src="/ocr.js"></script></body></html>
