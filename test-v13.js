@@ -278,3 +278,14 @@ assert.equal(R.stopProximity([a],[{...qbase,current:10000,stop:9999}],'.009',now
  assert.equal(G.validPositionId('p'),true);assert.equal(G.validAccountId('all'),true);
  assert.equal(G.holdingEvidence(a,[p],now).complete,true);
 }
+
+// Scoped readiness retains entire-ledger duplicate identity evidence.
+{
+ const R=require('./readiness-core'),D=require('./dashboard-core');
+ const now=Date.parse('2026-12-28T15:26:00+09:00'),a={id:'a',name:'A',equity:1000000,limit:5,themeLimit:3},b={...a,id:'b',name:'B'};
+ const p={id:'p',account:'a',code:'1000',kind:'cash',entry:1000,current:1100,stop:1000,qty:100,theme:'合成',quoteObservedAt:new Date(now-1000).toISOString(),quoteSource:'manual-confirmation'},q={...p,account:'b'};
+ const full={accounts:[a,b],positions:[p,q]};
+ assert.equal(D.calculate([a],[p],10,10,now,full.positions).riskComplete,false);
+ assert.equal(R.audit([a],[p],now,full).accounts[0].status,'要確認');
+ assert.match(R.audit([a],[p],now,{accounts:[a,b],positions:[p,{...q,id:'q'}]}).accounts[0].status,/登録条件/);
+}

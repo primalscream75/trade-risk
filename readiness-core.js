@@ -10,8 +10,8 @@ const RiskReadiness=(()=>{
   const unmatched=context.positions.filter(p=>!ReadinessPortfolio.validAccountId(p?.account)||ids.get(p.account)!==1).length;
   const globalNotice=unmatched?'全口座の建玉紐付け未確認 '+unmatched+'件。他口座との関係・全件性は未確認です。':'';
   return {globalNotice,accounts:accounts.map(a=>{
-   const evidence=ReadinessPortfolio.holdingEvidence(a,positions,now),messages=[...evidence.reasons];
-   if(accounts.filter(x=>x.id===a.id).length!==1)messages.push('口座IDが重複しています');
+   const evidence=ReadinessPortfolio.holdingEvidence(a,context.positions,now),messages=[...evidence.reasons];
+   if(ids.get(a.id)!==1)messages.push('口座IDが重複しています');
    if(evidence.accountBudget===null||evidence.themeBudget===null)messages.push('口座・テーマ損失予算が未設定または不正です。');
    return {id:a.id,name:String(a.name||'無名口座'),status:messages.length?'要確認':'登録条件を満たす（最新・完全を保証しません）',messages:messages.length?messages:['登録入力条件は揃っていますが、現在価格・実保有全件・予算は未確認です。SBI実画面で確認してください。'],marketNotice:evidence.marketEvidence.market.label+'。登録価格 '+evidence.marketEvidence.count+'件、同一予定ザラ場5分未満 '+evidence.marketEvidence.recent+'件（最新価格・遅延は未確認）。'};
   })};
