@@ -12,8 +12,8 @@ const TradeRiskQuality=(()=>{
   const ids=new Set();
   if(data.accounts.length!==expectedAccounts)push('warning','全口座',`登録口座は${data.accounts.length}/${expectedAccounts}件。4口座の網羅性を確認してください`);
   for(const a of data.accounts){
-   const scope=String(a.name||'無名口座');
-   if(ids.has(a.id))push('error',scope,'口座IDが重複しています');ids.add(a.id);
+   const scope=String(a.name||'無名口座'),issueStart=issues.length;
+   if(!QualityPortfolio.validAccountId(a.id))push('error',scope,'口座IDが欠落または不正です');else{if(ids.has(a.id))push('error',scope,'口座IDが重複しています');ids.add(a.id);}
    const own=data.positions.filter(p=>p.account===a.id),credit=own.filter(p=>p.kind==='long'||p.kind==='short');
    if(!pos(a.equity))push('error',scope,'純資産が未登録または不正です');
    if(!own.length)push('warning',scope,'建玉登録0件。保有なしとは判定できません');
@@ -45,14 +45,14 @@ const TradeRiskQuality=(()=>{
    if(credit.length){
     const m=a.margin;
     if(!m||!pos(m.principal)||!Number.isFinite(Number(m.effective))||Number(m.collateral)<0)push('warning',scope,'保証金情報が欠落・不正です');
-    else if(Number(m.effective)/Number(m.principal)*100<=Number(m.threshold||20))push('warning',scope,'入力値に基づく保証金率が追証基準以下です（SBIで要確認）');
+    else{const ratio=QualityPortfolio.recordedMarginRatio(a);if(ratio&&ratio.ratio<=ratio.threshold)push('warning',scope,'入力値に基づく保証金率が追証基準以下です（SBIで要確認）');}
    }
    // Data-format checks above retain their detailed messages. Add risk evidence
    // defects that were not previously audited (including cross-account ID clashes).
    const evidence=QualityPortfolio.holdingEvidence(a,data.positions,now);
    if(evidence.counts.unclassified)push('warning',scope,'テーマ未分類の既存建玉：'+evidence.counts.unclassified+'件。テーマ集中リスクは未確認です');
-   if(evidence.counts.invalid&&!issues.some(x=>x.scope===scope&&x.msg.includes('建玉の種類・株数・価格')))push('error',scope,'建玉の種類・株数・価格が不正です');
-   if(evidence.counts.duplicate&&!issues.some(x=>x.scope===scope&&/重複|二重計上/.test(x.msg)))push('error',scope,'建玉IDの欠落または重複、集約/明細の整合性を確認してください');
+   if(evidence.counts.invalid&&!issues.slice(issueStart).some(x=>x.msg.includes('建玉の種類・株数・価格')))push('error',scope,'建玉の種類・株数・価格が不正です');
+   if(evidence.counts.duplicate&&!issues.slice(issueStart).some(x=>/重複|二重計上/.test(x.msg)))push('error',scope,'建玉IDの欠落または重複、集約/明細の整合性を確認してください');
    if(evidence.accountBudget===null||evidence.themeBudget===null)push('warning',scope,'口座・テーマ損失予算が未設定または不正です');
    accountReports.push({name:scope,positions:own.length,credit:credit.length,coverageMissing:gate.missing,reconcileMissing:!gate.valid});
   }

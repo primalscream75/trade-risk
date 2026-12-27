@@ -33,6 +33,11 @@ async function scenario(engine,name,url,width=390){
   assert.equal(await page.locator('#openingRiskOverview').isVisible(),true,'all-account priority visible immediately without replacing quick order screen');
   assert.match(await page.locator('#openingRiskOverview').innerText(),/2口座 \/ 2件/);
   assert.match(await page.locator('#openingRiskOverview').innerText(),/全口座の網羅性は未確認/);
+  await page.locator('#openingRiskDetail').click();
+  assert.match(await page.locator('#dashboardTotals').innerText(),/全口座の網羅性が未確認/);
+  assert.match(await page.locator('#dashboardTotals .metric').filter({hasText:'撤退リスク / 純資産'}).innerText(),/未判定/);
+  await page.locator('[data-tab="pretrade"]').click();
+  if(await page.locator('#extraTools').evaluate(x=>x.open))await page.locator('#extraTools > summary').click();
   await page.locator('#openingRiskPanel > summary').click();
 
   assert.equal(await page.locator('section#home').isVisible(),false,'hidden tabs stay hidden');
@@ -636,7 +641,7 @@ async function coverageScenario(engine,name,url){
   const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   const page=await context.newPage(),base=Date.parse('2026-12-28T10:30:00+09:00'),stamp=new Date(base-86400000+60000).toISOString(),fresh=new Date(base-1000).toISOString(),old=new Date(base-86400000).toISOString();
   const ac=id=>({id,name:'合成'+id,equity:1000000,limit:5,themeLimit:3}),row=(id,account,extra={})=>({id,account,name:'合成'+id,kind:'cash',code:'1000',entry:1000,current:1100,stop:1000,qty:100,theme:'合成テーマ',updatedAt:fresh,quoteObservedAt:fresh,quoteSource:'manual-confirmation',...extra});
-  const fixture={accounts:['a','b','c','d'].map(ac),positions:[row('a1','a',{quoteObservedAt:stamp}),row('c1','c',{qty:400}),row('d1','d',{kind:'short',current:1200,stop:1100,quoteObservedAt:old})]};
+  const fixture={accounts:[ac('a'),{...ac('b'),name:'合成同名'},{...ac('c'),name:'合成同名',margin:{principal:400000,effective:40000,collateral:0,threshold:20},marginUpdatedAt:fresh,reconciledAt:null},ac('d')],positions:[row('a1','a',{quoteObservedAt:stamp}),row('c1','c',{kind:'long',qty:400}),row('d1','d',{kind:'short',current:1200,stop:1100,quoteObservedAt:old})]};
   await context.addInitScript(data=>{if(!localStorage.getItem('trade-risk-portfolio-v1'))localStorage.setItem('trade-risk-portfolio-v1',JSON.stringify(data));},fixture);
   page.on('pageerror',e=>errors.push(name+' coverage: '+e.message));
   await page.clock.install({time:base});
@@ -645,8 +650,12 @@ async function coverageScenario(engine,name,url){
   assert.match(await page.locator('#openingRiskOverview').innerText(),/4口座 \/ 3件/);
   assert.match(await page.locator('#openingRiskOverview').innerText(),/撤退価格到達・突破相当/);
   assert.match(await page.locator('#openingRiskOverview').innerText(),/テーマ予算を登録値で超過/);
+  assert.match(await page.locator('#openingRiskOverview').innerText(),/登録保証金\/信用建代金の比率が基準以下[\s\S]*実維持率は未判定/);
   await page.locator('#openingRiskDetail').click();
-  assert.match(await page.locator('#dashboardAccounts > .result').filter({has:page.getByRole('heading',{name:'合成b',exact:true})}).innerText(),/口座リスク予算超過[\s\S]*未判定/);
+  assert.match(await page.locator('#dashboardAccounts > .result').filter({has:page.getByRole('heading',{name:'合成同名（口座2）',exact:true})}).innerText(),/口座リスク予算超過[\s\S]*未判定/);
+  assert.match(await page.locator('#dashboardAccounts > .result').filter({has:page.getByRole('heading',{name:'合成同名（口座3）',exact:true})}).innerText(),/維持率は未判定[\s\S]*比率が基準以下/);
+  assert.match(await page.locator('#dashboardScope option[value="b"]').textContent(),/口座2/);
+  assert.match(await page.locator('#dashboardScope option[value="c"]').textContent(),/口座3/);
   await page.locator('#dashboardScope').selectOption('a');
   assert.match(await page.locator('#dashboardAccounts').innerText(),/登録値の試算範囲内/);
   await page.locator('[data-tab="pretrade"]').click();

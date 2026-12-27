@@ -4,9 +4,10 @@ const PortfolioThemeTags=typeof module!=='undefined'?require('./theme-core'):The
 const PortfolioCreditNumber=v=>typeof v==='number'?v:typeof v==='string'&&/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(v.trim())?Number(v):NaN;
 const PortfolioCreditZero=v=>Number.isFinite(PortfolioCreditNumber(v))&&PortfolioCreditNumber(v)===0;
 const Portfolio={
+ validAccountId(id){return typeof id==='string'&&id.length>0&&id.length<=100&&id.trim()===id&&!/[\u0000-\u001f]/.test(id);},
  // Shared read-only gate for registered holdings, not proof of broker coverage.
  holdingEvidence(account,positions,now=Date.now()){
-  const own=positions.filter(p=>p.account===account?.id),num=PortfolioCreditNumber,positive=x=>Number.isFinite(x)&&x>0;
+  const accountIdValid=this.validAccountId(account?.id),own=accountIdValid?positions.filter(p=>this.validAccountId(p.account)&&p.account===account.id):[],num=PortfolioCreditNumber,positive=x=>Number.isFinite(x)&&x>0;
   const budget=limit=>positive(num(account?.equity))&&positive(num(limit))&&num(limit)<=100&&positive(num(account.equity)*num(limit)/100)?num(account.equity)*num(limit)/100:null;
   const counts={empty:own.length===0,invalid:0,missing:0,breached:0,stale:0,unclassified:0,duplicate:false};
   const idCount=new Map();for(const p of positions)if(p.id)idCount.set(p.id,(idCount.get(p.id)||0)+1);
@@ -35,6 +36,7 @@ const Portfolio={
    rows.push({p,qty,entry,current,stop,kind,tags:tags.length?tags:['未分類'],fresh,valid,exposureValid,risk,stopPnl});
   }
   const accountBudget=budget(account?.limit),themeBudget=budget(account?.themeLimit),credit=this.creditReconciliation(account,own,now),reasons=[];
+  if(!accountIdValid)reasons.push('口座IDが欠落または不正です');
   if(counts.empty)reasons.push('建玉登録0件。保有なしとは判定できません');
   if(counts.duplicate)reasons.push('建玉ID・集約/明細・明細IDの重複またはID欠落。二重計上の可能性があります');
   if(counts.invalid)reasons.push('既存建玉の種類・株数・価格が不正：'+counts.invalid+'件');
@@ -44,6 +46,14 @@ const Portfolio={
   if(!credit.valid)reasons.push(...credit.reasons);
   if(!positive(num(account?.equity)))reasons.push('口座純資産が未登録・不正です');
   return {rows,counts,credit,accountBudget,themeBudget,complete:reasons.length===0,reasons};
+ },
+ // A strictly numeric historical input ratio can be a warning even if
+ // live/registered credit reconciliation is absent. It is not a verified rate.
+ recordedMarginRatio(account){
+  const m=account?.margin;if(!m||typeof m!=='object'||Array.isArray(m))return null;
+  const principal=PortfolioCreditNumber(m.principal),effective=PortfolioCreditNumber(m.effective),threshold=PortfolioCreditNumber(m.threshold);
+  if(!Number.isFinite(principal)||principal<=0||!Number.isFinite(effective)||!Number.isFinite(threshold)||threshold<=0||threshold>100)return null;
+  const ratio=effective/principal*100;return Number.isFinite(ratio)?{ratio,threshold}:null;
  },
  // Earliest next expiry of explicit observations; never prolong the 24h gate.
  evidenceExpiry(accounts,positions,now=Date.now()){

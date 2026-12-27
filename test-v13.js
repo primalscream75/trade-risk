@@ -151,3 +151,36 @@ assert.equal(R.stopProximity([a],[{...qbase,current:10000,stop:9999}],'.009',now
  A.equal(R.overview({accounts,positions:many},{},now).issues.filter(i=>i.kind==='budget-breach').length,4);
  console.log('PASS RC29 shared holding evidence, empty/duplicate/unclassified, known breaches, expiry, calendar advisory, period priority, four-account 1000-row fixture');
 }
+
+// Independent RC29 review: historical low ratio stays visible; malformed/
+// ambiguous accounts are never matched through undefined or duplicate IDs.
+{
+ const G=require('./portfolio-core'),P=require('./pretrade-core'),Q=require('./quality-core');
+ const now=Date.parse('2026-12-28T10:30:00+09:00'),stamp=new Date(now-60000).toISOString();
+ const a={id:'a',name:'同名',equity:1000000,limit:5,themeLimit:3,margin:{principal:100000,effective:10000,collateral:0,threshold:20},marginUpdatedAt:stamp,reconciledAt:null};
+ const b={id:'b',name:'同名',equity:1000000,limit:5,themeLimit:3};
+ const p={id:'p',account:'a',kind:'long',entry:1000,current:900,stop:800,qty:100,theme:'合成',quoteObservedAt:stamp,quoteSource:'manual-confirmation',updatedAt:stamp};
+ const q={...p,id:'q',account:'b',kind:'cash',qty:400};
+ const model=R.overview({accounts:[a,b],positions:[p,q]},{},now);
+ assert.equal(model.result.byAccount[0].margin.valid,false,'unreconciled actual margin remains unidentified');
+ assert.deepEqual(model.result.byAccount[0].recordedMargin,{ratio:10,threshold:20});
+ assert.equal(model.issues[0].kind,'margin-breach');assert.equal(model.issues[0].rank,0);
+ assert.match(model.issues[0].label,/未判定/);
+ assert.equal(model.issues[0].account,'同名（口座1）');
+ assert.ok(model.issues.some(i=>i.account==='同名（口座2）'&&i.kind==='theme-breach'));
+ for(const m of [{principal:true,effective:1,threshold:20},{principal:0,effective:1,threshold:20},{principal:100000,effective:false,threshold:20},{principal:'不明',effective:1,threshold:20},{principal:100000,effective:1},{principal:100000,effective:1,threshold:101}]){
+  assert.equal(G.recordedMarginRatio({...a,margin:m}),null);
+  assert.ok(!R.overview({accounts:[{...a,margin:m}],positions:[p]},{},now).issues.some(i=>i.kind==='margin-breach'));
+ }
+ for(const id of [undefined,null,'',' a ',true]){
+  const bad={...b,id},badRow={...q,account:id};const z=R.calculate([bad],[badRow],10,10,now);
+  assert.equal(z.riskComplete,false);assert.equal(z.unmatched,1);assert.equal(z.totalRisk,0);
+  assert.equal(z.byAccount[0].budgetStatus,'unknown');assert.ok(Q.audit({accounts:[bad],positions:[badRow]},now).errors>0);
+ }
+ const dup=R.calculate([a,{...b,id:'a'}],[p],10,10,now);
+ assert.equal(dup.riskComplete,false);assert.equal(dup.unmatched,1);assert.equal(dup.totalRisk,0);
+ assert.equal(P.assess([a,{...b,id:'a'}],[p],{account:'a',direction:'long',entry:1000,stop:950,qty:100,theme:'合成'},now).status,'unavailable');
+ const orphan={...q,id:p.id,account:'missing'};
+ assert.equal(R.calculate([a],[p],10,10,now,[p,orphan]).byAccount[0].riskComplete,false,'detail scope detects ID collision in full snapshot');
+ console.log('PASS RC29 independent low recorded margin, same-name separation, invalid/duplicate account IDs and ambiguous orphan scope');
+}

@@ -7,20 +7,22 @@ const DashboardThemeTags=typeof module!=='undefined'?require('./theme-core'):The
 /* Pure calculations. No persisted data is changed. */
 const RiskDashboard = (() => {
   const finitePositive=x=>Number.isFinite(x)&&x>0;
-  function calculate(accounts,positions,shock=10,collateralShock=10,now=Date.now()){
+  function calculate(accounts,positions,shock=10,collateralShock=10,now=Date.now(),contextPositions=positions){
     if(!Array.isArray(accounts)||!Array.isArray(positions)||!Number.isFinite(shock)||shock<0||shock>99||!Number.isFinite(collateralShock)||collateralShock<0||collateralShock>100)throw Error('試算条件が不正です');
     let totalEquity=0,totalGross=0,totalCredit=0,totalRisk=0,totalStress=0,totalCreditStress=0,totalUnrealized=0,totalStopPnl=0,missing=0,breached=0,invalid=0,stale=0,unmatched=0,coverageMissing=0,reconcileMissing=0,marginEligible=0,marginUnknown=0,emptyAccounts=0,duplicateAccounts=0,unclassified=0,budgetUnknown=0;
-    const byAccount=[],themeMap=new Map(),accountIds=new Set(accounts.map(a=>a.id)),ids=new Map();
-    for(const a of accounts)ids.set(a.id,(ids.get(a.id)||0)+1);
-    for(const p of positions)if(!accountIds.has(p.account))unmatched++;
-    for(const a of accounts){
-      const equity=Number(a.equity),limit=Number(a.limit),themeLimit=Number(a.themeLimit),subset=positions.filter(p=>p.account===a.id);
-      const row={id:a.id,name:String(a.name||'無名口座'),equity:finitePositive(equity)?equity:0,gross:0,credit:0,risk:0,stress:0,creditStress:0,unrealized:0,stopPnl:0,missing:0,breached:0,invalid:0,stale:0,limit,themeLimit,margin:null,positionCount:subset.length,updatedAt:a.updatedAt||null,marginUpdatedAt:a.marginUpdatedAt||null,reconciledAt:a.reconciledAt||null,lastPositionChange:subset.reduce((last,p)=>!last||p.updatedAt>last?p.updatedAt:last,null)};
-      const evidence=DashboardPortfolio.holdingEvidence(a,positions,now),gate=evidence.credit;
-      row.evidenceReasons=[...evidence.reasons];row.empty=evidence.counts.empty;row.duplicate=evidence.counts.duplicate||ids.get(a.id)!==1;row.unclassified=evidence.counts.unclassified;row.accountBudget=evidence.accountBudget;row.themeBudget=evidence.themeBudget;
+    const byAccount=[],themeMap=new Map(),ids=new Map(),names=new Map();
+    for(const a of accounts){if(DashboardPortfolio.validAccountId(a.id))ids.set(a.id,(ids.get(a.id)||0)+1);const name=String(a.name||'無名口座');names.set(name,(names.get(name)||0)+1);}
+    const accountIds=new Set([...ids].filter(([,n])=>n===1).map(([id])=>id)),validPositions=positions.filter(p=>DashboardPortfolio.validAccountId(p.account)&&accountIds.has(p.account));
+    unmatched=positions.length-validPositions.length;
+    for(const [i,a] of accounts.entries()){
+      const name=String(a.name||'無名口座'),displayName=names.get(name)>1?name+'（口座'+(i+1)+'）':name;
+      const equity=Number(a.equity),limit=Number(a.limit),themeLimit=Number(a.themeLimit),subset=accountIds.has(a.id)?validPositions.filter(p=>p.account===a.id):[];
+      const row={id:a.id,name:displayName,equity:finitePositive(equity)?equity:0,gross:0,credit:0,risk:0,stress:0,creditStress:0,unrealized:0,stopPnl:0,missing:0,breached:0,invalid:0,stale:0,limit,themeLimit,margin:null,positionCount:subset.length,updatedAt:a.updatedAt||null,marginUpdatedAt:a.marginUpdatedAt||null,reconciledAt:a.reconciledAt||null,lastPositionChange:subset.reduce((last,p)=>!last||p.updatedAt>last?p.updatedAt:last,null)};
+      const evidence=DashboardPortfolio.holdingEvidence(a,accountIds.has(a.id)?contextPositions:[],now),gate=evidence.credit;
+      row.evidenceReasons=[...evidence.reasons];row.empty=evidence.counts.empty;row.duplicate=evidence.counts.duplicate||!accountIds.has(a.id);row.unclassified=evidence.counts.unclassified;row.accountBudget=evidence.accountBudget;row.themeBudget=evidence.themeBudget;
       row.missing=evidence.counts.missing;row.breached=evidence.counts.breached;row.invalid=evidence.counts.invalid;row.stale=evidence.counts.stale;
       missing+=row.missing;breached+=row.breached;invalid+=row.invalid;stale+=row.stale;unclassified+=row.unclassified;emptyAccounts+=Number(row.empty);duplicateAccounts+=Number(row.duplicate);budgetUnknown+=Number(row.accountBudget===null||row.themeBudget===null);
-      if(ids.get(a.id)!==1)row.evidenceReasons.push('口座IDが重複しています');row.coverageMissing=gate.missing;row.coverageReason=gate.missing?gate.reasons[0]:null;row.reconcileMissing=!gate.valid;row.reconcileReasons=gate.reasons;if(gate.missing)coverageMissing++;if(!gate.valid)reconcileMissing++;
+      if(!accountIds.has(a.id))row.evidenceReasons.push('口座IDが欠落・不正・重複しています');row.coverageMissing=gate.missing;row.coverageReason=gate.missing?gate.reasons[0]:null;row.reconcileMissing=!gate.valid;row.reconcileReasons=gate.reasons;if(gate.missing)coverageMissing++;if(!gate.valid)reconcileMissing++;
       totalEquity+=row.equity;
       let creditPrincipal=0;const accountThemes=new Map();
       for(const item of evidence.rows){
@@ -44,7 +46,7 @@ const RiskDashboard = (() => {
       row.budgetStatus=row.accountBudget===null?'unknown':row.risk>row.accountBudget?'exceeded':row.riskComplete?'reference':'unknown';
       row.themeRisks=[...accountThemes].map(([theme,risk])=>({theme,risk,budget:row.themeBudget,status:row.themeBudget===null?'unknown':risk>row.themeBudget?'exceeded':row.riskComplete?'reference':'unknown'}));
       row.budgetRemaining=row.accountBudget!==null&&row.riskComplete?Math.max(0,row.accountBudget-row.risk):null;
-      const m=a.margin;
+      const m=a.margin;row.recordedMargin=DashboardPortfolio.recordedMarginRatio(a);
       if(!gate.valid||row.duplicate||row.invalid){row.margin={valid:false,reason:!gate.valid?gate.reasons[0]:'建玉内容・IDの整合性を確認してください'};marginUnknown++;}
       else if(m&&finitePositive(Number(m.principal))&&Number.isFinite(Number(m.effective))&&Number(m.collateral)>=0&&Number(m.threshold)>0&&Number(m.threshold)<=100){
         const principal=Number(m.principal),effective=Number(m.effective),collateral=Number(m.collateral),threshold=Number(m.threshold);
@@ -90,7 +92,9 @@ const RiskDashboard = (() => {
     const input=typeof thresholdRaw==='string'?thresholdRaw.trim():thresholdRaw;
     const threshold=typeof input==='number'||(typeof input==='string'&&input!==''&&/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(input))?Number(input):NaN;
     const configured=Number.isFinite(threshold)&&threshold>=0.01&&threshold<=100;
-    const byId=new Map(accounts.map(a=>[a.id,a]));
+    const idCounts=new Map(),names=new Map();
+    for(const a of accounts){idCounts.set(a.id,(idCounts.get(a.id)||0)+1);const n=String(a.name||'無名口座');names.set(n,(names.get(n)||0)+1);}
+    const byId=new Map(accounts.filter(a=>DashboardPortfolio.validAccountId(a.id)&&idCounts.get(a.id)===1).map(a=>{const n=String(a.name||'無名口座'),i=accounts.indexOf(a);return[a.id,{...a,name:names.get(n)>1?n+'（口座'+(i+1)+'）':n}];}));
     const rows=[],counts={registered:0,reached:0,near:0,outside:0,unconfigured:0,unknown:0};
     for(const p of positions){
       const a=byId.get(p.account);if(!a)continue;
@@ -125,7 +129,7 @@ const RiskDashboard = (() => {
     const periodCheck=DashboardPeriodIntegration.check(snapshot,now),periodRows=[];
     if(!periodCheck.valid)add(1,'period-unknown','全口座','期間損失の保存形式が不明：'+periodCheck.reason);
     for(const a of result.byAccount){
-      if(a.margin?.valid&&a.margin.before<=a.margin.threshold)add(0,'margin-breach',a.name,'登録値の信用維持率が基準以下 '+pct(a.margin.before));
+      if(a.recordedMargin&&a.recordedMargin.ratio<=a.recordedMargin.threshold)add(0,'margin-breach',a.name,'登録保証金/信用建代金の比率が基準以下 '+pct(a.recordedMargin.ratio)+' / '+pct(a.recordedMargin.threshold)+(a.margin?.valid?'（登録値）':'（時点・照合等未確認、実維持率は未判定）')+'。SBIで確認');
       if(a.budgetStatus==='exceeded')add(1,'budget-breach',a.name,'通常損失予算を登録値で超過 '+money(a.risk)+' / '+money(a.accountBudget)+(a.riskComplete?'':'（未確認あり）'));
       for(const t of a.themeRisks.filter(t=>t.status==='exceeded'))add(1,'theme-breach',a.name,t.theme+' の通常テーマ予算を登録値で超過 '+money(t.risk)+' / '+money(t.budget)+(a.riskComplete?'':'（未確認あり）'));
       if(a.empty||a.duplicate||a.reconcileMissing||a.invalid||a.stale||a.missing||a.breached||a.unclassified||!a.riskComplete)add(2,'holding-unknown',a.name,a.evidenceReasons[0]||'保有建玉・価格・撤退条件を確認');

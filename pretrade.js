@@ -71,8 +71,8 @@
   const state=window.TradeRiskPortfolio?.snapshot?.();if(!state)return;
   const box=form.elements.namedItem('account'),before=box.value;box.replaceChildren();
   const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='口座なし（簡易計算）';box.append(placeholder);
-  for(const a of state.accounts){const o=document.createElement('option');o.value=a.id;o.textContent=a.name;box.append(o);}
-  box.value=state.accounts.some(a=>a.id===before)?before:'';
+  for(const [i,a] of state.accounts.entries()){if(!Portfolio.validAccountId(a.id)||state.accounts.filter(b=>b.id===a.id).length!==1)continue;const o=document.createElement('option'),name=String(a.name||'無名口座');o.value=a.id;o.textContent=state.accounts.filter(b=>String(b.name||'無名口座')===name).length>1?name+'（口座'+(i+1)+'）':name;box.append(o);}
+  box.value=[...box.options].some(a=>a.value===before)?before:'';
   refreshThemes(state,box.value);
   // The underlying broker snapshot may have changed: discard prior human confirmation.
   const rate=form.elements.namedItem('sbiDisplayedRate'),confirmed=form.elements.namedItem('sbiConfirmed');

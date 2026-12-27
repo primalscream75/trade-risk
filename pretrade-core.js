@@ -30,6 +30,7 @@ const PretradeCore=(()=>{
  function assess(accounts,positions,order,now=Date.now()){
   if(!Array.isArray(accounts)||!Array.isArray(positions)||!order)throw Error('口座データが不正です');
   if(!order.account)return standalone(order);
+  if(!PretradePortfolio.validAccountId(order.account)||accounts.filter(x=>x.id===order.account).length!==1)return {status:'unavailable',reasons:['取引口座IDが不正・未登録・重複です']};
   const a=accounts.find(x=>x.id===order.account);
   if(!a)return {status:'unavailable',reasons:['取引口座を選択してください']};
   const entry=numeric(order.entry),stop=numeric(order.stop),qty=numeric(order.qty);
