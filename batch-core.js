@@ -13,6 +13,23 @@ const BatchCore=(()=>{
   }
   return {groups,errors};
  }
+ // Within ONE source document, repeated unlabelled lots may be distinct
+ // positions or duplicate OCR lines. Do not collapse them into one row.
+ // This gate is separate from cross-image complementary observation merge.
+ function isolateSourceRows(rows){
+  if(!Array.isArray(rows))throw Error('認識行の形式が不正です');
+  const groups=new Map(),accepted=[],blocked=[];
+  for(const row of rows){
+   const k=JSON.stringify([code(row),row.kind]),group=groups.get(k)||[];group.push(row);groups.set(k,group);
+  }
+  const lot=x=>typeof x==='string'&&x.trim()===x&&x.length<=80&&!/[\u0000-\u001f]/.test(x)?x.normalize('NFKC').trim():'';
+  for(const group of groups.values()){
+   const lots=group.map(x=>lot(x.lotKey));
+   if(group.length>1&&(lots.some(x=>!x)||new Set(lots).size!==group.length))blocked.push({code:code(group[0]),kind:group[0].kind,rows:group.length,sourceRows:group.map(row=>({...row}))});
+   else accepted.push(...group);
+  }
+  return {accepted,blocked,recognizedRows:rows.length,blockedRows:blocked.reduce((n,g)=>n+g.rows,0)};
+ }
  function checkDrafts(drafts,validAccounts){
   const ids=new Set(validAccounts), errors=[];
   for(let i=0;i<drafts.length;i++){
@@ -22,6 +39,6 @@ const BatchCore=(()=>{
   }
   return errors;
  }
- return {split,checkDrafts};
+ return {split,checkDrafts,isolateSourceRows};
 })();
 if(typeof module!=='undefined')module.exports=BatchCore;

@@ -606,6 +606,33 @@ async function scenario(engine,name,url,width=390){
   assert.equal(await page.locator('#importRows .importrow').count(),1,'local text still produces one reviewable candidate');
   assert.match(await page.locator('#importRows').innerText(),/5803/);
 
+  // Two recognizable rows within the same pasted document must never shrink
+  // into one candidate or be silently totaled. Keep independent rows separate.
+  await page.waitForFunction(()=>!GuardedStorage.isBusy());
+  const repeatedBefore=await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('trade-risk')).map(k=>[k,localStorage.getItem(k)])));
+  const originalSource=await page.locator('#ocrText').inputValue();
+  for(const raw of [originalSource+'\n'+originalSource,'信用建玉\n合成銘柄\n5803 買建 特定\n建株数 100株\n合成銘柄\n5803 買建 特定\n建株数 100株']){
+   await page.locator('#ocrText').fill(raw);page.once('dialog',d=>d.accept());await page.locator('#importParse').click();
+   assert.match(await page.locator('#importCount').innerText(),/認識 2行／重複等で全件保留 2行／0候補/);
+   assert.equal(await page.locator('#importRows .importrow').count(),0);
+   assert.equal(await page.locator('#importSave').isDisabled(),true);
+   await page.locator('#importBlockedRows summary').click();
+   assert.match(await page.locator('#importBlockedRows').innerText(),/認識順 1 \/ 2行（明細IDではない）[\s\S]*認識順 2 \/ 2行（明細IDではない）/);
+   await page.evaluate(()=>document.querySelector('#importSave').onclick());
+   assert.deepEqual(await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('trade-risk')).map(k=>[k,localStorage.getItem(k)]))),repeatedBefore,'all duplicate source rows held without four-key writes');
+  }
+  await page.locator('#ocrText').fill(originalSource+'\n'+originalSource+'\n7011 現物 特定\n保有数量 100株\n取得単価 1,000円\n現在値 1,200円');
+  page.once('dialog',d=>d.accept());await page.locator('#importParse').click();
+  assert.match(await page.locator('#importCount').innerText(),/認識 3行／重複等で全件保留 2行／1候補/);
+  assert.match(await page.locator('#importRows').innerText(),/7011[\s\S]*認識順 3 \/ 3行（明細IDではありません）/);
+  const remove=page.locator('#importRows').getByRole('button',{name:'候補を除外（登録済みは維持）'});
+  page.once('dialog',d=>d.dismiss());await remove.click();assert.equal(await page.locator('#importRows .importrow').count(),1);
+  page.once('dialog',d=>d.accept());await remove.click();assert.equal(await page.locator('#importRows .importrow').count(),0);
+  assert.match(await page.locator('#importCount').innerText(),/候補除外 1件/);
+  assert.deepEqual(await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('trade-risk')).map(k=>[k,localStorage.getItem(k)]))),repeatedBefore,'explicit exclusion cannot delete any registered position or write settings');
+  await page.locator('#ocrText').fill(originalSource);page.once('dialog',d=>d.accept());await page.locator('#importParse').click();
+  assert.equal(await page.locator('#importSave').isDisabled(),false,'single source row remains importable after explicit reparse');
+
   // No real holdings; stale candidate can never reach persistent state.
   const readImportStorage=()=>page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('trade-risk')).map(k=>[k,localStorage.getItem(k)])));
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('trade-risk-v01')||'{}').importAccount==='husband'&&!GuardedStorage.isBusy());

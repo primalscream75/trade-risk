@@ -47,19 +47,22 @@ const SbiParser=(()=>{
   }
   return out;
  }
- function mergeImages(images){
-  const grouped=new Map(), warnings=[];
-  for(let im of images){let view=im.view||classify(im.text);if(view==='margin')continue;let rows=parseRows(im.text,view);for(let row of rows){let key=row.code+'|'+row.kind;if(!grouped.has(key))grouped.set(key,{code:row.code,kind:row.kind,sources:[],conflicts:[]});let p=grouped.get(key);p.sources.push(im.name||view);
-    for(let [field,v] of Object.entries(row)){if(['code','kind','sourceView','sources','conflicts'].includes(field)||v===undefined||v===null||v==='')continue;if(p[field]!==undefined&&String(p[field])!==String(v)){p.conflicts.push(field);delete p[field];}else if(!p.conflicts.includes(field))p[field]=v;}
-   }
-  }
-  const result=[...grouped.values()].map(p=>{
+ function reviewRows(rows){
+  return rows.map(raw=>{const p={...raw,conflicts:[...(raw.conflicts||[])]};
    if(p.qty&&p.current&&p.marketValue){let estimate=p.qty*p.current;if(Math.abs(estimate-p.marketValue)>Math.max(1,estimate*.002))p.conflicts.push('評価額');}
    if(p.qty&&p.current&&p.entry&&Number.isFinite(p.pnl)){let expected=(p.current-p.entry)*p.qty*(p.kind==='short'?-1:1);if(Math.abs(expected-p.pnl)>Math.max(100,Math.abs(expected)*.02))p.warnings=['評価損益に差異（諸費用・建日別内訳を確認）'];}
    p.conflicts=[...new Set(p.conflicts)];return p;
   });
+ }
+ function mergeImages(images,sourceGate=null){
+  const grouped=new Map(), warnings=[];
+  for(let im of images){let view=im.view||classify(im.text);if(view==='margin')continue;let rows=parseRows(im.text,view);if(typeof sourceGate==='function')rows=sourceGate(rows,im);for(let row of rows){let key=row.code+'|'+row.kind;if(!grouped.has(key))grouped.set(key,{code:row.code,kind:row.kind,sources:[],conflicts:[]});let p=grouped.get(key);p.sources.push(im.name||view);
+    for(let [field,v] of Object.entries(row)){if(['code','kind','sourceView','sources','conflicts','sourceRecordId','sourceRowIndex','sourceRecognizedCount'].includes(field)||v===undefined||v===null||v==='')continue;if(p[field]!==undefined&&String(p[field])!==String(v)){p.conflicts.push(field);delete p[field];}else if(!p.conflicts.includes(field))p[field]=v;}
+   }
+  }
+  const result=reviewRows([...grouped.values()]);
   if(!result.length)warnings.push('銘柄行を検出できませんでした。OCRテキストを確認してください');
   return {positions:result,warnings};
  }
- return {classify,parseRows,mergeImages,numbers};
+ return {classify,parseRows,mergeImages,reviewRows,numbers};
 })();if(typeof module!=='undefined')module.exports=SbiParser;
