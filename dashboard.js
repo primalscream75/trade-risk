@@ -5,6 +5,8 @@
  const metric=(parent,label,value,bad=false)=>{let d=el('div','','metric');d.append(el('span',label),el('b',value,bad?'warn':''));parent.append(d);};
  const note=(parent,text)=>parent.append(el('p',text,'note'));
  const when=stamp=>stamp&&Number.isFinite(Date.parse(stamp))?new Date(stamp).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'})+' JST':'更新時刻の記録なし';
+ // 'all' is a historical persisted UI filter, not a reserved account ID.
+ const ACCOUNT_ALL_ALIAS='@actual-account:all:'+'.'.repeat(110);
  let expiryTimer;
  function refreshStopProximity(){
   const state=window.TradeRiskPortfolio?.snapshot?.();if(!state)return;
@@ -78,7 +80,44 @@
   note(box,model.market.label+'。'+model.market.note);
   note(box,'入力時点の参考。登録外の保有、実際の注文・価格・追証を確認していません。');
  }
- function render(){const state=window.TradeRiskPortfolio?.snapshot?.();if(!state)return;const choice=get('dashboardScope'),old=choice.value;choice.replaceChildren();const all=el('option','4口座など全口座合算');all.value='all';choice.append(all);for(const [i,a] of state.accounts.entries()){if(!Portfolio.validAccountId(a.id)||state.accounts.filter(b=>b.id===a.id).length!==1)continue;const name=String(a.name||'無名口座'),label=state.accounts.filter(b=>String(b.name||'無名口座')===name).length>1?name+'（口座'+(i+1)+'）':name;const x=el('option',label);x.value=a.id;choice.append(x);}choice.value=[...choice.options].some(o=>o.value===old)?old:'all';const selected=choice.value==='all'?state.accounts:state.accounts.filter(a=>a.id===choice.value);
+ function navigateHolding(tab,panelId,picker,accountId,hasDraft=()=>false){
+  document.querySelector('[data-tab="'+tab+'"]')?.click();const panel=get(panelId);
+  if(panel){panel.open=true;panel.querySelector('.holding-navigation-notice')?.remove();}
+  if(picker&&picker.value!==accountId&&[...picker.options].some(o=>o.value===accountId)){
+   if(hasDraft()){const target=[...picker.options].find(o=>o.value===accountId)?.textContent||'選択先口座',n=el('p','別口座の未保存入力があります。'+target+'への切替はしていません。','note warn holding-navigation-notice');n.tabIndex=-1;panel?.querySelector('summary')?.after(n);n.focus();}
+   else {picker.value=accountId;picker.dispatchEvent(new Event('change',{bubbles:true}));}
+  }
+  panel?.scrollIntoView({block:'start'});
+ }
+ function renderHoldingReview(state,overview,scope){
+  const panel=get('holdingReviewContents'),openIds=new Set([...panel.querySelectorAll('details[data-holding-review]')].filter(x=>x.open).map(x=>x.dataset.holdingReview));panel.replaceChildren();
+  const m=RiskDashboard.holdingReview(state,overview,scope);
+  note(panel,m.market.label+'。持越しは翌営業日の価格ギャップ、決算・重要イベント、実際の逆指値・信用条件を本人確認してください。イベントは未確認・外部取得なし。');
+  note(panel,'登録値の確認・試算のみです。過大/集中/撤退/期間損失を確認しても、発注・売却・持越しの可否を判定しません。');
+  for(const i of m.globalWarnings)panel.append(el('p','全口座：'+i.label,'note warn'));
+  if(m.historyStatus!=='registered')note(panel,m.historyStatus==='invalid'?'撤退変更履歴は確認できません：'+m.historyReason:'以前の撤退条件の変更履歴は未確認です。');
+  for(const a of m.accounts){
+   const card=el('details'),head=el('summary',a.name+'：'+(a.canNavigate?a.positionCount+'建玉・'+a.warnings.length+'登録警告・撤退不利変更記録 '+a.attention.length+'件':'未判定（口座特定不可）'));card.dataset.holdingReview=String(a.id??'');card.open=scope!==null||openIds.has(card.dataset.holdingReview);card.append(head);
+   if(!a.canNavigate){card.append(el('p','口座IDが欠落・不正・重複のため、登録建玉数・撤退損失・警告数・履歴数は未判定です。口座・建玉の整合性を確認してください。','warn'));panel.append(card);continue;}
+   if(a.canNavigate){
+    const actions=el('div','','home-actions');
+    const button=(text,fn)=>{const x=el('button',text);x.type='button';x.onclick=fn;actions.append(x);};
+    button('価格時点を更新',()=>navigateHolding('portfolio','bulkPricePanel',get('bulkPriceAccount'),a.id,()=>!!get('bulkPricePaste').value||!!get('bulkPriceTime').value||[...get('bulkPriceRows').querySelectorAll('input')].some(x=>x.value!=='')));
+    button('保有縮小を試算',()=>navigateHolding('stress','holdingReductionPanel',get('stressAccount'),a.id,()=>[...get('holdingReductionRows').querySelectorAll('input')].some(x=>x.value!=='')||get('holdingReductionForm').elements.namedItem('allHoldings').checked));
+    button('撤退条件の履歴',()=>navigateHolding('portfolio','stopHistoryPanel',get('stopHistoryPanel').querySelector('[name="historyAccount"]'),a.id));
+    card.append(actions);
+   }
+   metric(card,'撤退突破 / 接近 / 条件・時点未確認',a.reached+' / '+(a.nearConfigured?a.near:'幅未設定')+' / '+a.unknownStops+'件',a.reached>0||a.unknownStops>0);
+   metric(card,'登録値の撤退損失（部分あり得る）',fmt(a.registeredRisk));
+   for(const issue of a.warnings.slice(0,3))card.append(el('p',issue.label,issue.rank<=1?'warn':'note'));
+   if(a.warnings.length>3){const more=el('details');more.append(el('summary','ほか '+(a.warnings.length-3)+'項目'));for(const issue of a.warnings.slice(3))more.append(el('p',issue.label,issue.rank<=1?'warn':'note'));card.append(more);}
+   for(const s of a.periodSlots)metric(card,s.label+' 確定損失の予算残り',s.remaining===null?(s.status==='unconfigured'?'未設定':'未確認'):fmt(s.remaining),s.status==='exceeded'||s.status==='unverified');
+   note(card,'追加建玉を検討する場合は、理由・撤退条件・追加損失を別途確認。平均単価の低下だけでは利益の根拠になりません。');
+   panel.append(card);
+  }
+  if(!m.accounts.length)note(panel,'対象口座・建玉は未登録です。');
+ }
+ function render(){const state=window.TradeRiskPortfolio?.snapshot?.();if(!state)return;const choice=get('dashboardScope'),old=choice.value;choice.replaceChildren();const all=el('option','4口座など全口座合算');all.value='all';choice.append(all);for(const a of Portfolio.accountChoices(state.accounts)){const x=el('option',a.label);x.value=a.id==='all'?ACCOUNT_ALL_ALIAS:a.id;choice.append(x);}choice.value=[...choice.options].some(o=>o.value===old)?old:'all';const allScope=choice.value==='all',scopeId=allScope?null:choice.value===ACCOUNT_ALL_ALIAS?'all':choice.value,selected=allScope?state.accounts:state.accounts.filter(a=>a.id===scopeId);
  clearTimeout(expiryTimer);const currentTime=Date.now(),deadlines=[Portfolio.evidenceExpiry(state.accounts,state.positions,currentTime),PriceUpdate.nextMarketDeadline(state.positions,currentTime)].filter(t=>t!==null);
  if(deadlines.length)expiryTimer=setTimeout(render,Math.max(1,Math.min(...deadlines)-Date.now()+1));
  renderStopProximity(selected,state.positions);
@@ -91,19 +130,19 @@
  const validStress=shockRaw.trim()!==''&&collRaw.trim()!==''&&Number.isFinite(modelSettings.shock)&&modelSettings.shock>=0&&modelSettings.shock<=99&&Number.isFinite(modelSettings.collateralShock)&&modelSettings.collateralShock>=0&&modelSettings.collateralShock<=100;
  const settings=validStress?modelSettings:{shock:10,collateralShock:10,threshold:modelSettings.threshold};
  let overview;
- try{overview=RiskDashboard.overview(state,settings,now);renderOverview(overview,overviewBoxes[0],true);renderOverview(overview,overviewBoxes[1]);if(!validStress)for(const box of overviewBoxes)note(box,'入力中の逆行率/担保下落率は不正です。上は別の仮定10%/10%の参考で、入力した試算ではありません。');}
- catch(e){get('openingRiskTitle').textContent='全口座の優先確認｜未判定';for(const box of overviewBoxes){box.replaceChildren();box.dataset.kind='unknown';note(box,'登録データの全口座リスクを確認できません。口座・建玉を確認してください。');}}
+ try{overview=RiskDashboard.overview(state,settings,now);renderOverview(overview,overviewBoxes[0],true);renderOverview(overview,overviewBoxes[1]);renderHoldingReview(state,overview,scopeId);if(!validStress)for(const box of overviewBoxes)note(box,'入力中の逆行率/担保下落率は不正です。上は別の仮定10%/10%の参考で、入力した試算ではありません。');}
+ catch(e){get('holdingReviewContents').replaceChildren(el('p','保有見直しは未確認です。','note warn'));get('openingRiskTitle').textContent='全口座の優先確認｜未判定';for(const box of overviewBoxes){box.replaceChildren();box.dataset.kind='unknown';note(box,'登録データの全口座リスクを確認できません。口座・建玉を確認してください。');}}
  if(!validStress){note(alerts,'逆行率・代用担保下落率を入力してください。未入力は0%とみなしません。');return;}
- let result;try{result=RiskDashboard.calculate(selected,choice.value==='all'?state.positions:state.positions.filter(p=>selected.some(a=>a.id===p.account)),Number(shockRaw),Number(collRaw),Date.now(),state.positions);}
+ let result;try{result=RiskDashboard.calculate(selected,allScope?state.positions:state.positions.filter(p=>selected.some(a=>a.id===p.account)),Number(shockRaw),Number(collRaw),Date.now(),state.positions);}
  catch(e){note(alerts,'試算条件が不正です：逆行率0〜99%、担保下落率0〜100%の範囲で入力してください。');return;}
  if(!selected.length){note(summary,'口座・建玉から口座を登録してください。');return;}
- const allScope=choice.value==='all',scopeComplete=result.riskComplete&&(!allScope||state.accounts.length===4);
+ const scopeComplete=result.riskComplete&&(!allScope||state.accounts.length===4);
  if(allScope&&state.accounts.length!==4)note(summary,'登録 '+state.accounts.length+' / 4口座。全口座の網羅性が未確認のため全体の金額・比率は確定しません。');
  metric(summary,'登録口座数 / 建玉数',selected.length+'口座 / '+result.positionCount+'件');metric(summary,'登録純資産合計',fmt(result.totalEquity));metric(summary,'建玉時価合計（売りも絶対額）',fmt(result.totalGross));metric(summary,'信用建玉時価合計',fmt(result.totalCredit));
  metric(summary,'撤退リスク合計',scopeComplete?fmt(result.totalRisk):fmt(result.totalRisk)+'（登録値からの参考・未確認あり）',!scopeComplete);metric(summary,'撤退リスク / 純資産',scopeComplete&&result.hasAssets?pct(result.totalRisk/result.totalEquity*100):'未判定',!scopeComplete);
  metric(summary,'建値からの価格差損益（概算）',fmt(result.totalUnrealized)+(scopeComplete?'（登録値）':'（未確認あり）'),!scopeComplete);metric(summary,'撤退した場合の建値からの損益',scopeComplete?fmt(result.totalStopPnl):'未判定（設定済のみ '+fmt(result.totalStopPnl)+'）',!scopeComplete);metric(summary,'同時逆行の追加損失試算',fmt(result.totalStress)+(scopeComplete?'（登録値）':'（未確認あり）'),true);metric(summary,'同時逆行 / 純資産',scopeComplete&&result.hasAssets?pct(result.totalStress/result.totalEquity*100):'未判定',!scopeComplete);
  if(!scopeComplete)note(alerts,`撤退リスクは確定できません：撤退価格未設定 ${result.missing}件、撤退価格突破・方向不整合 ${result.breached}件、入力不正 ${result.invalid}件、価格時点未確認 ${result.stale}件、口座未紐付け ${result.unmatched}件、信用建玉が未登録の矛盾 ${result.coverageMissing}口座、信用照合未確認 ${result.reconcileMissing}口座、建玉0件 ${result.emptyAccounts}口座、ID/集約・明細重複等 ${result.duplicateAccounts}口座、未分類テーマ ${result.unclassified}件。`);
- const diagnostics=RiskReadiness.audit(selected,selected.length===state.accounts.length?state.positions:state.positions.filter(p=>selected.some(a=>a.id===p.account)));for(const d of diagnostics.accounts){let c=el('div','','result');c.append(el('h3',d.name+'：'+d.status));for(const msg of d.messages)note(c,msg);audit.append(c);}if(state.accounts.length<4)note(audit,'4口座の運用を想定する場合、現在の登録数は'+state.accounts.length+'口座です。登録口座数だけではデータの網羅性は保証されません。');
+ const diagnostics=RiskReadiness.audit(selected,selected.length===state.accounts.length?state.positions:state.positions.filter(p=>selected.some(a=>a.id===p.account)),Date.now(),state);for(const d of diagnostics.accounts){let c=el('div','','result');c.append(el('h3',d.name+'：'+d.status));for(const msg of d.messages)note(c,msg);note(c,d.marketNotice);if(diagnostics.globalNotice)note(c,diagnostics.globalNotice);audit.append(c);}if(state.accounts.length<4)note(audit,'4口座の運用を想定する場合、現在の登録数は'+state.accounts.length+'口座です。登録口座数だけではデータの網羅性は保証されません。');
  if(result.budgetUnknown)note(alerts,'損失予算が未確認・不正：'+result.budgetUnknown+'口座。超過なしとは判断しません。');
  if(result.marginUnknown)note(alerts,`信用維持率の試算ができない口座：${result.marginUnknown}件。建代金・保証金情報を確認してください。`);
  if(!result.positionCount)note(alerts,'建玉未登録：損失額0円は安全を意味しません。');note(alerts,'価格差損益・撤退時損益には信用金利・手数料・逆日歩・税金・スリッページは含みません。');note(alerts,'画像OCRによる数値は未確認のことがあります。表示は登録データの静的試算であり、現在のSBI口座残高や追証判定を保証しません。');

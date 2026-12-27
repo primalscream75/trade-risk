@@ -644,7 +644,9 @@ async function coverageScenario(engine,name,url){
   const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   const page=await context.newPage(),base=Date.parse('2026-12-28T10:30:00+09:00'),stamp=new Date(base-86400000+60000).toISOString(),fresh=new Date(base-1000).toISOString(),old=new Date(base-86400000).toISOString();
   const ac=id=>({id,name:'合成'+id,equity:1000000,limit:5,themeLimit:3}),row=(id,account,extra={})=>({id,account,name:'合成'+id,kind:'cash',code:'1000',entry:1000,current:1100,stop:1000,qty:100,theme:'合成テーマ',updatedAt:fresh,quoteObservedAt:fresh,quoteSource:'manual-confirmation',...extra});
-  const fixture={accounts:[ac('a'),{...ac('b'),name:'合成同名'},{...ac('c'),name:'合成同名',margin:{principal:400000,effective:40000,collateral:0,threshold:20},marginUpdatedAt:fresh,reconciledAt:null},ac('d')],positions:[row('a1','a',{quoteObservedAt:stamp}),row('c1','c',{kind:'long',qty:400}),row('d1','d',{kind:'short',current:1200,stop:1100,quoteObservedAt:old})]};
+  const fixture={accounts:[ac('a'),{...ac('all'),name:'合成同名'},{...ac('c'),name:'合成同名',margin:{principal:400000,effective:40000,collateral:0,threshold:20},marginUpdatedAt:fresh,reconciledAt:null},ac('d')],positions:[row('a1','a',{quoteObservedAt:stamp}),row('c1','c',{kind:'long',qty:400}),row('d1','d',{kind:'short',current:1200,stop:1100,quoteObservedAt:old})]};
+  const history=require('./stop-history-core').plan({previous:{...fixture,positions:fixture.positions.map(p=>p.id==='a1'?{...p,stop:1050}:p)},next:fixture,now:base-1000});
+  assert.equal(history.valid,true);fixture.stopHistory=history.state;
   await context.addInitScript(data=>{if(!localStorage.getItem('trade-risk-portfolio-v1'))localStorage.setItem('trade-risk-portfolio-v1',JSON.stringify(data));},fixture);
   page.on('pageerror',e=>errors.push(name+' coverage: '+e.message));
   await page.clock.install({time:base});
@@ -661,7 +663,11 @@ async function coverageScenario(engine,name,url){
   await page.locator('#openingRiskDetail').click();
   assert.match(await page.locator('#dashboardAccounts > .result').filter({has:page.getByRole('heading',{name:'合成同名（口座2）',exact:true})}).innerText(),/口座リスク予算超過[\s\S]*未判定/);
   assert.match(await page.locator('#dashboardAccounts > .result').filter({has:page.getByRole('heading',{name:'合成同名（口座3）',exact:true})}).innerText(),/維持率は未判定[\s\S]*比率が基準以下/);
-  assert.match(await page.locator('#dashboardScope option[value="b"]').textContent(),/口座2/);
+  const actualAll=await page.locator('#dashboardScope option').filter({hasText:'合成同名（口座2）'}).getAttribute('value');
+  assert.ok(actualAll&&actualAll!=='all','actual account ID all never collides with global filter');
+  await page.locator('#dashboardScope').selectOption(actualAll);
+  assert.equal(await page.locator('#dashboardAccounts > .result').count(),1);
+  assert.match(await page.locator('#dashboardAccounts').innerText(),/口座リスク予算超過[\s\S]*未判定/);
   assert.match(await page.locator('#dashboardScope option[value="c"]').textContent(),/口座3/);
   await page.locator('#dashboardScope').selectOption('a');
   assert.match(await page.locator('#dashboardAccounts').innerText(),/登録値の試算範囲内/);
@@ -686,6 +692,49 @@ async function coverageScenario(engine,name,url){
   assert.match(await page.locator('#dashboardAccounts').innerText(),/口座リスク予算超過[\s\S]*未判定/);
   assert.match(await page.locator('#dashboardPriority').innerText(),/テーマ予算を登録値で超過/);
   assert.deepEqual(await page.evaluate(()=>['trade-risk-portfolio-v1','trade-risk-v01','trade-risk-revision:trade-risk-portfolio-v1','trade-risk-revision:trade-risk-v01'].map(k=>localStorage.getItem(k))),raw,'expiry and navigation are read-only');
+  // RC31: in-holding review composes existing functions without writing or
+  // discarding an unrelated account's pending inputs.
+  await page.locator('#holdingReviewPanel > summary').click();
+  assert.match(await page.locator('#holdingReviewContents').innerText(),/イベントは未確認/);
+  assert.match(await page.locator('#holdingReviewContents').innerText(),/撤退条件の|不利方向の変更/);
+  await page.locator('#holdingReviewContents').getByRole('button',{name:'保有縮小を試算',exact:true}).click();
+  assert.equal(await page.locator('#stressAccount').inputValue(),'a');
+  assert.match(await page.locator('#portfolioSummary').innerText(),/現在価格・実口座・予算判断は未確認/);
+  await page.locator('[data-reduction-id="a1"]').fill('50');
+  await page.locator('[name="allHoldings"]').check();
+  await page.locator('#holdingReductionForm button[type="submit"]').click();
+  assert.match(await page.locator('#holdingReductionResult').innerText(),/現在価格・実口座・予算判断は未確認/);
+  assert.match(await page.locator('#holdingReductionResult').innerText(),/未確認事項が残っています/);
+  await page.locator('[data-tab="dashboard"]').click();
+  await page.locator('#dashboardScope').selectOption('c');
+  await page.locator('#holdingReviewContents').getByRole('button',{name:'保有縮小を試算',exact:true}).click();
+  assert.equal(await page.locator('#stressAccount').inputValue(),'a','uncommitted reduction kept rather than silently switching');
+  assert.equal(await page.locator('[data-reduction-id="a1"]').inputValue(),'50');
+  assert.match(await page.locator('#holdingReductionPanel .holding-navigation-notice').innerText(),/切替はしていません/);
+  // Same account price update navigation, then attempt unrelated account
+  // while a synthetic paste is still pending.
+  await page.locator('[data-tab="dashboard"]').click();
+  await page.locator('#dashboardScope').selectOption('a');
+  await page.locator('#holdingReviewContents').getByRole('button',{name:'価格時点を更新',exact:true}).click();
+  assert.equal(await page.locator('#bulkPriceAccount').inputValue(),'a');
+  await page.locator('#bulkPricePaste').evaluate(x=>x.closest('details').open=true);
+  await page.locator('#bulkPricePaste').fill('1000,1200');
+  await page.locator('[data-tab="dashboard"]').click();
+  await page.locator('#dashboardScope').selectOption('c');
+  await page.locator('#holdingReviewContents').getByRole('button',{name:'価格時点を更新',exact:true}).click();
+  assert.equal(await page.locator('#bulkPriceAccount').inputValue(),'a','uncommitted price paste kept');
+  assert.equal(await page.locator('#bulkPricePaste').inputValue(),'1000,1200');
+  assert.match(await page.locator('#bulkPricePanel .holding-navigation-notice').innerText(),/切替はしていません/);
+  await page.locator('[data-tab="dashboard"]').click();
+  await page.locator('#dashboardScope').selectOption('a');
+  await page.locator('#holdingReviewContents').getByRole('button',{name:'撤退条件の履歴',exact:true}).click();
+  assert.equal(await page.locator('#stopHistoryPanel [name="historyAccount"]').inputValue(),'a');
+  assert.match(await page.locator('#stopHistoryRows').innerText(),/緩和/);
+  await page.locator('[data-tab="pretrade"]').click();
+  assert.equal(await page.locator('#pretradeForm [name="entry"]').inputValue(),'1000','holding-review actions preserve the existing order draft');
+  assert.equal(await page.locator('#pretradeForm [name="stop"]').inputValue(),'950');
+  assert.deepEqual(await page.evaluate(()=>['trade-risk-portfolio-v1','trade-risk-revision:trade-risk-portfolio-v1'].map(k=>localStorage.getItem(k))),[raw[0],raw[2]],'holding navigation and scenarios do not change portfolio raw/revision');
+
   console.log('PASS '+name+' opening global priority, mixed stale/breach/empty, detail isolation and automatic expiry');await context.close();
  }finally{await browser.close();}
 }

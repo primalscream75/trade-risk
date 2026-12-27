@@ -5,11 +5,23 @@ const PortfolioCreditNumber=v=>typeof v==='number'?v:typeof v==='string'&&/^[+-]
 const PortfolioCreditZero=v=>Number.isFinite(PortfolioCreditNumber(v))&&PortfolioCreditNumber(v)===0;
 const Portfolio={
  validAccountId(id){return typeof id==='string'&&id.length>0&&id.length<=100&&id.trim()===id&&!/[\u0000-\u001f]/.test(id);},
+ validPositionId(id){return typeof id==='string'&&id.length>0&&id.length<=120&&id.trim()===id&&!/[\u0000-\u001f]/.test(id);},
+ securityIdentity(p){const code=typeof p?.code==='string'?p.code.normalize('NFKC').trim().toUpperCase():'',name=typeof p?.name==='string'?p.name.normalize('NFKC').trim().toUpperCase():'';const matched=name.match(/\[([0-9]{4}|[0-9]{3}[A-Z])\]/)?.[1];return /^(?:[0-9]{4}|[0-9]{3}[A-Z])$/.test(code)?code:matched||name||null;},
+ accountChoices(accounts){
+  if(!Array.isArray(accounts))return [];
+  const choices=accounts.flatMap((a,i)=>{
+   if(!this.validAccountId(a?.id)||accounts.filter(b=>b?.id===a.id).length!==1)return [];
+   const name=String(a.name||'無名口座'),label=accounts.filter(b=>String(b?.name||'無名口座')===name).length>1?name+'（口座'+(i+1)+'）':name;
+   return [{id:a.id,name,label,order:i+1}];
+  });
+  if(new Set(choices.map(a=>a.label)).size!==choices.length)return choices.map(a=>({...a,label:'口座'+a.order+'｜'+a.name}));
+  return choices;
+ },
  // Shared read-only gate for registered holdings, not proof of broker coverage.
  holdingEvidence(account,positions,now=Date.now()){
   const accountIdValid=this.validAccountId(account?.id),own=accountIdValid?positions.filter(p=>this.validAccountId(p.account)&&p.account===account.id):[],num=PortfolioCreditNumber,positive=x=>Number.isFinite(x)&&x>0;
   const budget=limit=>positive(num(account?.equity))&&positive(num(limit))&&num(limit)<=100&&positive(num(account.equity)*num(limit)/100)?num(account.equity)*num(limit)/100:null;
-  const counts={empty:own.length===0,invalid:0,missing:0,breached:0,stale:0,unclassified:0,duplicate:false};
+  const counts={empty:own.length===0,invalid:0,missing:0,breached:0,stale:0,unclassified:0,identityUnknown:0,duplicate:false};
   const idCount=new Map();for(const p of positions)if(p.id)idCount.set(p.id,(idCount.get(p.id)||0)+1);
   const groups=new Map(),rows=[];
   for(const p of own){
@@ -18,8 +30,8 @@ const Portfolio={
    const valid=exposureValid&&positive(entry)&&Number.isFinite(entry*qty);
    const fresh=PortfolioQuote.fresh(p,now),tags=typeof p.theme==='string'?PortfolioThemeTags.list(p.theme):[];
    if(!valid)counts.invalid++;if(!fresh)counts.stale++;if(!tags.length||tags.includes('未分類'))counts.unclassified++;
-   if(typeof p.id!=='string'||!p.id.trim()||idCount.get(p.id)>1)counts.duplicate=true;
-   const security=(String(p.code||'').trim()||String(p.name||'').match(/\[([0-9]{4}|[0-9]{3}[A-Z])\]/)?.[1]||String(p.name||'').trim()).normalize('NFKC').trim().toUpperCase();
+   if(!this.validPositionId(p.id)||idCount.get(p.id)>1)counts.duplicate=true;
+   const security=this.securityIdentity(p);if(!security)counts.identityUnknown++;
    if(security){
     const key=JSON.stringify([security,kind]),g=groups.get(key)||{aggregate:0,lots:new Set()},lot=String(p.lotKey||'').trim().normalize('NFKC');
     if(!lot)g.aggregate++;else {if(g.lots.has(lot))counts.duplicate=true;g.lots.add(lot);}
@@ -39,6 +51,7 @@ const Portfolio={
   if(!accountIdValid)reasons.push('口座IDが欠落または不正です');
   if(counts.duplicate)reasons.push('建玉ID・集約/明細・明細IDの重複またはID欠落。二重計上の可能性があります');
   if(counts.empty)reasons.push('建玉登録0件。保有なしとは判定できません');
+  if(counts.identityUnknown)reasons.push('銘柄コード・名称が未確認のため保有明細を識別できません：'+counts.identityUnknown+'件');
   if(counts.invalid)reasons.push('既存建玉の種類・株数・価格が不正：'+counts.invalid+'件');
   if(counts.missing+counts.breached)reasons.push('既存建玉の撤退価格（損切り）が未設定・突破済み・不正：'+(counts.missing+counts.breached)+'件');
   if(counts.stale)reasons.push('既存建玉の価格更新（実際の価格時点）が24時間以内と確認できない：'+counts.stale+'件');
@@ -129,7 +142,25 @@ const Portfolio={
    reasons.push('信用建玉の価格時点が未確認または古いです');
   return {valid:reasons.length===0,applicable:true,missing:false,reasons};
  },
- summarize(positions, equity, shock,account=null,now=Date.now()){if(!Number.isFinite(equity)||equity<=0||!Number.isFinite(shock)||shock<0||shock>=100)throw Error('純資産・逆行率を確認');let gross=0,risk=0,unknown=0,stale=0,stress=0,creditStress=0,principal=0,themes=new Map();for(const p of positions){if(![p.entry,p.current,p.qty].every(x=>Number.isFinite(x)&&x>0)||!Number.isInteger(p.qty)||!['cash','long','short'].includes(p.kind))throw Error('建玉入力を確認');const stalePrice=!PortfolioQuote.fresh(p,now);if(stalePrice)stale++;let val=p.current*p.qty,sign=p.kind==='short'?-1:1,loss=p.stop>0&&(p.current-p.stop)*sign>0?(p.current-p.stop)*sign*p.qty:null;gross+=val;stress+=val*shock/100;if(p.kind!=='cash'){creditStress+=val*shock/100;principal+=p.entry*p.qty;}if(loss===null)unknown++;else risk+=loss;for(const tag of PortfolioThemeTags.list(p.theme||'未分類')){let t=themes.get(tag)||{gross:0,risk:0,unknown:0,stale:0};if(stalePrice)t.stale++;t.gross+=val;if(loss===null)t.unknown++;else t.risk+=loss;themes.set(tag,t);}}const gate=account?this.creditReconciliation(account,positions,now):{valid:true,missing:false,reasons:[]};return {gross,risk,unknown,stale,stress,creditStress,principal,themes,ratio:risk/equity*100,coverageMissing:gate.missing,coverageReason:gate.missing?gate.reasons[0]:null,reconcileMissing:!gate.valid,reconcileReasons:gate.reasons,riskComplete:gate.valid&&unknown+stale===0&&positions.length>0};},
+ // Actual registered positions share the evidence gate. The no-account
+ // summarize path remains for explicitly hypothetical reduced holdings.
+ summarizeRegistered(account,positions,shock,now=Date.now()){
+  const equity=PortfolioCreditNumber(account?.equity);
+  if(!Number.isFinite(equity)||equity<=0||!Number.isFinite(shock)||shock<0||shock>=100)throw Error('純資産・逆行率を確認');
+  const ev=this.holdingEvidence(account,positions,now),themes=new Map();
+  let gross=0,risk=0,stress=0,creditStress=0,principal=0,overflow=false;
+  const bounded=(x,y)=>{const n=x+y;if(!Number.isFinite(n)||n>Number.MAX_SAFE_INTEGER){overflow=true;return x;}return n;};
+  for(const r of ev.rows){
+   const val=r.exposureValid?r.current*r.qty:null,loss=val===null?null:val*shock/100;
+   if(val!==null){gross=bounded(gross,val);stress=bounded(stress,loss);if(r.kind!=='cash'){creditStress=bounded(creditStress,loss);if(r.valid)principal=bounded(principal,r.entry*r.qty);}}
+   if(r.risk!==null)risk=bounded(risk,r.risk);
+   for(const tag of r.tags){const t=themes.get(tag)||{gross:0,risk:0,unknown:0,stale:0};if(val!==null)t.gross=bounded(t.gross,val);if(r.risk!==null)t.risk=bounded(t.risk,r.risk);else t.unknown++;if(!r.fresh)t.stale++;themes.set(tag,t);}
+  }
+  const reasons=[...ev.reasons];if(overflow)reasons.push('登録値の金額合計が計算範囲を超えています');
+  const complete=ev.complete&&!overflow,unknown=ev.counts.invalid+ev.counts.missing+ev.counts.breached+Number(overflow);
+  return {gross,risk,unknown,stale:ev.counts.stale,stress,creditStress,principal,themes,ratio:risk/equity*100,coverageMissing:ev.credit.missing,coverageReason:ev.credit.missing?ev.credit.reasons[0]:null,reconcileMissing:!ev.credit.valid,reconcileReasons:ev.credit.reasons,riskComplete:complete,evidenceReasons:reasons,counts:ev.counts,duplicate:ev.counts.duplicate,invalid:ev.counts.invalid,overflow,accountBudget:ev.accountBudget,themeBudget:ev.themeBudget,marketEvidence:ev.marketEvidence,currentAssessment:'unverified'};
+ },
+ summarize(positions, equity, shock,account=null,now=Date.now(),contextPositions=positions){if(account)return this.summarizeRegistered(account,contextPositions,shock,now);if(!Number.isFinite(equity)||equity<=0||!Number.isFinite(shock)||shock<0||shock>=100)throw Error('純資産・逆行率を確認');let gross=0,risk=0,unknown=0,stale=0,stress=0,creditStress=0,principal=0,themes=new Map();for(const p of positions){if(![p.entry,p.current,p.qty].every(x=>Number.isFinite(x)&&x>0)||!Number.isInteger(p.qty)||!['cash','long','short'].includes(p.kind))throw Error('建玉入力を確認');const stalePrice=!PortfolioQuote.fresh(p,now);if(stalePrice)stale++;let val=p.current*p.qty,sign=p.kind==='short'?-1:1,loss=p.stop>0&&(p.current-p.stop)*sign>0?(p.current-p.stop)*sign*p.qty:null;gross+=val;stress+=val*shock/100;if(p.kind!=='cash'){creditStress+=val*shock/100;principal+=p.entry*p.qty;}if(loss===null)unknown++;else risk+=loss;for(const tag of PortfolioThemeTags.list(p.theme||'未分類')){let t=themes.get(tag)||{gross:0,risk:0,unknown:0,stale:0};if(stalePrice)t.stale++;t.gross+=val;if(loss===null)t.unknown++;else t.risk+=loss;themes.set(tag,t);}}const gate=account?this.creditReconciliation(account,positions,now):{valid:true,missing:false,reasons:[]};return {gross,risk,unknown,stale,stress,creditStress,principal,themes,ratio:risk/equity*100,coverageMissing:gate.missing,coverageReason:gate.missing?gate.reasons[0]:null,reconcileMissing:!gate.valid,reconcileReasons:gate.reasons,riskComplete:gate.valid&&unknown+stale===0&&positions.length>0};},
  marginGate(account,positions,now=Date.now()){
   const gate=this.creditReconciliation(account,positions,now);
   if(!gate.valid)return {valid:false,reason:gate.reasons[0]};

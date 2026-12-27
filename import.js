@@ -82,7 +82,7 @@ $('importSave').onclick=async()=>{
  const result=await window.TradeRiskPortfolio.importPositions(state.draft.map(x=>({...x})));
  p(result.valid?'保存済み：新規'+result.inserted+'件、更新'+result.updated+'件、保留'+result.skipped+'件。':'保存していません：'+result.reason);
 };
-window.TradeRiskImport={updateAccounts(accounts){state.accountList=accounts.map(a=>({...a}));let s=$('importAccount'),old=s.value;s.replaceChildren();for(let a of accounts){let o=document.createElement('option');o.value=a.id;o.textContent=a.name;s.append(o);}if(accounts.some(a=>a.id===old))s.value=old;renderAssignments();}};
+window.TradeRiskImport={updateAccounts(accounts){state.accountList=Portfolio.accountChoices(accounts).map(a=>({id:a.id,name:a.label}));let s=$('importAccount'),old=s.value;s.replaceChildren();for(let a of state.accountList){let o=document.createElement('option');o.value=a.id;o.textContent=a.name;s.append(o);}if(state.accountList.some(a=>a.id===old))s.value=old;renderAssignments();}};
 if(window.TradeRiskPortfolio)window.TradeRiskImport.updateAccounts(window.TradeRiskPortfolio.accounts());
 document.addEventListener('trade-risk-portfolio-change',()=>{if(window.TradeRiskPortfolio)window.TradeRiskImport.updateAccounts(window.TradeRiskPortfolio.accounts());});
 })();

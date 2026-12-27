@@ -189,7 +189,7 @@ assert.equal(R.stopProximity([a],[{...qbase,current:10000,stop:9999}],'.009',now
 {
  const G=require('./portfolio-core'),P=require('./pretrade-core'),V=require('./pretrade-view-core'),F=require('./price-update-core');
  const now=Date.parse('2026-12-28T10:30:00+09:00'),a={id:'a',name:'合成A',equity:1000000,limit:5,themeLimit:3};
- const p={id:'x',account:'a',kind:'cash',entry:1000,current:1100,stop:1000,qty:100,theme:'合成',quoteObservedAt:new Date(now-1000).toISOString(),quoteSource:'manual-confirmation'};
+ const p={id:'x',account:'a',code:'1000',kind:'cash',entry:1000,current:1100,stop:1000,qty:100,theme:'合成',quoteObservedAt:new Date(now-1000).toISOString(),quoteSource:'manual-confirmation'};
  const order={account:'a',direction:'cash',entry:1000,stop:950,qty:100,theme:'合成',lotSize:100};
  let res=P.assess([a],[p],order,now);
  assert.equal(res.status,'within-budget','registration arithmetic remains unchanged');
@@ -207,4 +207,74 @@ assert.equal(R.stopProximity([a],[{...qbase,current:10000,stop:9999}],'.009',now
  assert.equal(F.nextMarketDeadline([p],now),now+299000);
  assert.equal(G.holdingEvidence(a,[p],now).currentAssessment,'unverified');
  console.log('PASS RC30 current unverified across reference math, dashboard and known breaches');
+}
+
+// RC31 registered holdings, stress, readiness and in-holding review share evidence.
+{
+ const G=require('./portfolio-core'),P=require('./pretrade-core'),S=require('./stop-history-core');
+ const now=Date.parse('2026-12-28T15:26:00+09:00'),stamp=new Date(now-1000).toISOString(),older=new Date(now-86400000).toISOString();
+ const a={id:'a',name:'同名',equity:1000000,limit:5,themeLimit:3},b={...a,id:'b'},c={...a,id:'c',limit:null};
+ const p={id:'p',account:'a',name:'合成A',code:'1000',kind:'cash',entry:1000,current:1100,stop:1000,qty:600,theme:'合成',quoteObservedAt:older,quoteSource:'manual-confirmation',updatedAt:stamp};
+ const q={...p,id:'q',account:'b',name:'合成B',qty:100,quoteObservedAt:stamp};
+ const state={accounts:[a,b,c],positions:[p,q]};
+ const prior={...state,positions:[{...p,stop:1050},q]};
+ const planned=S.plan({previous:prior,next:state,now:now-1000});assert.equal(planned.valid,true);
+ const snapshot={...state,stopHistory:planned.state},m=R.overview(snapshot,{},now);
+ const review=R.holdingReview(snapshot,m,'a');
+ assert.equal(review.accounts.length,1);assert.equal(review.accounts[0].id,'a');assert.equal(review.accounts[0].name,'同名（口座1）');
+ assert.equal(review.accounts[0].attention.length,1);assert.equal(review.accounts[0].attention[0].type,'loosened');
+ assert.ok(m.issues.some(i=>i.kind==='stop-history-attention'&&i.accountId==='a'));
+ assert.ok(review.accounts[0].warnings.some(i=>i.kind==='budget-breach'&&i.accountId==='a'));
+ assert.equal(R.holdingReview(snapshot,m,'b').accounts[0].attention.length,0);
+ assert.ok(!R.holdingReview(snapshot,m,'b').accounts[0].warnings.some(i=>i.accountId==='a'));
+ assert.equal(review.eventStatus,'unverified');assert.equal(review.market.kind,'closing');
+ assert.equal(review.accounts[0].currentAssessment,'unverified');
+ const corrupt={...snapshot,stopHistory:{...snapshot.stopHistory,nextSeq:0}};
+ const invalid=R.overview(corrupt,{},now);assert.equal(R.holdingReview(corrupt,invalid,'a').historyStatus,'invalid');assert.equal(R.holdingReview(corrupt,invalid,'a').accounts[0].attention.length,0);
+ assert.equal(R.holdingReview(state,R.overview(state,{},now),'a').historyStatus,'unrecorded');
+ // Actual portfolio summary does not drop known risk when entry is missing.
+ const badEntry={...p,entry:null};
+ const reg=G.summarize([badEntry],a.equity,10,a,now,[badEntry,q]);
+ assert.equal(reg.risk,60000);assert.equal(reg.riskComplete,false);assert.equal(reg.accountBudget,50000);assert.equal(reg.currentAssessment,'unverified');
+ assert.equal(P.assess([a,b,c],[badEntry,q],{account:'a',direction:'cash',entry:1000,stop:950,qty:100,theme:'合成'},now).status,'exceeded');
+ const empty=G.summarize([],c.equity,10,c,now,[p,q]);assert.equal(empty.riskComplete,false);assert.equal(empty.accountBudget,null);
+ const dup={...q,id:'p'};assert.equal(G.summarize([p],a.equity,10,a,now,[p,dup]).duplicate,true);
+ assert.ok(G.summarize([p],a.equity,10,a,now,[p,q]).marketEvidence.currentConfirmed===false);
+ assert.deepEqual(G.accountChoices([a,b,c]).map(x=>x.label),['同名（口座1）','同名（口座2）','同名（口座3）']);
+ assert.equal(G.accountChoices([a,{...b,id:'a'},c]).length,1);
+ assert.equal(Q.audit([a,b,c],[p,q],now).accounts[0].marketNotice.includes('最新価格'),true);
+ console.log('PASS RC31 holding review ID scope, historical loosening, stale known risk, empty budget, market context and account choice safety');
+}
+
+// Invalid/ambiguous account cards cannot display zero counts as if checked.
+{
+ const now=Date.parse('2026-12-28T15:26:00+09:00'),a={id:'a',name:'合成A',equity:1000000,limit:5,themeLimit:3};
+ const p={id:'p',account:'a',code:'1000',kind:'cash',entry:1000,current:1100,stop:1000,qty:100,theme:'合成',quoteObservedAt:new Date(now-1000).toISOString(),quoteSource:'manual-confirmation'};
+ for(const accounts of [[a,{...a}],[{...a,id:' '}],[{...a,id:undefined}]]){
+  const snapshot={accounts,positions:[p]},view=R.overview(snapshot,{},now),review=R.holdingReview(snapshot,view,null);
+  assert.equal(review.unmatched,1);assert.ok(review.globalWarnings.some(i=>i.kind==='unmatched'));
+  assert.ok(review.accounts.every(x=>!x.canNavigate&&x.positionCount===null&&x.registeredRisk===null&&x.warnings===null&&x.attention===null&&x.reached===null&&x.unknownStops===null));
+ }
+ const full={accounts:[a],positions:[p,{...p,id:'orphan',account:'missing'}]};
+ const r=Q.audit([a],[p],now,full);assert.match(r.globalNotice,/紐付け未確認 1件/);
+ assert.match(r.accounts[0].status,/登録条件/,'valid scoped registration does not conceal global unmatched note');
+ assert.match(R.holdingReview(full,R.overview(full,{},now),'a').globalWarnings[0].label,/紐付けが不明/);
+ console.log('PASS RC31 ambiguous account review totals unknown and full-scope orphan warning retained');
+}
+
+// Shared position identity validity: invalid IDs and unidentified securities
+// retain calculable historical warning, but never satisfy registration checks.
+{
+ const G=require('./portfolio-core'),P=require('./pretrade-core'),Quality=require('./quality-core');
+ const now=Date.parse('2026-12-28T15:26:00+09:00'),a={id:'all',name:'合成',equity:1000000,limit:5,themeLimit:3};
+ const p={id:'p',account:'all',code:'1000',kind:'cash',entry:1000,current:1100,stop:400,qty:100,theme:'合成',quoteObservedAt:new Date(now-1000).toISOString(),quoteSource:'manual-confirmation'},order={account:'all',direction:'cash',entry:1000,stop:950,qty:100,theme:'合成'};
+ for(const damaged of [{...p,id:'p\u0000'},{...p,id:' p '},{...p,id:'p'.repeat(121)},{...p,code:'',name:''},{...p,code:'不明',name:null}]){
+  const e=G.holdingEvidence(a,[damaged],now),d=R.calculate([a],[damaged],10,10,now),summary=G.summarize([damaged],a.equity,10,a,now);
+  assert.equal(e.complete,false);assert.equal(d.riskComplete,false);assert.equal(summary.riskComplete,false);
+  assert.equal(d.totalRisk,70000);assert.equal(summary.risk,70000);assert.equal(d.byAccount[0].budgetStatus,'exceeded');assert.equal(P.assess([a],[damaged],order,now).status,'exceeded');
+  assert.equal(Q.audit([a],[damaged],now).accounts[0].status,'要確認');
+  assert.equal(Quality.audit({accounts:[a],positions:[damaged]},now).readiness,'要確認・未判定');
+ }
+ assert.equal(G.validPositionId('p'),true);assert.equal(G.validAccountId('all'),true);
+ assert.equal(G.holdingEvidence(a,[p],now).complete,true);
 }

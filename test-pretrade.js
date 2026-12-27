@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),P=require('./pretrade-core');
 let n=0;function check(v,msg){assert.ok(v,msg);n++;}
 const date=new Date().toISOString();
 const accounts=[{id:'a',name:'本人',equity:10000000,limit:2,themeLimit:1,reconciledAt:date,marginUpdatedAt:date,margin:{principal:500000},reconciliationEvidence:{source:'manual-comparison',verifiedAt:date,count:1,principal:500000}},{id:'b',name:'妻',equity:20000000,limit:2,themeLimit:1,reconciledAt:date,marginUpdatedAt:date,margin:{principal:3900000},reconciliationEvidence:{source:'manual-comparison',verifiedAt:date,count:1,principal:3900000}}];
-const positions=[{id:'p',account:'a',kind:'long',current:5100,stop:4900,entry:5000,qty:100,theme:'半導体',updatedAt:date,quoteObservedAt:date,quoteSource:'manual-confirmation'},{id:'q',account:'b',kind:'long',current:4000,stop:3800,entry:3900,qty:1000,theme:'半導体',updatedAt:date,quoteObservedAt:date,quoteSource:'manual-confirmation'}];
+const positions=[{id:'p',account:'a',code:'1000',kind:'long',current:5100,stop:4900,entry:5000,qty:100,theme:'半導体',updatedAt:date,quoteObservedAt:date,quoteSource:'manual-confirmation'},{id:'q',account:'b',code:'2000',kind:'long',current:4000,stop:3800,entry:3900,qty:1000,theme:'半導体',updatedAt:date,quoteObservedAt:date,quoteSource:'manual-confirmation'}];
 const order={account:'a',direction:'long',entry:5000,stop:4800,qty:500,theme:'半導体'};
 let r=P.assess(accounts,positions,order);
 check(r.status==='exceeded','combined theme budget exceeded');

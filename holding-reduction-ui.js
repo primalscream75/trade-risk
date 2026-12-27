@@ -2,12 +2,12 @@
 (()=>{
  const $=id=>document.getElementById(id),form=$('holdingReductionForm'),rows=$('holdingReductionRows'),result=$('holdingReductionResult'),account=$('stressAccount'),shock=$('shock');
  if(!form||!rows||!result||!account||!shock)return;
- let active='',snapshot=null;
+ let active='',snapshot=null,expiryTimer,compared=false;
  const el=(tag,text,cls)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x;};
  const money=x=>Number.isFinite(x)?Math.round(x).toLocaleString('ja-JP')+'円':'未確認';
  const kind={cash:'現物買い',long:'信用買い',short:'信用売り'};
  const label={unconfigured:'上限未設定','invalid-limit':'上限不正／未確認','hypothetical-exceeded':'仮定超過','hypothetical-within-as-of':'登録値で仮定予算内','registered-exceeded-unverified':'登録値超過・未確認',unverified:'未確認'};
- function clearResult(){result.replaceChildren(el('p','減らす株数を入力して比較してください。','note'));}
+ function clearResult(){clearTimeout(expiryTimer);compared=false;result.replaceChildren(el('p','減らす株数を入力して比較してください。','note'));}
  function refresh(){
   snapshot=TradeRiskPortfolio.snapshot();active=account.value;rows.replaceChildren();form.reset();clearResult();
   const a=snapshot.accounts.find(a=>a.id===active),positions=snapshot.positions.filter(p=>p.account===active);
@@ -32,8 +32,9 @@
  }
  const budget=x=>money(x.registeredRisk)+(x.limit===null?'':' / '+money(x.limit))+' '+(label[x.status]||'未確認');
  const warning=x=>x.status!=='hypothetical-within-as-of'&&x.status!=='unconfigured';
- form.addEventListener('submit',event=>{
-  event.preventDefault();if(!snapshot||active!==account.value||!GuardedStorage.accountDataAllowed())return;
+ function compare(event){
+  event?.preventDefault();if(!snapshot||active!==account.value||!GuardedStorage.accountDataAllowed())return;clearTimeout(expiryTimer);compared=false;
+  if(shock.value.trim()===''||!Number.isFinite(Number(shock.value))||Number(shock.value)<0||Number(shock.value)>99){result.replaceChildren(el('p','逆行率未入力または不正。縮小試算は未判定です。','warn'));return;}
   if(!form.checkValidity()){form.reportValidity();return;}
   const ids=[...rows.querySelectorAll('[data-reduction-id]')],reductions=ids.filter(x=>x.value!=='').map(x=>({positionId:x.dataset.reductionId,qty:Number(x.value)}));
   // Use the current committed snapshot again. Never evaluate inputs against a changed holding list.
@@ -41,7 +42,7 @@
   const model=HoldingReduction.assess({accounts:snapshot.accounts,positions:snapshot.positions,accountId:active,now:Date.now(),shock:Number(shock.value),holdingsConfirmed:form.elements.namedItem('allHoldings').checked,reductions});
   result.replaceChildren();
   if(!model.valid){result.append(el('p','試算できません：'+model.reason,'warn'));return;}
-  result.append(el('h3','登録値による縮小前後の比較'));
+  result.append(el('h3','登録値による縮小前後の比較'));result.append(el('p','現在価格・実口座・予算判断は未確認。縮小は登録値を固定した仮定です。','note warn'));
   if(!model.complete){result.append(el('p','縮小前の未確認事項が残っています。全て減らす仮定でも安全判定にはなりません。','warn'));const list=el('ul');for(const reason of model.reasons)list.append(el('li',reason));result.append(list);}
   const row=table(),b=model.before,a=model.after;
   row('建玉時価',money(b.gross),money(a.gross));
@@ -52,7 +53,12 @@
   if(model.themes.length){result.append(el('h4','テーマ別の旧損失予算'));const themeRow=table();for(const t of model.themes)themeRow(t.name,budget(t.before),budget(t.after),warning(t.before),warning(t.after));}
   if(model.reductions.length){const changed=el('ul');for(const r of model.reductions){const p=snapshot.positions.find(x=>x.account===active&&x.id===r.positionId);changed.append(el('li',String(p?.name||r.positionId)+'：'+r.beforeQty+' → '+r.afterQty+'株（仮定）'));}result.append(changed);}else result.append(el('p','縮小数量0株の比較です。','note'));
   result.append(el('p',model.notice,'note'));
- });
+  compared=true;const now=Date.now(),own=snapshot.positions.filter(p=>p.account===active),limits=[Portfolio.evidenceExpiry(snapshot.accounts.filter(a=>a.id===active),own,now),PriceUpdate.nextMarketDeadline(own,now)].filter(x=>x!==null);
+  if(limits.length)expiryTimer=setTimeout(()=>{if(compared){form.elements.namedItem('allHoldings').checked=false;compare();}},Math.max(1,Math.min(...limits)-Date.now()+1));
+ }
+ form.addEventListener('submit',compare);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&compared){form.elements.namedItem('allHoldings').checked=false;compare();}});
+
  form.addEventListener('input',clearResult);form.addEventListener('change',clearResult);
  $('holdingReductionReset').addEventListener('click',()=>{form.reset();clearResult();});
  account.addEventListener('change',refresh);shock.addEventListener('input',clearResult);

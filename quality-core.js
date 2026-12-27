@@ -50,6 +50,7 @@ const TradeRiskQuality=(()=>{
    // Data-format checks above retain their detailed messages. Add risk evidence
    // defects that were not previously audited (including cross-account ID clashes).
    const evidence=QualityPortfolio.holdingEvidence(a,data.positions,now);
+   if(evidence.counts.identityUnknown)push('warning',scope,'銘柄コード・名称が未確認の保有明細：'+evidence.counts.identityUnknown+'件');
    if(evidence.counts.unclassified)push('warning',scope,'テーマ未分類の既存建玉：'+evidence.counts.unclassified+'件。テーマ集中リスクは未確認です');
    if(evidence.counts.invalid&&!issues.slice(issueStart).some(x=>x.msg.includes('建玉の種類・株数・価格')))push('error',scope,'建玉の種類・株数・価格が不正です');
    if(evidence.counts.duplicate&&!issues.slice(issueStart).some(x=>/重複|二重計上/.test(x.msg)))push('error',scope,'建玉IDの欠落または重複、集約/明細の整合性を確認してください');

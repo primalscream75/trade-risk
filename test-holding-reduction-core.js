@@ -32,3 +32,19 @@ const badCredit=M.assess({...input,accounts:[{...creditA,reconciledAt:null},b],p
 A.equal(M.assess({...input,positions:[{...p1,current:Number.MAX_SAFE_INTEGER},p2,other]}).valid,false);
 A.equal(M.assess({...input,accounts:[{...a,limit:101},b]}).before.budget.status,'invalid-limit');
 console.log('PASS holding reduction synthetic: actual existing lots, account isolation, multi-theme, long/short, complete/incomplete, stale, duplicate, explicit full hypothetical, invalid input, credit gate, no mutation');
+
+// Full-snapshot duplicated IDs must keep the before/after registration incomplete.
+{
+ const compared=M.assess({...input,positions:[p1,p2,{...other,id:p1.id}],reductions:[{positionId:p1.id,qty:p1.qty}]});
+ A.equal(compared.valid,false);A.match(compared.reason,/重複/);A.equal(compared.before,undefined);A.equal(compared.after,undefined);
+ for(const badId of ['a\u0000','a'.repeat(101)]){
+  const invalid=M.assess({...input,accounts:[{...a,id:badId},b],accountId:badId,positions:[{...p1,account:badId},other],reductions:[]});
+  A.equal(invalid.valid,false);A.equal(invalid.before,undefined);A.equal(invalid.after,undefined);
+ }
+ const legit=M.assess({...input,accounts:[{...a,id:'all'},b],accountId:'all',positions:[{...p1,account:'all'},other],reductions:[]});
+ A.equal(legit.valid,true);A.deepEqual(legit.before,legit.after);
+}
+for(const id of ['p\u0000',' p ','p'.repeat(121)]){
+ const bad=M.assess({...input,positions:[{...p1,id},p2,other],reductions:[]});
+ A.equal(bad.valid,false);A.equal(bad.before,undefined);A.equal(bad.after,undefined);
+}

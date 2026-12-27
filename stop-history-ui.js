@@ -30,8 +30,8 @@
  }
  function refresh(){
   const prev=picker.value,state=TradeRiskPortfolio.snapshot();picker.replaceChildren(new Option('口座を選択',''));
-  for(const a of state.accounts)picker.append(new Option(a.name,a.id));
-  if(state.accounts.some(a=>a.id===prev))picker.value=prev;
+  for(const a of Portfolio.accountChoices(state.accounts))picker.append(new Option(a.label,a.id));
+  if([...picker.options].some(a=>a.value===prev))picker.value=prev;
   count=50;render();
  }
  picker.addEventListener('change',()=>{count=50;render();});more.addEventListener('click',()=>{count+=50;render();});
