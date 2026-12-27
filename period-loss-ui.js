@@ -3,8 +3,9 @@ const PeriodLossUI=(()=>{
  const $=id=>document.getElementById(id),panel=$('periodPanel'),summary=$('periodSummary'),snapshot=$('periodSnapshotForm'),limits=$('periodLimitForm'),confirm=$('periodHoldingsConfirm'),status=$('periodStatus'),alertBox=$('periodAlert');
  let view=null,key=null,confirmKey=null,saving=false;
  const yen=x=>Number.isFinite(x)?Math.round(x).toLocaleString('ja-JP')+'円':'未確認';
+ const exactYen=(value,exact)=>typeof exact==='string'&&(exact.includes('.')||value===null)?exact.replace(/^(\d+)/,digits=>digits.replace(/\B(?=(\d{3})+(?!\d))/g,','))+'円':yen(value);
  const field=(f,k)=>f.elements.namedItem(k);
- const val=x=>x.trim()===''?null:Number(x);
+ const val=x=>x.trim()===''?null:Risk.money.numberPreserves(x)&&Number.isSafeInteger(Number(x))?Number(x):NaN;
  function rows(raw,cols){
   const result=[];
   for(const l of raw.trim().split(/\r?\n/).filter(l=>l.trim())){
@@ -35,8 +36,8 @@ const PeriodLossUI=(()=>{
    const realized=m.realizedLoss===null?'未確認'+(m.knownLoss!==null?'（既知 '+yen(m.knownLoss)+'）':''):yen(m.realizedLoss);
    line(parent,label+' 確定損失',realized+(m.limit===null?' / 上限未設定':' / '+yen(m.limit))+(m.realizedExceeded?' 超過':''),m.realizedExceeded||m.realizedStatus==='unverified');
    if(m.limit!==null){
-    line(parent,label+' 今後の撤退想定',yen(m.futureRisk),false);
-    line(parent,label+' 合成参考',m.combinedLoss!==null?yen(m.combinedLoss)+(m.combinedExceeded?' 仮定超過':''):(m.combinedExceeded?'既知の範囲でも仮定超過':'未確認'),m.combinedExceeded);
+    line(parent,label+' 今後の撤退想定',exactYen(m.futureRisk,m.futureExact),false);
+    line(parent,label+' 合成参考',m.combinedExact!==null?exactYen(m.combinedLoss,m.combinedExact)+(m.combinedExceeded?' 仮定超過':''):(m.combinedExceeded?'既知の範囲でも仮定超過':'未確認'),m.combinedExceeded);
    }
    if(m.missingDates.length){const p=document.createElement('p');p.className='note';p.textContent='未確認日：'+m.missingDates.map(d=>d.slice(5)).join('、');parent.append(p);}
   }

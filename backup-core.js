@@ -13,20 +13,15 @@ const BackupCore=(()=>{
  // still restorable under the original checks, and its assessment stays unknown.
  function parseRaw(raw){
   if(typeof raw!=='string'||raw.length>8*1024*1024)throw Error('バックアップ形式・サイズが不正です');
-  const parsed=JSON.parse(raw),money=Credit.money;
-  const amounts=new Set(['entry','current','stop','equity','limit','themeLimit','principal','effective','collateral','threshold','lossBudget','price','planned','target','assets','risk','ap','bp','astop','gp','gg']),
-   quantities=new Set(['qty','aq','bq','gq','unit']);
-  let prev='',before='';
+  const money=Credit.money;
+  // JSON strings are matched as a whole (including escapes). Every numeric
+  // token outside strings is checked regardless of key, including dynamic
+  // theme amounts, counts, history and version values. No whitelist gaps.
   for(const m of raw.matchAll(/"(?:[^"\\]|\\.)*"|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null|[{}\[\]:,]/g)){
    const token=m[0];
-   if(prev===':'&&before.startsWith('"')&&/^[-0-9]/.test(token)){
-    const key=JSON.parse(before);
-    const checked=quantities.has(key)||amounts.has(key);
-    if(checked&&!money.numberPreserves(token))throw Error('数値の原文がJSON変換で丸められます。復元を保留し元ファイルをそのまま保全してください');
-   }
-   before=prev;prev=token;
+   if(/^[-0-9]/.test(token)&&!money.numberPreserves(token))throw Error('数値の原文がJSON変換で丸められます。復元を保留し元ファイルをそのまま保全してください');
   }
-  return parsed;
+  return JSON.parse(raw);
  }
  function check(s){
   if(!s||typeof s!=='object'||Array.isArray(s))throw Error('バックアップ形式が不正です');

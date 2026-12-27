@@ -148,3 +148,28 @@ const oldClosed={...m2,snapshots:{...m2.snapshots,[M.key('a','2026-12-21')]:{...
 const rr=M.assess({ledger:oldClosed,accountIds:ids,accountId:'a',now:tue});
 A.equal(rr.account.week.realizedLoss,null);A.equal(rr.account.week.knownLoss,9000,'old formerly closed record stays known partial');
 console.log('PASS same-day none expiry, historical explicit zero, older closed snapshot safe');
+
+// RC37-R3: exact combined budget keeps even a sub-yen hypothetical excess
+// over an enormous but valid integer confirmed loss. No real ledger.
+{
+ const cap=9007199254740990,limits={day:cap,week:cap,themes:{'架空X':{day:cap,week:cap}}};
+ let ledger=M.setLimits(M.empty(),ids,'a',limits).state;
+ for(const d of M.weekDates(now).slice(0,-1))ledger=put(ledger,snap(d,0,{scope:'none'}));
+ ledger=put(ledger,snap(today,cap,{themeLosses:{'架空X':cap}}));
+ const legacy={accountId:'a',complete:true,existingRisk:.1,newRisk:.1,themeBreakdown:[{name:'架空X',risk:.1}]};
+ const modern={...legacy,exactRisk:{units:'1',normalPer:'1000',account:{known:'1000',n:'10000',d:'1'},themes:[{name:'架空X',known:'1000',n:'10000',d:'1'}]}};
+ const original=JSON.stringify(ledger);
+ for(const risk of [legacy,modern]){
+  const x=assess(ledger,{openRisk:risk});
+  for(const d of [x.account.day,x.account.week,x.themes.find(t=>t.theme==='架空X').day,x.themes.find(t=>t.theme==='架空X').week]){
+   A.equal(d.complete,true);A.equal(d.realizedStatus,'within-as-of');A.equal(d.futureRisk,.2);A.equal(d.combinedLoss,null);A.equal(d.combinedExact,'9007199254740990.2');A.equal(d.combinedStatus,'hypothetical-exceeded');A.equal(d.combinedExceeded,true);
+  }
+ }
+ const unknown=assess(ledger,{openRisk:{...modern,exactRisk:{...modern.exactRisk,normalPer:'10'}}});
+ A.equal(unknown.account.day.futureRisk,null);A.equal(unknown.account.day.combinedStatus,'unverified');
+ A.equal(assess(ledger,{openRisk:modern,positionsAfterRealizedConfirmed:false}).account.day.combinedStatus,'unverified');
+ const over=put(ledger,snap(today,Number.MAX_SAFE_INTEGER,{themeLosses:{'架空X':Number.MAX_SAFE_INTEGER}}));
+ const x=assess(over,{openRisk:null});A.equal(x.account.day.realizedStatus,'exceeded');A.equal(x.themes[0].day.realizedStatus,'exceeded');
+ A.equal(JSON.stringify(ledger),original);
+ console.log('PASS RC37-R3 integer realized plus exact fractional forecast: all four period buckets, unknown contradiction, no mutation');
+}

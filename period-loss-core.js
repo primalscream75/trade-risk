@@ -3,6 +3,10 @@
  * Inputs are user-observed gross realized losses, not broker-verified results.
  */
 const PeriodLossCore=(()=>{
+ const money=(typeof module!=='undefined'?require('./risk'):Risk).money,MAX_TICKS=BigInt(Number.MAX_SAFE_INTEGER)*money.SCALE;
+ const riskTicks=n=>Number.isSafeInteger(n)&&n>=0?BigInt(n)*money.SCALE:money.decimalTicks(n,{allowZero:true});
+ function exactText(t){if(typeof t!=='bigint'||t<0n)return null;const frac=String(t%money.SCALE).padStart(4,'0').replace(/0+$/,'');return String(t/money.SCALE)+(frac?'.'+frac:'');}
+ function displayTicks(t){const s=exactText(t);return s===null||t>MAX_TICKS||!money.numberPreserves(s)?null:Number(s);}
  const DAY=86400000, JST=9*3600000, VERSION=1;
  const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
  const record=o=>o!==null&&typeof o==='object'&&!Array.isArray(o);
@@ -114,29 +118,38 @@ const PeriodLossCore=(()=>{
   const realizedLoss=complete?knownLoss:null;
   const realizedExceeded=validLimit&&(overflow||(knownLoss!==null&&knownLoss>limit));
   const realizedStatus=!configured?'unconfigured':!validLimit?'invalid-limit':realizedExceeded?'exceeded':!complete?'unverified':'within-as-of';
-  const combinedLoss=complete&&future!==null?boundedSum(realizedLoss,future):null;
-  // If confirmed subtotal is partial, or not known, a complete future
-  // scenario can still exceed a positive limit by itself. Never present it
-  // as actual realized loss or total composite.
-  const lowerBound=future!==null&&!overflow?boundedSum(knownLoss??0,future):null;
-  const combinedOverflow=future!==null&&(overflow||lowerBound===null);
-  const combinedExceeded=validLimit&&(combinedOverflow||(lowerBound!==null&&lowerBound>limit));
-  const combinedStatus=!configured?'unconfigured':!validLimit?'invalid-limit':combinedExceeded?(combinedLoss!==null?'hypothetical-exceeded':'hypothetical-exceeded-partial'):combinedLoss===null?'unverified':'hypothetical-within-as-of';
+  const futureTicks=future===null?null:future.ticks,futureRisk=displayTicks(futureTicks);
+  const combinedTicks=complete&&futureTicks!==null?BigInt(realizedLoss)*money.SCALE+futureTicks:null;
+  const lowerTicks=futureTicks!==null&&!overflow?BigInt(knownLoss??0)*money.SCALE+futureTicks:null;
+  const combinedLoss=displayTicks(combinedTicks),lowerBound=displayTicks(lowerTicks);
+  const combinedOverflow=futureTicks!==null&&(overflow||lowerTicks>MAX_TICKS);
+  const combinedExceeded=validLimit&&(combinedOverflow||(lowerTicks!==null&&lowerTicks>BigInt(limit)*money.SCALE));
+  const combinedStatus=!configured?'unconfigured':!validLimit?'invalid-limit':combinedExceeded?(combinedTicks!==null&&!combinedOverflow?'hypothetical-exceeded':'hypothetical-exceeded-partial'):combinedTicks===null?'unverified':'hypothetical-within-as-of';
   return {limit:validLimit?limit:null,knownLoss,realizedLoss,complete,overflow,combinedOverflow,missingDates:days.filter(d=>!d.complete||d.known===null).map(d=>d.dateJST),days,
    realizedStatus,realizedExceeded,realizedRemaining:complete&&validLimit?Math.max(0,limit-realizedLoss):null,
-   futureRisk:future,combinedLoss,combinedLowerBound:combinedLoss===null?lowerBound:null,combinedStatus,combinedExceeded};
+   futureRisk,futureExact:futureTicks===null?null:exactText(futureTicks),combinedLoss,combinedExact:combinedTicks===null||combinedOverflow?null:exactText(combinedTicks),combinedLowerBound:combinedLoss===null?lowerBound:null,combinedStatus,combinedExceeded};
  }
  function getFuture(input,theme){
   const r=input.openRisk;
   if(!record(r)||r.accountId!==input.accountId||r.complete!==true||input.positionsAfterRealizedConfirmed!==true||!amount(r.newRisk)||!amount(r.existingRisk))return null;
-  if(theme===null)return boundedSum(r.existingRisk,r.newRisk);
-  // RC6 themeBreakdown is constructed from the proposed order's normalized
-  // theme set, each risk being the corresponding existing risk. A second
-  // caller-supplied orderThemes list can be stale and cannot subtract risk.
-  const rows=r.themeBreakdown;
-  if(!Array.isArray(rows)||!rows.length||rows.length>100||rows.some(t=>!record(t)||!tag(t.name)||t.name==='未分類'||!amount(t.risk)||t.risk>r.existingRisk)||new Set(rows.map(t=>t.name)).size!==rows.length)return null;
-  const row=rows.find(t=>t.name===theme);
-  return row?boundedSum(row.risk,r.newRisk):null;
+  let row=null;
+  if(theme!==null){
+   const rows=r.themeBreakdown;
+   if(!Array.isArray(rows)||!rows.length||rows.length>100||rows.some(t=>!record(t)||!tag(t.name)||t.name==='未分類'||!amount(t.risk)||t.risk>r.existingRisk)||new Set(rows.map(t=>t.name)).size!==rows.length)return null;
+   row=rows.find(t=>t.name===theme);if(!row)return null;
+  }
+  if(r.exactRisk){
+   const e=r.exactRisk,parse=v=>typeof v==='string'&&/^\d{1,24}$/.test(v)?BigInt(v):null;
+   if(!Array.isArray(e.themes))return null;
+   const existing=theme===null?e.account:e.themes.find(t=>t?.name===theme);
+   const known=parse(existing?.known),per=parse(e.normalPer),units=parse(e.units);
+   if(known===null||per===null||per<=0n||units===null||units<=0n||units>BigInt(Number.MAX_SAFE_INTEGER))return null;
+   const added=per*units,total=known+added;
+   if(total>MAX_TICKS||Number(exactText(known))!==(theme===null?r.existingRisk:row.risk)||Number(exactText(added))!==r.newRisk)return null;
+   return {ticks:total};
+  }
+  const existing=riskTicks(theme===null?r.existingRisk:row.risk),added=riskTicks(r.newRisk);
+  return existing===null||added===null||existing+added>MAX_TICKS?null:{ticks:existing+added};
  }
  function assess(input){
   if(!record(input)||!accountList(input.accountIds)||!input.accountIds.includes(input.accountId)||dateStart(dateJST(input.now))===null)return {valid:false,reason:'口座・時点未確認'};

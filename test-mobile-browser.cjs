@@ -780,6 +780,18 @@ async function scenario(engine,name,url,width=390){
   await page.locator('#backupImport').click();
   await page.waitForFunction(()=>document.querySelector('#backupStatus').textContent.includes('丸め'));
   assert.deepEqual(await page.evaluate(()=>['trade-risk-portfolio-v1','trade-risk-v01','trade-risk-revision:trade-risk-portfolio-v1','trade-risk-revision:trade-risk-v01'].map(k=>localStorage.getItem(k))),restorePrecisionBefore,'backup refusal before confirm retains all persisted keys');
+  const periodPrecisionBackup=await page.evaluate(()=>{
+   const b=JSON.parse(window.__fixtureBackup),C=PeriodLossCore,ids=['restored'],now=Date.now(),date=C.dateJST(now-86400000);
+   let l=C.setLimits(C.empty(),ids,'restored',{day:100,week:100,themes:{'架空X':{day:100,week:100}}}).state;
+   const u=C.upsert(l,ids,{accountId:'restored',dateJST:date,loss:100,scope:'closed',basis:'gross-loss',observedAt:new Date(now).toISOString(),themesComplete:true,themeLosses:{'架空X':100}},now);
+   if(!u.valid)throw Error(u.reason);b.portfolio.periodLossBudget=u.state;const raw=JSON.stringify(b);
+   if(!BackupCore.check(BackupCore.parseRaw(raw)))throw Error('synthetic valid backup failed');
+   return raw.replace('"loss":100','"loss":100.000000000000001').replace('"themeLosses":{"架空X":100}','"themeLosses":{"架空X":100.000000000000001}');
+  });
+  await page.locator('#backupFile').setInputFiles({name:'non-roundtripping-ledger-synthetic.json',mimeType:'application/json',buffer:Buffer.from(periodPrecisionBackup)});
+  await page.locator('#backupImport').click();
+  await page.waitForFunction(()=>document.querySelector('#backupStatus').textContent.includes('丸め'));
+  assert.deepEqual(await page.evaluate(()=>['trade-risk-portfolio-v1','trade-risk-v01','trade-risk-revision:trade-risk-portfolio-v1','trade-risk-revision:trade-risk-v01'].map(k=>localStorage.getItem(k))),restorePrecisionBefore,'dynamic theme and confirmed loss backup refusal retains all four keys');
   await page.locator('#backupFile').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(backupText)});
   page.once('dialog',async d=>d.accept());
   // The handlers write storage before reloading; inspect only the new document.

@@ -61,6 +61,11 @@ const PretradeCore=(()=>{
    existingRisk+=row.risk;
    for(const tag of row.tags)if(themeRisks.has(tag))themeRisks.set(tag,themeRisks.get(tag)+row.risk);
   }
+  // Display of complete monetary evidence is derived from the same exact
+  // subtotal handed to downstream period comparison, not float accumulation.
+  const displayKnown=(tag=null)=>{const known=PretradePortfolio.riskBudgetEvidence(a,evidence.rows,tag).knownTicks;return known===null?null:Number(PretradeMoney.display(BigInt(known)));};
+  const displayAccount=displayKnown();if(displayAccount!==null)existingRisk=displayAccount;
+  for(const tag of selectedThemes){const exact=displayKnown(tag);if(exact!==null)themeRisks.set(tag,exact);}
   const themeBreakdown=[...themeRisks].map(([name,risk])=>({name,risk})).sort((a,b)=>b.risk-a.risk);themeRisk=themeBreakdown[0]?.risk||0;
   const orderRisk=validOrder?Number(PretradeMoney.display(orderLoss.ticks)):null;
   const riskPerShare=validOrder?orderRisk/qty:null;
@@ -84,7 +89,7 @@ const PretradeCore=(()=>{
   const exceeds=accountBudgetValid&&accountExact.kind==='exceeded';
   const themeExceeds=themeBudgetValid&&themesExact.some(x=>x.kind==='exceeded');
   const contract=(limit,tag=null)=>{const b=PretradeMoney.budget(a.equity,limit),prior=PretradePortfolio.riskBudgetEvidence(a,evidence.rows,tag);return b&&prior.knownTicks!==null?{n:String(b.numerator),d:String(b.denominator),known:prior.knownTicks}:null;};
-  const exactRisk=validOrder?{normalPer:String(orderLoss.ticks/PretradeMoney.qty(order.qty)),units:String(PretradeMoney.qty(order.qty)),account:contract(a.limit),themes:selectedThemes.map(t=>contract(a.themeLimit,t))}:null;
+  const exactRisk=validOrder?{normalPer:String(orderLoss.ticks/PretradeMoney.qty(order.qty)),units:String(PretradeMoney.qty(order.qty)),account:contract(a.limit),themes:selectedThemes.map(t=>{const x=contract(a.themeLimit,t);return x?{...x,name:t}:null;})}:null;
   const newShock=validOrder&&Number.isFinite(shock)&&shock>=0&&shock<=99?entry*qty*shock/100:null;
   const invalid=reasons.some(x=>/新規注文|銘柄テーマ|売買単位|逆行率/.test(x));
   const complete=reasons.length===0;
