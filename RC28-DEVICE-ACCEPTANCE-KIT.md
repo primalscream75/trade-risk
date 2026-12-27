@@ -48,3 +48,9 @@ Sの価格・信用・予算・撤退・保存は合成CI合格。AのRR/イベ�
 ## 5. 実機とは別の合成数値オラクル
 候補ソース一式の同ディレクトリで `node test-release-fixture.js`。ネットワーク・ストレージ・ファイル出力なし。固定合成時刻と4口座の現行純粋モデルへ実入力し、9節の金額/口座分離/不明違反/復元失効/警告保持をassert。全9合格を確認した。元の `RELEASE-2.0-ACCEPTANCE.md` 中、信用ストレス39.5/40.5%は保有のみであり、新規注文後ではない点を明確化した。新規追加後14.75/15.25%も純粋モデルで合格。
 端末スクリーンショット・画面理解・タップ数・秒数・実機PWA・BFCache・SBI同時値はテスト未実施。独立レビュー後、この検証ブランチはアプリ候補とは別の受入資料として保全する。既存CIの再実行はアプリ変更がないので不要。
+
+## 6. 実機試用の隔離方法（2026-12-27、調査のみ）
+- 同じ GitHub Pages 所有者の別リポジトリ／別パスは同一ホストになり得るため不可。既存main/Pagesの変更禁止。 [GitHub公式](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/about-custom-domains-and-github-pages)
+- Windowsのlocalhostで合成のPC試験は可能だが、iPhoneから家庭LAN上の平文HTTPを閲覧してもサービスワーカーの安全なコンテキストを満たすとは限らずPWA実機試験に代用不可。[Secure Contexts](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Secure_Contexts) 自己署名CAをiPhoneに信頼登録させる手順は避ける。
+- 既存契約の別HTTPS originが使えると確認されれば第一候補。なければ承認後、別originの静的合成専用プレビューを検討。例：Cloudflare Pagesの独立したpreview URL＋Access認証。既定は公開であるため、必ず非公開のアクセス制御を先に確認し、公開や自動デプロイを無断で開始しない。[Cloudflare公式](https://developers.cloudflare.com/pages/configuration/preview-deployments/) 新契約や外部送信は別途承認。有料・新規連携を前提にしない。
+- 開設前チェック：凍結commit識別・別HTTPS origin・合成専用の名称/表示・ユーザー以外のアクセス遮断・実データや認証情報を入力しない・現行の保存やPWAを消さない・外部API無効・ネットワーク検証。導入後は候補画面から直接実機17項目に進む。新設は未実施、実機未評価のまま、公開main/Pages無変更。
