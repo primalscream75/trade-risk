@@ -620,6 +620,24 @@ async function scenario(engine,name,url,width=390){
   await page.locator('#bulkPriceRows [data-price-id="h1"]').fill('5160');
   assert.equal(await page.locator('#bulkPriceTime').inputValue(),'','fresh manual candidate requires its own time');
   await page.locator('#bulkPriceTime').fill(bulkTime);
+  const silentBefore=await precisionRaw();
+  await page.evaluate(async()=>{document.querySelector('#bulkPriceRows [data-price-id="h1"]').value='5191';await document.querySelector('#bulkPriceSave').onclick();});
+  assert.match(await page.locator('#bulkPriceInfo').innerText(),/時点を入力し直/);
+  assert.deepEqual(await precisionRaw(),silentBefore,'unconfirmed DOM-only price does not inherit timestamp');
+  await page.locator('#bulkPriceRows [data-price-id="h1"]').fill('5160');
+  await page.locator('#bulkPriceTime').fill(bulkTime);
+  const expireBefore=await precisionRaw();
+  await page.evaluate(async()=>{
+   const originalNow=Date.now,originalConfirm=window.confirm;
+   const observed=Date.parse(document.querySelector('#bulkPriceTime').value);
+   try{Date.now=()=>observed+86400000-1000;window.confirm=()=>{Date.now=()=>observed+86400000+1000;return true;};await document.querySelector('#bulkPriceSave').onclick();}
+   finally{Date.now=originalNow;window.confirm=originalConfirm;}
+  });
+  assert.match(await page.locator('#bulkPriceInfo').innerText(),/確認中に価格時点が無効/);
+  assert.equal(await page.locator('#bulkPriceTime').inputValue(),'');
+  assert.equal(await page.locator('#bulkPriceRows [data-price-id="h1"]').inputValue(),'5160');
+  assert.deepEqual(await precisionRaw(),expireBefore,'confirmation time expiry writes none of four keys');
+  await page.locator('#bulkPriceTime').fill(bulkTime);
   const confirmBefore=await precisionRaw();
   await page.evaluate(async()=>{
    const original=window.confirm;
