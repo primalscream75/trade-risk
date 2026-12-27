@@ -595,16 +595,28 @@ async function scenario(engine,name,url,width=390){
   assert.equal(await page.evaluate(()=>localStorage.getItem('trade-risk-portfolio-v1')),beforePaste,'invalid replacement plus new time cannot save old price');
   // A decimal text can be inside the absolute range yet round to a
   // different in-range Number. Reject both paste and manual candidate.
-  const precisionBefore=await page.evaluate(()=>['trade-risk-portfolio-v1','trade-risk-v01','trade-risk-revision:trade-risk-portfolio-v1','trade-risk-revision:trade-risk-v01'].map(k=>localStorage.getItem(k)));
+  const precisionKeys=['trade-risk-portfolio-v1','trade-risk-v01','trade-risk-revision:trade-risk-portfolio-v1','trade-risk-revision:trade-risk-v01'];
+  const precisionRaw=()=>page.evaluate(async keys=>{await GuardedStorage.readConsistent();return keys.map(k=>localStorage.getItem(k));},precisionKeys);
+  const precisionBefore=await precisionRaw();
   await page.locator('#bulkPricePaste').fill('5803,900719925474.0987');
   await page.locator('#bulkPriceFill').click();
   assert.equal(await page.locator('#bulkPriceRows [data-price-id="h1"]').inputValue(),'');
   assert.equal(await page.locator('#bulkPriceTime').inputValue(),'');
+  assert.deepEqual(await precisionRaw(),precisionBefore,'non-roundtripping pasted list rejects all four persisted keys');
   await page.locator('#bulkPriceRows [data-price-id="h1"]').fill('900719925474.0987');
+  // Explicit time input uses the pre-existing settings autosave. Separate
+  // that permitted commit from the rejected price save; no other fields change.
   await page.locator('#bulkPriceTime').fill(bulkTime);
+  const manualPrecisionBefore=await precisionRaw();
+  assert.equal(manualPrecisionBefore[0],precisionBefore[0]);
+  assert.equal(manualPrecisionBefore[2],precisionBefore[2]);
+  const beforeSettings=JSON.parse(precisionBefore[1]||'{}'),afterSettings=JSON.parse(manualPrecisionBefore[1]||'{}');
+  assert.equal(afterSettings.bulkPriceTime,bulkTime);
+  delete beforeSettings.bulkPriceTime;delete afterSettings.bulkPriceTime;
+  assert.deepEqual(afterSettings,beforeSettings,'only explicit time setting may be auto-saved');
   await page.locator('#bulkPriceSave').click();
   assert.match(await page.locator('#bulkPriceInfo').innerText(),/価格/);
-  assert.deepEqual(await page.evaluate(()=>['trade-risk-portfolio-v1','trade-risk-v01','trade-risk-revision:trade-risk-portfolio-v1','trade-risk-revision:trade-risk-v01'].map(k=>localStorage.getItem(k))),precisionBefore,'non-roundtripping price rejects all four persisted keys');
+  assert.deepEqual(await precisionRaw(),manualPrecisionBefore,'non-roundtripping manual price rejection writes none of four keys');
   await page.locator('#bulkPricePaste').fill('5803,5170\n5803,5180');
   await page.locator('#bulkPriceFill').click();
   // Explicit fresh hand input still works after a failed pasted list.

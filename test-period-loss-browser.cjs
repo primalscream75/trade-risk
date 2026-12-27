@@ -38,11 +38,13 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
  const savedSnapshot=Object.values(JSON.parse(saved).periodLossBudget.snapshots)[0];
  A.equal(savedSnapshot.dateJST,observedRaw.slice(0,10));A.equal(savedSnapshot.observedAt,new Date(Date.parse(observedRaw+'+09:00')).toISOString(),'saved UTC instant matches actual UI input exactly');A.equal(savedSnapshot.scope,'through');A.equal(savedSnapshot.loss,12000);
  const beforeLossRaw=await page.evaluate(()=>['trade-risk-portfolio-v1','trade-risk-v01','trade-risk-revision:trade-risk-portfolio-v1','trade-risk-revision:trade-risk-v01'].map(k=>localStorage.getItem(k)));
+ await page.locator('#periodSnapshotForm details > summary').click();
  await page.locator('#periodSnapshotForm [name=themes]').fill('AI:100.000000000000001');
  await page.locator('#periodSnapshotForm button').click();
  await page.waitForFunction(()=>document.querySelector('#periodStatus').textContent.includes('未保存'));
  A.deepEqual(await page.evaluate(()=>['trade-risk-portfolio-v1','trade-risk-v01','trade-risk-revision:trade-risk-portfolio-v1','trade-risk-revision:trade-risk-v01'].map(k=>localStorage.getItem(k))),beforeLossRaw,'non-integer raw theme loss cannot round into stored integer');
  await page.locator('#periodSnapshotForm [name=themes]').fill('');
+ await page.locator('#periodSnapshotForm details > summary').click();
  const b=await context.newPage();await b.goto(url);await b.waitForFunction(()=>!document.querySelector('main').inert);
  await page.evaluate(async()=>{const s=TradeRiskPortfolio.snapshot(),d=Object.values(s.periodLossBudget.snapshots)[0];window.result=await TradeRiskPortfolio.updatePeriod('a',{kind:'snapshot',value:{...d,observedAt:new Date().toISOString(),loss:13000}});});
  A.equal(await page.evaluate(()=>window.result.valid),true);
