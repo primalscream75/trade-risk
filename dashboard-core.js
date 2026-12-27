@@ -194,6 +194,22 @@ const RiskDashboard = (() => {
     const theme=result.themes[0]||null;
     return {result,proximity,market,marketEvidence,sessionOlder,issues,history,periodRows,credit,theme,allRegisteredComplete:result.riskComplete&&snapshot.accounts.length===expectedAccounts,neverLive:true};
   }
+  // The full issue order is authoritative. In the compact two-slot view,
+  // diversify only among equally severe warnings with unique registered accounts.
+  function compactPriority(issues,accounts){
+    const full=Array.isArray(issues)?issues:[],ids=new Map();
+    for(const a of Array.isArray(accounts)?accounts:[])if(DashboardPortfolio.validAccountId(a?.id))ids.set(a.id,(ids.get(a.id)||0)+1);
+    const owner=i=>i&&ids.get(i.accountId)===1?i.accountId:null;
+    const primary=full.slice(0,2),rank=primary[0]?.rank;
+    if(rank!==0&&rank!==1)return {primary,urgent:null};
+    const urgent=full.filter(i=>i.rank===rank),firstOwner=owner(primary[0]);
+    if(primary.length===2&&firstOwner&&primary[1].rank===rank&&owner(primary[1])===firstOwner){
+      const next=urgent.find(i=>owner(i)!==null&&owner(i)!==firstOwner);
+      if(next)primary[1]=next;
+    }
+    const owners=new Set(urgent.map(owner).filter(id=>id!==null));
+    return {primary,urgent:{rank,count:urgent.length,accountCount:owners.size,unassigned:urgent.filter(i=>owner(i)===null).length,hidden:urgent.length-primary.filter(i=>i.rank===rank).length}};
+  }
   // Existing features are composed into a read-only holding/close review.
   // IDs, never display-name text, define each account's warning scope.
   function holdingReview(snapshot,model,selectedId=null){
@@ -214,6 +230,6 @@ const RiskDashboard = (() => {
     return {accounts,unmatched:model.result.unmatched,globalWarnings:model.issues.filter(i=>i.accountId===null&&['unmatched','account-coverage','period-unknown','stop-history-unknown'].includes(i.kind)),historyStatus:history.status,historyReason:history.reason,
       market:model.market,neverLive:true,eventStatus:'unverified'};
   }
-  return {calculate,stopProximity,overview,holdingReview};
+  return {calculate,stopProximity,overview,compactPriority,holdingReview};
 })();
 if(typeof module!=='undefined')module.exports=RiskDashboard;

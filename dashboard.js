@@ -43,7 +43,9 @@
    box.append(el('h3',r.byAccount.length+'口座 / '+r.positionCount+'件'));
    const grid=el('div','','opening-risk-grid');
    for(const [label,n] of [['撤退参考',r.totalRisk],[r.shock+'%逆行参考',r.totalStress]]){const card=el('div');card.append(el('span',label),el('b',fmt(n),!model.allRegisteredComplete?'warn':''));grid.append(card);}box.append(grid);
-   for(const i of model.issues.slice(0,2))box.append(el('p',i.account+'：'+i.shortLabel,'compact-risk-issue '+(i.rank<=1?'warn':'note')));
+   const priority=RiskDashboard.compactPriority(model.issues,r.byAccount);
+   for(const i of priority.primary)box.append(el('p',i.account+'：'+i.shortLabel,'compact-risk-issue '+(i.rank<=1?'warn':'note')));
+   if(priority.urgent){const u=priority.urgent;box.append(el('p','最優先 '+u.count+'件・'+u.accountCount+'口座'+(u.unassigned?'、全体/不明 '+u.unassigned+'件':'')+'（残り'+u.hidden+'件は詳細）','compact-status warn'));}
    if(!model.allRegisteredComplete)box.append(el('p','登録範囲・価格等に未確認あり。','compact-status warn'));
    box.append(el('p','現在価格・実口座・予算判断は未確認。','compact-status warn'));
    if(model.issues.length){

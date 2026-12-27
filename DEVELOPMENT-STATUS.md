@@ -588,3 +588,7 @@ RC38-R2凍結35a7f5c…/CI52096369585から別候補。従来RC26イベントは
 
 ## RC39候補凍結（正式公開なし）
 app a3fe2e66c7b982c3938e9ca33630e49b96aec9c5 / test-only abadee9a0a3644eef8a008f810a443f1ba6575ae。独立R2/R4審査合格。[専用CI52098270968](https://github.com/primalscream75/trade-risk/actions/runs/52098270968) trigger c95fd3e02e2ba00a6f2181f6ca8eebb3e2ebcf9e、verify161092959179/mobile161092958975両success、1回のみ起動。直接ログでChromium/WebKit coverage両、実mobile320/390全4、PWA48資産exact旧公開版→RC39失敗保全/全タブ閉じ/raw保持/offline、2tab/期間/縮小/履歴両engine全PASS、合成画像artifact17971816520。既知警告・他口座・入力・保存4鍵を維持し一時イベント確認を記録、復帰/時計異常/同一登録scope変更失効。本人申告の予定有無は公式会見・実口座全件・現在値・持越し安全を認定しない。実iPhone/SBI同時値/人の60/20/60秒/初見UX未評価、実際のCSV形式と許可・実機端末が残S。main/Pages未変更、実資産/注文/外部送信なし。正式公開の許可なし。
+
+
+## RC40候補（独立レビュー・実画待ち）全口座の同順位優先警告
+RC39凍結保全。独立QA bulk ledger 833d44ae35d2ff9fe420ecaf333a2074df2bf043 は既存RC29 1,000明細の一括集計に加え、異なる4口座/方向/テーマ/時点/期間/縮小/価格 plan のオラクルを新規検証。実390×844 UI qa/rc39-bulk-mobile 90508b2b3a8a50348dd5a91e55722361ea69ab7b で200/500明細54/114警告、全展開と口座隔離・外部0成功。ただし初画面の最優先2枠が同一A低保証金とA撤退突破、他口座の最優先登録突破が一覧展開まで見えなかった。対策として純粋compactPriorityを追加、最初の警告は不変、2番目が同じ口座かつ同じrank0/1で別一意有効口座の同rankがあれば代表を優先、rankの低い警告へ置換禁止。全警告/rank/既存順/数字は変更なし。口座ID不明・重複・全体警告は架空の口座数に加えず、最優先rank件数、口座数、全体/不明数、未表示件数を短文表示。unknown-only/空では最優先件数表示なし。保存・risk decision・既知警告/不明・注文入力を変更しない。全Node35/static214/構文合格、純粋同rank/異rank/不明・重複・最上位全体・低rank/空・入力不変を確認。既存実browserに選択文言・最優先件数と未表示件数・全警告件数のassert追加、旧assert不変。200/500同条件実画/独立レビュー後専用CI一回、実機/正式公開未承認、main/Pages変更なし。

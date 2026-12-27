@@ -897,6 +897,11 @@ async function coverageScenario(engine,name,url){
   assert.match(await page.locator('#openingRiskOverview').innerText(),/撤退突破相当/);
   assert.match(await page.locator('#openingRiskOverview').innerText(),/登録保証金比率/);
   assert.match(await page.locator('#openingRiskOverview').innerText(),/現在価格・実口座・予算判断は未確認/);
+  // RC40: retained highest-severity representatives and exact hidden count.
+  const compact=await page.evaluate(()=>{const m=RiskDashboard.overview(TradeRiskPortfolio.snapshot(),{shock:10,collateralShock:10,threshold:''},Date.now());const c=RiskDashboard.compactPriority(m.issues,m.result.byAccount);return {primary:c.primary.map(i=>i.account+'：'+i.shortLabel),urgent:c.urgent,all:m.issues.length};});
+  assert.deepEqual(await page.locator('#openingRiskOverview .compact-risk-issue').allTextContents(),compact.primary);
+  assert.match(await page.locator('#openingRiskOverview').innerText(),new RegExp('最優先 '+compact.urgent.count+'件・'+compact.urgent.accountCount+'口座.*残り'+compact.urgent.hidden+'件は詳細'));
+  assert.equal(await page.locator('#openingRiskOverview details[data-warning-list] summary').textContent(),'全 '+compact.all+'項目の詳細');
   await page.locator('#openingRiskOverview details[data-warning-list] > summary').click();
   assert.match(await page.locator('#openingRiskOverview').innerText(),/テーマ予算を登録値で超過/);
   assert.match(await page.locator('#openingRiskOverview').innerText(),/登録保証金\/信用建代金の比率が基準以下[\s\S]*実維持率は未判定/);

@@ -358,3 +358,19 @@ assert.equal(R.stopProximity([a],[{...qbase,current:10000,stop:9999}],'.009',now
  const more=S.gap(order,'0.0001');A.equal(Adjust.gapCap(r,1,more),0);A.equal(V.focus(r,null,more,'cash').issues.some(x=>x.title.includes('急落時の仮定損失で予算超過')),true);
  console.log('PASS RC37 R2 independently reproduced raw roundtrip, reduction/standalone cap false-within, exact derived percentage, gap cap/alerts and 12dp observation');
 }
+
+
+// RC40 compact two-slot representatives: same highest rank only, full list
+// unchanged; unassigned or duplicated IDs never become a registered account.
+{
+ const rows=[{rank:0,accountId:'a',label:'A margin'},{rank:0,accountId:'a',label:'A stop'},{rank:0,accountId:'b',label:'B stop'},{rank:0,accountId:'c',label:'C stop'},{rank:1,accountId:'d',label:'D budget'},{rank:1,accountId:null,label:'global'}];
+ const accounts=['a','b','c','d'].map(id=>({id})),before=JSON.stringify(rows),r=R.compactPriority(rows,accounts);
+ assert.deepEqual(r.primary,[rows[0],rows[2]]);assert.deepEqual(r.urgent,{rank:0,count:4,accountCount:3,unassigned:0,hidden:2});assert.equal(JSON.stringify(rows),before);
+ const only=R.compactPriority([rows[0],rows[1],rows[4]],accounts);assert.deepEqual(only.primary,[rows[0],rows[1]],'no lower rank substitution');
+ const global={rank:0,accountId:null,label:'global fatal'};
+ assert.deepEqual(R.compactPriority([global,rows[0],rows[2]],accounts).primary,[global,rows[0]]);
+ const duplicate=R.compactPriority(rows,[...accounts,{id:'b'}]);assert.deepEqual(duplicate.primary,[rows[0],rows[3]]);assert.equal(duplicate.urgent.unassigned,1);assert.equal(duplicate.urgent.accountCount,2);
+ const rank1=R.compactPriority([{...rows[0],rank:1},{...rows[1],rank:1},rows[4]],accounts);assert.equal(rank1.primary[1],rows[4]);assert.equal(rank1.urgent.rank,1);
+ assert.deepEqual(R.compactPriority([{rank:2,accountId:'a'}],accounts),{primary:[{rank:2,accountId:'a'}],urgent:null});assert.deepEqual(R.compactPriority([],accounts),{primary:[],urgent:null});
+ console.log('PASS RC40 compact equal-rank account diversity, severity order, hidden urgent counts, no invented account or mutation');
+}
