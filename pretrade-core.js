@@ -23,10 +23,12 @@ const PretradeCore=(()=>{
   if(hasBudget&&PretradeMoney.decimalTicks(raw)===null)reasons.push('今回の許容損失額は正の数・計算範囲内で入力してください');
   const per=valid?Math.abs(entry-stop):null;
   function cap(cost){if(reasons.length||!hasBudget||!finitePositive(cost))return null;let n=Math.floor(lossBudget/cost/lotSize)*lotSize;if(!Number.isSafeInteger(n)||n<0)return null;if(n*cost>lossBudget)n=Math.max(0,n-lotSize);return n;}
-  const gapRate=numeric(order.gapRate??5),gapValid=valid&&Number.isFinite(gapRate)&&gapRate>=0&&gapRate<=99;
-  const gapPer=gapValid?Math.abs(entry-stop*(1+(direction==='short'?1:-1)*gapRate/100)):null;
-  const gapLoss=gapValid?gapPer*qty:null;
-  return {status:reasons.length?'invalid':'standalone',standalone:true,complete:false,reasons,newRisk,notional,stopRate:valid?per/entry*100:null,lossBudget:hasBudget&&PretradeMoney.decimalTicks(raw)!==null?lossBudget:null,standaloneCap:!reasons.length&&valid&&hasBudget?PretradeMoney.capFromBudget({numerator:PretradeMoney.decimalTicks(raw),denominator:1n},0n,loss.ticks/PretradeMoney.qty(order.qty),order.lotSize??100):null,standaloneGapCap:cap(gapPer),gapLoss:Number.isFinite(gapLoss)?gapLoss:null,newShock:valid&&shock>=0&&shock<=99?notional*shock/100:null,shock,lotSize,warning:'注文単体の参考試算。口座・保有建玉・信用余力・維持率は未判定。費用と実約定は別途確認。'};
+  const gapRate=numeric(order.gapRate??5),gapModel=valid?PretradeMoney.gapDistance(order.entry,order.stop,order.gapRate??5,direction):null;
+  const gapLoss=gapModel?PretradeMoney.ratioDisplay(gapModel.numerator*PretradeMoney.qty(order.qty),gapModel.denominator):null;
+  const budgetTicks=hasBudget?PretradeMoney.decimalTicks(raw):null,soloBudget=budgetTicks===null?null:{numerator:budgetTicks,denominator:1n};
+  const standaloneExceeds=valid&&budgetTicks!==null?loss.ticks>budgetTicks:null;
+  const standaloneGapExceeds=gapModel&&gapLoss!==null&&budgetTicks!==null?PretradeMoney.exceedsRational(soloBudget,0n,gapModel.numerator,gapModel.denominator,PretradeMoney.qty(order.qty)):null;
+  return {status:reasons.length?'invalid':'standalone',standalone:true,complete:false,reasons,newRisk,notional,stopRate:valid?per/entry*100:null,lossBudget:hasBudget&&PretradeMoney.decimalTicks(raw)!==null?lossBudget:null,standaloneCap:!reasons.length&&valid&&hasBudget?PretradeMoney.capFromBudget({numerator:PretradeMoney.decimalTicks(raw),denominator:1n},0n,loss.ticks/PretradeMoney.qty(order.qty),order.lotSize??100):null,standaloneGapCap:!reasons.length&&gapLoss!==null&&gapModel&&soloBudget?PretradeMoney.capRational(soloBudget,0n,gapModel.numerator,gapModel.denominator,order.lotSize??100):null,standaloneExceeds,standaloneGapExceeds,gapLoss,newShock:valid&&shock>=0&&shock<=99?notional*shock/100:null,shock,lotSize,warning:'注文単体の参考試算。口座・保有建玉・信用余力・維持率は未判定。費用と実約定は別途確認。'};
  }
  function assess(accounts,positions,order,now=Date.now()){
   if(!Array.isArray(accounts)||!Array.isArray(positions)||!order)throw Error('口座データが不正です');
@@ -81,13 +83,15 @@ const PretradeCore=(()=>{
   if(precisionBlocked)reasons.push('登録損失の金額精度・計算範囲を確認してください');
   const exceeds=accountBudgetValid&&accountExact.kind==='exceeded';
   const themeExceeds=themeBudgetValid&&themesExact.some(x=>x.kind==='exceeded');
+  const contract=(limit,tag=null)=>{const b=PretradeMoney.budget(a.equity,limit),prior=PretradePortfolio.riskBudgetEvidence(a,evidence.rows,tag);return b&&prior.knownTicks!==null?{n:String(b.numerator),d:String(b.denominator),known:prior.knownTicks}:null;};
+  const exactRisk=validOrder?{normalPer:String(orderLoss.ticks/PretradeMoney.qty(order.qty)),units:String(PretradeMoney.qty(order.qty)),account:contract(a.limit),themes:selectedThemes.map(t=>contract(a.themeLimit,t))}:null;
   const newShock=validOrder&&Number.isFinite(shock)&&shock>=0&&shock<=99?entry*qty*shock/100:null;
   const invalid=reasons.some(x=>/新規注文|銘柄テーマ|売買単位|逆行率/.test(x));
   const complete=reasons.length===0;
   return {status:invalid?'invalid':exceeds||themeExceeds?'exceeded':!complete?'unverified':'within-budget',
    reasons,account:a.name,existingRisk,newRisk:orderRisk,total,budget:accountBudgetValid?budget:null,remaining,
    marketEvidence:evidence.marketEvidence,currentAssessment:'unverified',themeRisk,themeBreakdown,limitingTheme:themeBreakdown[0]?.name||'',themeBudget:themeBudgetValid?themeBudget:null,themeRemaining,themeExceeds,exceeds,
-   accountUpperQty:precisionBlocked?null:accountUpperQty,themeUpperQty:precisionBlocked?null:themeUpperQty,upperQty:precisionBlocked?null:upperQty,precisionBlocked,lotSize,shock,newShock,complete,missing,stale,
+   accountUpperQty:precisionBlocked?null:accountUpperQty,themeUpperQty:precisionBlocked?null:themeUpperQty,upperQty:precisionBlocked?null:upperQty,precisionBlocked,exactRisk,lotSize,shock,newShock,complete,missing,stale,
    warning:'損失予算内でも注文の許可ではありません。価格変動、売買余力、信用維持率、追証、約定価格、費用は別途確認してください。'};
  }
  return {assess};

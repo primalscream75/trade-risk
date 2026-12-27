@@ -17,7 +17,7 @@ const ImportCore=(()=>{
   if(!Number.isSafeInteger(qty)||qty<=0)e.push('株数');
   if(!Number.isFinite(entry)||entry<=0)e.push('建単価');
   if(!Number.isFinite(current)||current<=0)e.push('現在値');
-  if(!e.length&&(ImportMoney.amount(p.entry,p.qty)===null||ImportMoney.amount(p.current,p.qty)===null))e.push('金額の精度・計算範囲');
+  if(!e.length&&(!ImportMoney.storableMoney(p.entry)||!ImportMoney.storableMoney(p.current)||!ImportMoney.storableQty(p.qty)||ImportMoney.amount(p.entry,p.qty)===null||ImportMoney.amount(p.current,p.qty)===null))e.push('金額の精度・計算範囲');
   return e;
  }
  function reconcile(p){let diffs=[];if(p.marketValue!==null&&p.marketValue!==''&&Number.isFinite(Number(p.marketValue))){let calc=Number(p.current)*Number(p.qty);if(Math.abs(calc-Number(p.marketValue))>Math.max(1,calc*.001))diffs.push('評価額≠現在値×株数');}if(p.pnl!==null&&p.pnl!==''&&Number.isFinite(Number(p.pnl))){let calc=(Number(p.current)-Number(p.entry))*Number(p.qty)*(p.kind==='short'?-1:1);if(Math.abs(calc-Number(p.pnl))>Math.max(100,Math.abs(calc)*.02))diffs.push('評価損益と概算が不一致（諸費用等も確認）');}return diffs;}

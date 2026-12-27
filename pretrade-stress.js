@@ -1,15 +1,18 @@
 'use strict';
 /* Independent adverse scenarios, not forecasts or broker calculations. */
 const PretradeStress=(()=>{
+ const money=(typeof module!=='undefined'?require('./risk'):Risk).money;
  const num=v=>v===null||v===undefined||(typeof v==='string'&&!v.trim())?NaN:Number(v);
  function gap(order,rate){
   const e=num(order.entry),s=num(order.stop),q=num(order.qty),r=num(rate);
   if(![e,s,q,r].every(Number.isFinite)||e<=0||s<=0||!Number.isSafeInteger(q)||q<=0||r<0||r>99||!['long','short','cash'].includes(order.direction))return null;
   const short=order.direction==='short';
   if(short?s<=e:s>=e)return null;
-  const fill=s*(1+(short?1:-1)*r/100);
-  const normal=Math.abs(e-s)*q,loss=Math.abs(e-fill)*q;
-  return {fill,normal,loss,extra:loss-normal};
+  const m=money.gapDistance(order.entry,order.stop,rate,order.direction),units=money.qty(order.qty);
+  if(!m||units===null||money.amount(order.entry,order.qty)===null||money.amount(order.stop,order.qty)===null)return null;
+  const fill=money.ratioDisplay(m.fillNumerator,m.denominator),normal=money.ratioDisplay(m.normal*units,1n),loss=money.ratioDisplay(m.numerator*units,m.denominator),extra=money.ratioDisplay((m.numerator-m.normal*m.denominator)*units,m.denominator);
+  if([fill,normal,loss,extra].some(x=>x===null))return null;
+  return {fill,normal,loss,extra,exact:{n:String(m.numerator),d:String(m.denominator)}};
  }
  function ladder(margin){
   if(!margin?.valid)return [];

@@ -77,7 +77,7 @@ const PriceUpdate=(()=>{
   for(const row of rows){
    const p=positions.find(p=>p.id===row.id&&p.account===account);
    const price=Number(row.price);
-   if(!p||seen.has(row.id)||row.price===null||typeof row.price==='boolean'||!Number.isFinite(price)||price<=0||String(row.price).trim()===''||PriceMoney.decimalTicks(row.price)===null)return {valid:false,reason:'対象建玉・価格・重複を確認してください'};
+   if(!p||seen.has(row.id)||row.price===null||typeof row.price==='boolean'||!Number.isFinite(price)||price<=0||String(row.price).trim()===''||!PriceMoney.storableMoney(row.price))return {valid:false,reason:'対象建玉・価格・重複を確認してください'};
    const previous=observedTime(p);
    if(previous!==null&&previous>t)return {valid:false,reason:'登録済み価格より古い時刻です'};
    seen.add(row.id);updates.push({id:p.id,current:price,updatedAt:new Date(now).toISOString(),quoteObservedAt:new Date(t).toISOString(),quoteSource:source});
@@ -92,7 +92,7 @@ const PriceUpdate=(()=>{
   for(const [i,line] of lines.entries()){
    if(i===0&&/^(?:code|銘柄コード)[,\t](?:price|現在値)$/i.test(line.trim()))continue;
    const m=line.normalize('NFKC').trim().match(/^(\d{4}|\d{3}[A-Z])[,\t ]+(\d+(?:\.\d+)?)$/i);
-   if(!m||PriceMoney.decimalTicks(m[2])===null)return {valid:false,reason:(i+1)+'行目：コード,価格 の形式を確認'};
+   if(!m||!PriceMoney.storableMoney(m[2]))return {valid:false,reason:(i+1)+'行目：コード,価格 の形式を確認'};
    const code=m[1].toUpperCase();if(quotes.has(code))return {valid:false,reason:'重複コード '+code};quotes.set(code,Number(m[2]));
   }
   const rows=[],matched=new Set();

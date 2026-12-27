@@ -45,6 +45,6 @@ check(html.includes('min-height:44px'),'mobile touch targets at least 44px');
 check(html.includes('data-tab="portfolio"'),'portfolio remains easy to reach');
 const creditEditSource=fs.readFileSync('portfolio.js','utf8');
 check(creditEditSource.includes("invalidateReconciliation(a.id);a.margin=num(raw")&&creditEditSource.includes("invalidateReconciliation(p.account);state.positions=state.positions.filter"),'historical credit presence captured before margin replacement or deletion');
-check(creditEditSource.indexOf('Portfolio.money.decimalTicks(raw.effective')>=0&&creditEditSource.indexOf('Portfolio.money.decimalTicks(raw.effective')<creditEditSource.indexOf('invalidateReconciliation(a.id);a.margin=num(raw'),'margin raw precision validation precedes historical marker invalidation and commit');
+check(creditEditSource.indexOf('Portfolio.money.storableMoney(raw.effective')>=0&&creditEditSource.indexOf('Portfolio.money.storableMoney(raw.effective')<creditEditSource.indexOf('invalidateReconciliation(a.id);a.margin=num(raw'),'margin raw precision validation precedes historical marker invalidation and commit');
 check(creditEditSource.includes("source:'manual-comparison'};\n  delete a.creditHistoryRequired;"),'only successful explicit comparison removes historical marker');
 console.log('PASS '+total+' release/static integrity checks');

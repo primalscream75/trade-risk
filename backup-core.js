@@ -8,8 +8,8 @@ const BackupCore=(()=>{
  const SETTINGS_KEY='trade-risk-v01';
  const finitePositive=v=>typeof v==='number'&&Number.isFinite(v)&&v>0;
  const saneText=(v,max=100)=>typeof v==='string'&&v.length>0&&v.length<=max;
- // Reject only a raw numeric lexeme which JSON.parse would round into an
- // apparently supported amount. An old unsupported but unchanged value is
+ // Reject a raw numeric lexeme which JSON.parse would change. Even a valid
+ // range value may round into another valid value. An old unchanged value is
  // still restorable under the original checks, and its assessment stays unknown.
  function parseRaw(raw){
   if(typeof raw!=='string'||raw.length>8*1024*1024)throw Error('バックアップ形式・サイズが不正です');
@@ -21,8 +21,8 @@ const BackupCore=(()=>{
    const token=m[0];
    if(prev===':'&&before.startsWith('"')&&/^[-0-9]/.test(token)){
     const key=JSON.parse(before);
-    const convert=quantities.has(key)?money.qty:amounts.has(key)?(v=>money.decimalTicks(v,{signed:true,allowZero:true})):null;
-    if(convert&&convert(token)===null&&convert(Number(token))!==null)throw Error('数値の原文がJSON変換で丸められます。復元を保留し元ファイルをそのまま保全してください');
+    const checked=quantities.has(key)||amounts.has(key);
+    if(checked&&!money.numberPreserves(token))throw Error('数値の原文がJSON変換で丸められます。復元を保留し元ファイルをそのまま保全してください');
    }
    before=prev;prev=token;
   }

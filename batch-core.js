@@ -78,7 +78,7 @@ const BatchCore=(()=>{
     const rest=text.slice(label.name.length).replace(/^\s*[:：]?\s*/,'').trim(),m=rest.match(/^(?<num>[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*(?<unit>円|株|%)?$/);
     if(!m||m.groups.unit&&m.groups.unit!==label.unit){issue(line,'ラベルの値・単位を判別できない');continue;}
     const raw=m.groups.num.replace(/,/g,''),n=Number(raw);
-    const numericOK=['qty','orderQty'].includes(label.field)?(label.field==='orderQty'&&n===0?raw.match(/^[+]?0+(?:\.0+)?$/)!==null:BatchMoney.qty(raw)!==null):BatchMoney.decimalTicks(raw,{signed:true,allowZero:true})!==null;
+    const numericOK=['qty','orderQty'].includes(label.field)?(label.field==='orderQty'&&n===0?raw.match(/^[+]?0+(?:\.0+)?$/)!==null:BatchMoney.storableQty(raw)):BatchMoney.storableMoney(raw,{signed:true,allowZero:true});
     if(!numericOK||!Number.isFinite(n)||label.positive&&n<=0||label.field==='qty'&&!Number.isSafeInteger(n)||label.field==='orderQty'&&(!Number.isSafeInteger(n)||n<0)){issue(line,'ラベルの数値が不正');continue;}
     if(keys.has(label.field))active[label.field]=n;continue;
    }

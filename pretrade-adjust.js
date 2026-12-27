@@ -3,6 +3,10 @@
  * This is NOT an order quantity recommendation or brokerage buying-power check.
  */
 const PretradeAdjust=(()=>{
+ const money=(typeof module!=='undefined'?require('./risk'):Risk).money;
+ const budgets=r=>r.exactRisk?[r.exactRisk.account,...r.exactRisk.themes]:null;
+ const exactFor=(b,n,d,q)=>money.exceedsRational({numerator:BigInt(b.n),denominator:BigInt(b.d)},BigInt(b.known),n,d,BigInt(q));
+ function exactGapOver(r,qty,gap){const b=budgets(r);if(!b||b.some(x=>!x)||!gap?.exact||!Number.isSafeInteger(qty)||qty<0)return null;return b.some(x=>exactFor(x,BigInt(gap.exact.n),BigInt(gap.exact.d),qty));}
  const integer=n=>Number.isSafeInteger(n)&&n>=0;
  function reduce(r,requestedQty){
   const qty=Number(requestedQty);
@@ -20,6 +24,7 @@ const PretradeAdjust=(()=>{
   const qty=Number(requestedQty),lot=r?.lotSize;
   if(!r?.complete||!integer(qty)||qty===0||!integer(lot)||lot===0||qty%lot!==0)return null;
   if(![r.newRisk,r.existingRisk,r.themeRisk,r.budget,r.themeBudget,gap?.loss].every(Number.isFinite)||r.newRisk<=0||gap.loss<r.newRisk||r.existingRisk<0||r.themeRisk<0||r.budget<=0||r.themeBudget<=0)return null;
+  if(r.exactRisk){const b=budgets(r);if(!b||b.some(x=>!x)||!gap?.exact)return null;const caps=b.map(x=>money.capRational({numerator:BigInt(x.n),denominator:BigInt(x.d)},BigInt(x.known),BigInt(gap.exact.n),BigInt(gap.exact.d),lot));return caps.every(x=>x!==null)?Math.min(...caps):null;}
   const per=gap.loss/qty, remaining=Math.max(0,Math.min(r.budget-r.existingRisk,r.themeBudget-r.themeRisk));
   let cap=Math.floor(remaining/per/lot)*lot;
   if(!integer(cap))return null;
@@ -37,10 +42,11 @@ const PretradeAdjust=(()=>{
   return [...new Set(sizes)].filter(q=>q>0&&q<=qty).sort((a,b)=>b-a).map(q=>{
    const loss=per*q,account=(r.existingRisk+loss)/r.budget*100,theme=(r.themeRisk+loss)/r.themeBudget*100;
    const gapLoss=stress===null?null:stress*q;
-   const gapOver=gapLoss!==null&&(r.existingRisk+gapLoss>r.budget||r.themeRisk+gapLoss>r.themeBudget);
-   return {qty:q,loss,account,theme,gapLoss,gapOver,over:account>100||theme>100,current:q===qty};
+   const b=budgets(r),exactOver=b&&!b.some(x=>!x)?b.some(x=>exactFor(x,BigInt(r.exactRisk.normalPer),1n,q)):null;
+   const gapOver=r.exactRisk?exactGapOver(r,q,gap):gapLoss!==null&&(r.existingRisk+gapLoss>r.budget||r.themeRisk+gapLoss>r.themeBudget);
+   return {qty:q,loss,account,theme,gapLoss,gapOver,over:exactOver===null?(r.exactRisk?null:account>100||theme>100):exactOver,current:q===qty};
   });
  }
- return {reduce,scenarios,gapCap};
+ return {reduce,scenarios,gapCap,exactGapOver};
 })();
 if(typeof module!=='undefined')module.exports=PretradeAdjust;

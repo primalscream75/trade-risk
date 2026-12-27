@@ -19,6 +19,23 @@ const MoneyRange=(()=>{
  }
  function decimalTicks(raw,options){return parseScaled(raw,4,options);}
  function qty(raw){return parseScaled(raw,0);}
+ // Canonical decimal lexeme comparison detects Number conversion loss even
+ // when both the original and rounded value independently satisfy the range.
+ function canonical(raw){
+  if(typeof raw!=='string'&&typeof raw!=='number')return null;
+  const text=String(raw).trim();if(!text||text.length>128)return null;
+  const m=text.match(/^([+-]?)(?:(\d+)(?:\.(\d*))?|\.(\d+))(?:[eE]([+-]?\d{1,4}))?$/);if(!m)return null;
+  const frac=m[3]??m[4]??'',exp=Number(m[5]||0);if(!Number.isSafeInteger(exp)||Math.abs(exp)>1000)return null;
+  let digits=((m[2]||'0')+frac).replace(/^0+/,'');
+  if(!digits)return '0';
+  const trailing=digits.match(/0*$/)[0].length;if(trailing)digits=digits.slice(0,-trailing);
+  return (m[1]==='-'?'-':'')+digits+'e'+(exp-frac.length+trailing);
+ }
+ function numberPreserves(raw){
+  const a=canonical(raw),n=Number(raw);return a!==null&&Number.isFinite(n)&&a===canonical(n);
+ }
+ function storableMoney(raw,options){return decimalTicks(raw,options)!==null&&numberPreserves(raw);}
+ function storableQty(raw){return qty(raw)!==null&&numberPreserves(raw);}
  function bounded(n){return typeof n==='bigint'&&n>=-MAX&&n<=MAX;}
  function amount(rawPrice,rawQty){const p=decimalTicks(rawPrice),q=qty(rawQty);if(p===null||q===null)return null;const n=p*q;return bounded(n)?n:null;}
  function loss(rawCurrent,rawStop,rawQty,direction){
@@ -63,23 +80,57 @@ const MoneyRange=(()=>{
   const exceeds=!!b&&sum*b.denominator>b.numerator,displayable=bounded(sum),complete=!!b&&rows.length>0&&unknown===0&&displayable;
   return {kind:exceeds?'exceeded':complete?'reference':'unknown',knownTicks:displayable?sum:null,complete,unknown,displayable};
  }
- function capFromBudget(b,knownTicks,perShareTicks,rawLot){
-  const lot=qty(rawLot);if(!b||!bounded(knownTicks)||knownTicks<0n||!bounded(perShareTicks)||perShareTicks<=0n||lot===null)return null;
+ function capRational(b,knownTicks,perNumerator,perDenominator,rawLot){
+  const lot=qty(rawLot);
+  if(!b||!bounded(knownTicks)||knownTicks<0n||typeof perNumerator!=='bigint'||perNumerator<=0n||typeof perDenominator!=='bigint'||perDenominator<=0n||lot===null)return null;
   const remaining=b.numerator-knownTicks*b.denominator;
   if(remaining<=0n)return 0;
-  const n=remaining/(perShareTicks*b.denominator*lot)*lot;return bounded(n)?Number(n):null;
+  const n=remaining*perDenominator/(perNumerator*b.denominator*lot)*lot;return bounded(n)?Number(n):null;
+ }
+ function capFromBudget(b,knownTicks,perShareTicks,rawLot){return capRational(b,knownTicks,perShareTicks,1n,rawLot);}
+ function percentDistance(rawPrice,rawPercent){
+  const price=decimalTicks(rawPrice),percent=decimalTicks(rawPercent);
+  return price===null||percent===null||percent>SCALE*100n?null:{numerator:price*percent,denominator:PERCENT_DEN};
+ }
+ function gapDistance(rawEntry,rawStop,rawPercent,direction){
+  const e=decimalTicks(rawEntry),s=decimalTicks(rawStop),rate=decimalTicks(rawPercent,{allowZero:true});
+  if(e===null||s===null||rate===null||rate>SCALE*99n||!['cash','long','short'].includes(direction))return null;
+  const sign=direction==='short'?-1n:1n,normal=(e-s)*sign;
+  if(normal<=0n)return null;
+  const fill=s*(PERCENT_DEN-sign*rate),per=(e*PERCENT_DEN-fill)*sign;
+  return {numerator:per,denominator:PERCENT_DEN,fillNumerator:fill,normal};
+ }
+ function withinRatio(n,d){return typeof n==='bigint'&&typeof d==='bigint'&&d>0n&&n>=-MAX*d&&n<=MAX*d;}
+ function ratioDisplay(n,d){return withinRatio(n,d)?Number(n)/Number(d)/Number(SCALE):null;}
+ function exceedsRational(b,known,perN,perD,units){
+  return !!b&&((known*perD+perN*units)*b.denominator>b.numerator*perD);
  }
  function display(ticks){if(!bounded(ticks))return null;const sign=ticks<0n?'-':'',u=ticks<0n?-ticks:ticks,q=u/SCALE,r=String(u%SCALE).padStart(4,'0').replace(/0+$/,'');return sign+q+(r?'.'+r:'');}
- return {SCALE,MAX,decimalTicks,qty,amount,loss,costBasis,atStop,meanForDisplay,budget,assess,capFromBudget,display};
+ return {SCALE,MAX,decimalTicks,qty,numberPreserves,storableMoney,storableQty,amount,loss,costBasis,atStop,meanForDisplay,budget,assess,capFromBudget,capRational,percentDistance,gapDistance,withinRatio,ratioDisplay,exceedsRational,display};
 })();
 
 const Risk={
  money:MoneyRange,
  validate(...v){if(v.some(x=>!Number.isFinite(x)||x<=0))throw Error('正の数値を入力してください');},
- position(a,r,p,s,t,u,d){this.validate(a,r,p,s,t,u);if(r>100||MoneyRange.decimalTicks(a)===null||MoneyRange.decimalTicks(p)===null||s>Number(MoneyRange.MAX)/Number(MoneyRange.SCALE)||MoneyRange.qty(u)===null)throw Error('設定値・金額の精度を確認してください');let sign=d==='sell'?-1:1,dist=(p-s)*sign,reward=(t-p)*sign;if(dist<=0||reward<=0)throw Error('損切り・利確価格の方向を確認してください');let budget=a*r/100,qty=Math.floor(budget/dist/u)*u;if(!Number.isSafeInteger(qty)||[budget,qty*dist,qty*p,qty*reward].some(x=>!Number.isFinite(x)||Math.abs(x)>Number(MoneyRange.MAX)/Number(MoneyRange.SCALE)))throw Error('金額の計算範囲を確認してください');return {budget,qty,loss:qty*dist,value:qty*p,ratio:reward/dist,profit:qty*reward};},
- add(p,q,p2,q2,s,d){this.validate(p,q,p2,q2,s);if(!Number.isInteger(q)||!Number.isInteger(q2))throw Error('株数は整数で入力してください');let total=q+q2,avg=(p*q+p2*q2)/total,loss=(avg-s)*total*(d==='sell'?-1:1);return {total,avg,loss};},
- // Hypothetical add-on comparison: original withdrawal condition is optional.
- // Unknown original condition never becomes the new condition implicitly.
+ position(a,r,p,s,t,u,d,options={}){
+  this.validate(a,r,p,s,t,u);const M=MoneyRange,price=M.decimalTicks(p),equity=M.decimalTicks(a),lot=M.qty(u);
+  if(r>100||price===null||equity===null||lot===null)throw Error('設定値・金額の精度を確認してください');
+  const sign=d==='sell'?-1:1,reward=(t-p)*sign;
+  if(reward<=0||!['sell','buy'].includes(d))throw Error('損切り・利確価格の方向を確認してください');
+  const budgetDirect=options.budgetYen===undefined?null:M.decimalTicks(options.budgetYen),b=options.budgetYen===undefined?M.budget(a,r):budgetDirect!==null&&budgetDirect<=equity?{numerator:budgetDirect,denominator:1n}:null;
+  let distance;
+  if(options.stopPercent!==undefined)distance=M.percentDistance(p,options.stopPercent);
+  else {const stop=M.decimalTicks(s);distance=stop===null?null:{numerator:(price-stop)*BigInt(sign),denominator:1n};}
+  if(!b||!distance||distance.numerator<=0n||(p-s)*sign<=0)throw Error('損失予算・撤退価格の精度を確認してください');
+  const qty=M.capRational(b,0n,distance.numerator,distance.denominator,u),dist=M.ratioDisplay(distance.numerator,distance.denominator),budget=M.ratioDisplay(b.numerator,b.denominator);
+  if(qty===null||dist===null||budget===null)throw Error('リスク上限株数の精度・計算範囲を確認してください');
+  const loss=M.ratioDisplay(distance.numerator*BigInt(qty),distance.denominator),value=M.ratioDisplay(price*BigInt(qty),1n),profit=qty*reward;
+  if(loss===null||value===null||!Number.isFinite(profit)||Math.abs(profit)>Number(M.MAX)/Number(M.SCALE))throw Error('金額の計算範囲を確認してください');
+  const out={budget,qty,loss,value,ratio:reward/dist,profit};
+  if(options.plannedQty!==undefined){const q=M.qty(options.plannedQty);if(q===null||q%lot!==0n||!M.withinRatio(price*q,1n))throw Error('予定株数の精度・計算範囲を確認してください');const l=M.ratioDisplay(distance.numerator*q,distance.denominator);if(l===null)throw Error('予定損失の計算範囲を確認してください');out.plannedLoss=l;out.plannedExceeds=M.exceedsRational(b,0n,distance.numerator,distance.denominator,q);}
+  return out;
+ },
+ add(p,q,p2,q2,s,d){const x=this.addComparison(p,q,p2,q2,s,d);return {total:x.total,avg:x.avg,loss:x.loss};},
  addComparison(p,q,p2,q2,s,d,prior=null){
   if(!['buy','sell'].includes(d))throw Error('売買方向を確認してください');
   const direction=d==='sell'?'short':'long',before=MoneyRange.costBasis([{entry:p,qty:q}]),extra=MoneyRange.costBasis([{entry:p2,qty:q2}]),all=MoneyRange.costBasis([{entry:p,qty:q},{entry:p2,qty:q2}]);

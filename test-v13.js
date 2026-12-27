@@ -326,3 +326,35 @@ assert.equal(R.stopProximity([a],[{...qbase,current:10000,stop:9999}],'.009',now
  assert.equal(B.parseRaw('{"note":"\\"entry\\":100.0000000000000001","entry":100}').entry,100);
  console.log('PASS RC37 exact monetary range, raw lexical gate, four accounts/known exceed/quantity caps, prior aggregate arithmetic, restore raw preservation');
 }
+
+// RC37-R2 independent counterexamples. No real account or actual prices.
+{
+ const A=require('node:assert/strict'),Risk=require('./risk'),M=Risk.money,B=require('./backup-core'),Price=require('./price-update-core'),Batch=require('./batch-core'),I=require('./import-core'),H=require('./holding-reduction-core'),D=require('./dashboard-core'),P=require('./pretrade-core'),S=require('./pretrade-stress'),Adjust=require('./pretrade-adjust'),V=require('./pretrade-view-core');
+ const raw='900719925474.0987';
+ A.equal(M.decimalTicks(raw),9007199254740987n);A.equal(M.decimalTicks(Number(raw)),9007199254740988n);A.equal(M.storableMoney(raw),false);
+ A.equal(M.storableMoney('123.4567'),true);A.equal(M.numberPreserves('1.00000e2'),true);A.equal(M.numberPreserves('100.12345'),true);A.equal(M.numberPreserves('100.0000000000000001'),false);
+ A.throws(()=>B.parseRaw('{"entry":'+raw+'}'),/丸め/);
+ A.throws(()=>B.parseRaw('{"entry":100.123456789000000000001}'),/丸め/);
+ A.equal(B.parseRaw('{"entry":100.12345}').entry,100.12345);
+ A.equal(Price.parseQuotes('5803,'+raw,[{id:'p',account:'a',code:'5803'}],'a').valid,false);
+ A.equal(I.validatePosition({code:'5803',kind:'cash',entry:raw,current:'100',qty:1}).length>0,true);
+ A.equal(Batch.parseExplicitSource('保有証券\n架空\n5803 現物 特定\n保有数量1株\n取得単価 '+raw+'円\n現在値 100円','cash').rows.length,0);
+ const now=Date.parse('2026-12-25T03:00:00Z'),iso=new Date(now).toISOString();
+ const a={id:'a',name:'架空',equity:800000000000.0001,limit:90.0001,themeLimit:90.0001},p={id:'p',account:'a',code:'5803',name:'架空',kind:'cash',entry:720000800001.0001,current:720000800001.0001,stop:1,qty:1,theme:'X',quoteObservedAt:iso,quoteSource:'manual-confirmation',updatedAt:iso};
+ const h=H.assess({accounts:[a],positions:[p],reductions:[],accountId:'a',now,shock:10,holdingsConfirmed:true});
+ A.equal(h.valid,true);A.equal(h.complete,true);A.equal(h.before.budget.status,'hypothetical-exceeded');A.equal(h.after.budget.status,'hypothetical-exceeded');A.equal(h.themes[0].before.status,'hypothetical-exceeded');
+ A.equal(H.assess({accounts:[a],positions:[p],reductions:[{positionId:'p',qty:1}],accountId:'a',now,shock:10,holdingsConfirmed:true}).after.budget.status,'hypothetical-within-as-of');
+ A.equal(Risk.position(a.equity,a.limit,p.entry,1,p.entry+1,1,'buy').qty,0);
+ A.equal(Risk.position(1000000,2,1234.5678,1234.5678*.97,1400,100,'buy',{stopPercent:'3',plannedQty:'100'}).plannedLoss,3703.7034);
+ A.equal(Risk.position(1000000,2,1000,950,1100,100,'buy',{budgetYen:'10000',plannedQty:'300'}).qty,200);
+ A.equal(Risk.position(1000000,2,1000,1050,900,100,'sell',{budgetYen:'10000',plannedQty:'300'}).plannedExceeds,true);
+ const proximity=D.stopProximity([a],[{...p,current:100,stop:'92.999999999999'}],'7',now).rows[0];
+ A.equal(proximity.status,'outside');A.equal(proximity.precisionUnverified,true);
+ const q={...p,id:'q',current:100,entry:100,stop:99.9};
+ const b={...a,equity:40,limit:1,themeLimit:1},order={account:'a',direction:'cash',entry:'100',stop:'99.7',qty:1,lotSize:1,theme:'X',gapRate:0};
+ const r=P.assess([b],[q],order,now),gap=S.gap(order,0);
+ A.equal(r.status,'within-budget');A.equal(Adjust.gapCap(r,1,gap),1);
+ A.equal(Adjust.scenarios(r,1,gap)[0].over,false);A.equal(Adjust.scenarios(r,1,gap)[0].gapOver,false);
+ const more=S.gap(order,'0.0001');A.equal(Adjust.gapCap(r,1,more),0);A.equal(V.focus(r,null,more,'cash').issues.some(x=>x.title.includes('急落時の仮定損失で予算超過')),true);
+ console.log('PASS RC37 R2 independently reproduced raw roundtrip, reduction/standalone cap false-within, exact derived percentage, gap cap/alerts and 12dp observation');
+}

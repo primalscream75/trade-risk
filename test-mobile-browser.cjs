@@ -593,6 +593,20 @@ async function scenario(engine,name,url,width=390){
   await page.locator('#bulkPriceTime').fill(bulkTime);
   await page.locator('#bulkPriceSave').click();
   assert.equal(await page.evaluate(()=>localStorage.getItem('trade-risk-portfolio-v1')),beforePaste,'invalid replacement plus new time cannot save old price');
+  // A decimal text can be inside the absolute range yet round to a
+  // different in-range Number. Reject both paste and manual candidate.
+  const precisionBefore=await page.evaluate(()=>['trade-risk-portfolio-v1','trade-risk-v01','trade-risk-revision:trade-risk-portfolio-v1','trade-risk-revision:trade-risk-v01'].map(k=>localStorage.getItem(k)));
+  await page.locator('#bulkPricePaste').fill('5803,900719925474.0987');
+  await page.locator('#bulkPriceFill').click();
+  assert.equal(await page.locator('#bulkPriceRows [data-price-id="h1"]').inputValue(),'');
+  assert.equal(await page.locator('#bulkPriceTime').inputValue(),'');
+  await page.locator('#bulkPriceRows [data-price-id="h1"]').fill('900719925474.0987');
+  await page.locator('#bulkPriceTime').fill(bulkTime);
+  await page.locator('#bulkPriceSave').click();
+  assert.match(await page.locator('#bulkPriceInfo').innerText(),/価格/);
+  assert.deepEqual(await page.evaluate(()=>['trade-risk-portfolio-v1','trade-risk-v01','trade-risk-revision:trade-risk-portfolio-v1','trade-risk-revision:trade-risk-v01'].map(k=>localStorage.getItem(k))),precisionBefore,'non-roundtripping price rejects all four persisted keys');
+  await page.locator('#bulkPricePaste').fill('5803,5170\n5803,5180');
+  await page.locator('#bulkPriceFill').click();
   // Explicit fresh hand input still works after a failed pasted list.
   await page.locator('#bulkPriceRows [data-price-id="h1"]').fill('5160');
   assert.equal(await page.locator('#bulkPriceTime').inputValue(),'','fresh manual candidate requires its own time');
@@ -657,6 +671,12 @@ async function scenario(engine,name,url,width=390){
   assert.match(await page.locator('#importBlockedRows').innerText(),/後続値は割り当てない/);
   await page.evaluate(()=>document.querySelector('#importSave').onclick());
   assert.deepEqual(await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('trade-risk')).map(k=>[k,localStorage.getItem(k)]))),repeatedBefore,'unknown source boundary does not persist anything');
+  await page.locator('#ocrText').fill('保有証券\n架空\n5803 現物 特定\n保有数量 1株\n取得単価 900719925474.0987円\n現在値 100円');
+  page.once('dialog',d=>d.accept());await page.locator('#importParse').click();
+  assert.equal(await page.locator('#importRows .importrow').count(),0,'non-roundtripping original price holds whole source');
+  assert.equal(await page.locator('#importSave').isDisabled(),true);
+  await page.evaluate(()=>document.querySelector('#importSave').onclick());
+  assert.deepEqual(await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('trade-risk')).map(k=>[k,localStorage.getItem(k)]))),repeatedBefore,'precision source cannot persist any guessed values');
   await page.locator('#ocrText').fill(originalSource+'\n'+originalSource+'\n7011 現物 特定\n保有数量 100株\n取得単価 1,000円\n現在値 1,200円');
   page.once('dialog',d=>d.accept());await page.locator('#importParse').click();
   assert.match(await page.locator('#importCount').innerText(),/認識 3行／重複等で全件保留 2行／1候補/);
@@ -753,6 +773,13 @@ async function scenario(engine,name,url,width=390){
   await page.evaluate(()=>{const b=BackupCore.make({accounts:[{id:'restored',name:'試験口座',equity:1000000,reconciledAt:new Date().toISOString()}],positions:[{id:'r1',account:'restored',kind:'long',entry:1000,current:1100,qty:100,stop:950,updatedAt:new Date().toISOString()}]},null);window.__fixtureBackup=JSON.stringify(b);});
   const backupText=await page.evaluate(()=>window.__fixtureBackup);
   await page.evaluate(()=>{document.querySelector('[data-tab="settings"]').click();});
+  const restorePrecisionBefore=await page.evaluate(()=>['trade-risk-portfolio-v1','trade-risk-v01','trade-risk-revision:trade-risk-portfolio-v1','trade-risk-revision:trade-risk-v01'].map(k=>localStorage.getItem(k)));
+  const precisionBackup=backupText.replace('"entry":1000','"entry":900719925474.0987');
+  assert.notEqual(precisionBackup,backupText);
+  await page.locator('#backupFile').setInputFiles({name:'non-roundtripping-synthetic.json',mimeType:'application/json',buffer:Buffer.from(precisionBackup)});
+  await page.locator('#backupImport').click();
+  await page.waitForFunction(()=>document.querySelector('#backupStatus').textContent.includes('丸め'));
+  assert.deepEqual(await page.evaluate(()=>['trade-risk-portfolio-v1','trade-risk-v01','trade-risk-revision:trade-risk-portfolio-v1','trade-risk-revision:trade-risk-v01'].map(k=>localStorage.getItem(k))),restorePrecisionBefore,'backup refusal before confirm retains all persisted keys');
   await page.locator('#backupFile').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(backupText)});
   page.once('dialog',async d=>d.accept());
   // The handlers write storage before reloading; inspect only the new document.

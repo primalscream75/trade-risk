@@ -21,11 +21,12 @@
   metric(box,'登録明細 / 到達・突破相当（登録値）',c.registered+'件 / '+c.reached+'件',c.reached>0);
   metric(box,'接近（指定幅内・登録値）',result.configured?c.near+'件':'距離未設定・不正のため未判定',result.configured&&c.near>0);
   metric(box,'価格・撤退条件未確認',c.unknown+'件',c.unknown>0);
+  const precision=result.rows.filter(r=>r.precisionUnverified&&r.status!=='unknown').length;if(precision)note(box,'価格の金額精度が未確認の登録明細 '+precision+'件。方向・距離だけの登録値参考で、予算計算・現在性は未確認です。',true);
   if(result.configured)note(box,'指定幅外（登録時点） '+c.outside+'件。安全・現在の状況を意味しません。');
   for(const row of result.rows.filter(r=>['reached','near','unknown'].includes(r.status))){
    const item=el('div','','result');const label=row.status==='reached'?'到達・突破相当（登録値）':row.status==='near'?'接近（登録値）':'未判定：'+row.reason;
    item.append(el('h4',row.account+' / '+row.name+' / '+({cash:'現物',long:'信用買い',short:'信用売り'}[row.kind]||'区分不明')+(row.lotKey?' / '+row.lotKey:'')));
-   note(item,label+(row.status==='unknown'&&row.registeredReached?'。時点未確認の登録値では到達・突破相当':''));
+   note(item,label+(row.status==='unknown'&&row.registeredReached?'。時点未確認の登録値では到達・突破相当':'')+(row.precisionUnverified?'。金額精度未確認・方向/距離だけの参考':''));
    note(item,'登録価格 '+(row.current===null?'不明':String(row.current)+'円')+' ／ 撤退価格 '+(row.stop===null?'未設定・不正':String(row.stop)+'円'));
    if(row.status==='near')note(item,'不利方向に残り '+pct(row.distance));
    note(item,'価格時点：'+(row.observed===null?'未確認':new Date(row.observed).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'})+' JST'));

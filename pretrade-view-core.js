@@ -46,6 +46,14 @@ const PretradeView=(()=>{
   const theme=comparison(r.themeRisk,r.newRisk,r.themeBudget,r.complete);
   const gapAccount=g&&Number.isFinite(r.existingRisk)?gauge(r.existingRisk+g.loss,r.budget,r.complete):null;
   const gapTheme=g&&Number.isFinite(r.themeRisk)?gauge(r.themeRisk+g.loss,r.themeBudget,r.complete):null;
+  if(r.exactRisk){
+   const x=r.exactRisk,u=BigInt(x.units),over=(b,n,d)=>AdditionMoney.exceedsRational({numerator:BigInt(b.n),denominator:BigInt(b.d)},BigInt(b.known),n,d,u);
+   const mark=(g,v)=>{if(!g)return;if(v===null){g.kind='unknown';return;}if(v)g.kind='danger';else if(g.kind==='danger')g.kind='caution';};
+   mark(account,r.exceeds);mark(theme,r.themeExceeds);
+   const gapN=g?.exact?BigInt(g.exact.n):null,gapD=g?.exact?BigInt(g.exact.d):null;
+   mark(gapAccount,gapN!==null&&x.account?over(x.account,gapN,gapD):null);
+   mark(gapTheme,gapN!==null&&x.themes.every(t=>t)?x.themes.some(t=>over(t,gapN,gapD)):null);
+  }
   const issues=[];
   if(direction!=='cash'&&m?.valid&&m.belowThreshold)issues.push({kind:'danger',title:'信用維持率の仮定値が基準以下',next:'SBIの保証金・追証状況を確認'});
   if(r.exceeds||r.themeExceeds||account.kind==='danger'||theme.kind==='danger')issues.push({kind:'danger',title:'損失予算超過：'+[r.exceeds||account.kind==='danger'?'口座':null,r.themeExceeds||theme.kind==='danger'?'テーマ':null].filter(Boolean).join('・'),next:'株数・既存建玉を見直す'});

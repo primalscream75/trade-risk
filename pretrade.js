@@ -161,10 +161,10 @@
    delete focus.dataset.kind;
    const valid=Number.isFinite(result.newRisk)&&result.status!=='invalid';
    if(valid&&result.standalone){
-    const over=result.lossBudget!==null&&(result.newRisk>result.lossBudget||(result.gapLoss!==null&&result.gapLoss>result.lossBudget));
+    const over=result.lossBudget!==null&&(result.standaloneExceeds===true||result.standaloneGapExceeds===true);
     focus.dataset.kind=over?'danger':result.gapLoss===null?'unknown':'neutral';
     const h=document.createElement('h3');h.textContent='注文単体の参考試算';focus.append(h);
-    if(over){const p=document.createElement('p');p.className='attention';p.textContent=result.newRisk>result.lossBudget?'通常撤退でも許容損失額を超過':'急落仮定では許容損失額を超過';focus.append(p);}
+    if(over){const p=document.createElement('p');p.className='attention';p.textContent=result.standaloneExceeds===true?'通常撤退でも許容損失額を超過':'急落仮定では許容損失額を超過';focus.append(p);}
     row(focus,'予定建代金',money(result.notional));
     row(focus,'今回の撤退損失',money(result.newRisk));
     row(focus,'建値からの撤退幅',result.stopRate.toFixed(2)+'%');
@@ -172,8 +172,8 @@
     row(focus,result.shock+'%逆行時の損失',money(result.newShock));
     if(result.lossBudget!==null){
      row(focus,'今回の許容損失額',money(result.lossBudget));
-     row(focus,'通常撤退での予算判定',result.newRisk>result.lossBudget?'超過':'入力予算内',result.newRisk>result.lossBudget);
-     row(focus,'急落仮定での予算判定',result.gapLoss===null?'未判定':result.gapLoss>result.lossBudget?'超過':'入力予算内',result.gapLoss!==null&&result.gapLoss>result.lossBudget);
+     row(focus,'通常撤退での予算判定',result.standaloneExceeds===null?'未判定':result.standaloneExceeds?'超過':'入力予算内',result.standaloneExceeds===true);
+     row(focus,'急落仮定での予算判定',result.standaloneGapExceeds===null?'未判定':result.standaloneGapExceeds?'超過':'入力予算内',result.standaloneGapExceeds===true);
      for(const [label,cap] of [['通常撤退の上限株数',result.standaloneCap],['急落仮定の上限株数',result.standaloneGapCap]]){
       row(focus,label,Number.isSafeInteger(cap)?cap.toLocaleString('ja-JP')+'株':'未判定',cap!==null&&cap<Number(data.qty));
       if(Number.isSafeInteger(cap)&&cap>0&&cap<Number(data.qty)){const b=document.createElement('button');b.type='button';b.textContent=label+' '+cap.toLocaleString('ja-JP')+'株で再計算';b.onclick=()=>{form.elements.namedItem('qty').value=String(cap);calculate();};focus.append(b);}

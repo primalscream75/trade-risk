@@ -81,17 +81,19 @@ const RiskDashboard = (() => {
   // the user's inclusive boundary. Numbers have already passed finite/positive
   // validation. Exponents also handle canonical scientific notation.
   function decimalInteger(value){
-    const [mantissa,exponent='0']=String(value).split('e');
-    const [whole,fraction='']=mantissa.split('.');
-    return {coefficient:BigInt(whole+fraction),power:Number(exponent)-fraction.length};
+    const text=String(value).trim(),m=text.match(/^([+]?)(?:(\d+)(?:\.(\d*))?|\.(\d+))(?:[eE]([+-]?\d{1,3}))?$/);
+    if(!m||text.length>64)return null;
+    const fraction=m[3]??m[4]??'',power=Number(m[5]||0)-fraction.length,coefficient=BigInt((m[2]||'0')+fraction);
+    if(Math.abs(power)>400)return null;return {coefficient,power};
   }
-  function withinStopDistance(current,stop,direction,threshold){
-    const c=decimalInteger(current),s=decimalInteger(stop),t=decimalInteger(threshold);
-    const power=Math.min(c.power,s.power);
-    const cid=c.coefficient*10n**BigInt(c.power-power);
-    const sid=s.coefficient*10n**BigInt(s.power-power);
-    const left=(cid-sid)*BigInt(direction)*100n,right=cid*t.coefficient;
-    return t.power>=0?left<=right*10n**BigInt(t.power):left*10n**BigInt(-t.power)<=right;
+  function stopDistanceEvidence(current,stop,direction,threshold){
+    const c=decimalInteger(current),s=decimalInteger(stop),t=threshold===null?null:decimalInteger(threshold);
+    if(!c||!s||c.coefficient<=0n||s.coefficient<=0n||direction===null)return null;
+    const power=Math.min(c.power,s.power),cid=c.coefficient*10n**BigInt(c.power-power),sid=s.coefficient*10n**BigInt(s.power-power);
+    const delta=(cid-sid)*BigInt(direction);
+    let near=null;
+    if(t){const left=delta*100n,right=cid*t.coefficient;near=t.power>=0?left<=right*10n**BigInt(t.power):left*10n**BigInt(-t.power)<=right;}
+    return {reached:delta<=0n,near};
   }
   // Observation-only proximity. A numeric result never asserts current safety;
   // the user chooses the distance and the quote must have explicit provenance.
@@ -112,13 +114,14 @@ const RiskDashboard = (() => {
       const observed=DashboardQuote.observedTime(p),fresh=DashboardQuote.fresh(p,now);
       const delta=current!==null&&stop!==null&&direction!==null?(current-stop)*direction:null;
       const distance=delta===null?null:delta/current*100;
-      const registeredReached=distance!==null&&Number.isFinite(distance)&&distance<=0;
-      const row={id:p.id,accountId:a.id,account:String(a.name||'無名口座'),name:String(p.name||p.code||'名称不明'),kind:p.kind,lotKey:String(p.lotKey||''),current,stop,observed,fresh,distance,registeredReached,status:'unknown',reason:''};
-      if(distance===null||!Number.isFinite(distance)){row.reason=stop===null?'撤退価格が未設定または不正':'価格・売買区分が不正';}
+      const exact=stopDistanceEvidence(p.current,p.stop,direction,configured?input:null);
+      const registeredReached=exact?.reached===true,precisionUnverified=!DashboardMoney.storableMoney(p.current)||!DashboardMoney.storableMoney(p.stop);
+      const row={id:p.id,accountId:a.id,account:String(a.name||'無名口座'),name:String(p.name||p.code||'名称不明'),kind:p.kind,lotKey:String(p.lotKey||''),current,stop,observed,fresh,distance,registeredReached,precisionUnverified,status:'unknown',reason:''};
+      if(exact===null||distance===null||!Number.isFinite(distance)){row.reason=stop===null?'撤退価格が未設定または不正':'価格・売買区分が不正';}
       else if(!fresh){row.reason=observed===null?'実際の価格時点が未確認':observed>now?'価格時点が未来':'価格時点が24時間以上前';}
       else if(registeredReached){row.status='reached';}
       else if(!configured){row.status='unconfigured';}
-      else{row.status=withinStopDistance(current,stop,direction,threshold)?'near':'outside';}
+      else{row.status=exact.near===true?'near':exact.near===false?'outside':'unknown';}
       counts[row.status]++;rows.push(row);
     }
     const severity={reached:0,unknown:1,near:2,outside:3,unconfigured:4};
