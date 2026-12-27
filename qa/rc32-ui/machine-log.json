@@ -1,0 +1,44 @@
+[
+  {
+    "width": 320,
+    "times": [
+      {
+        "action": "parse",
+        "ms": 36
+      },
+      {
+        "action": "save",
+        "ms": 62
+      }
+    ],
+    "errors": [],
+    "external": [],
+    "oldRejectedNoWrites": true,
+    "selectedSettingsOnly": true,
+    "domAndConfirmRejectedNoWrites": true,
+    "successfulTargetOnly": true,
+    "oldStopThemePreserved": true,
+    "priceObservationUnknown": true
+  },
+  {
+    "width": 390,
+    "times": [
+      {
+        "action": "parse",
+        "ms": 40
+      },
+      {
+        "action": "save",
+        "ms": 58
+      }
+    ],
+    "errors": [],
+    "external": [],
+    "oldRejectedNoWrites": true,
+    "selectedSettingsOnly": true,
+    "domAndConfirmRejectedNoWrites": true,
+    "successfulTargetOnly": true,
+    "oldStopThemePreserved": true,
+    "priceObservationUnknown": true
+  }
+]
