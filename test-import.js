@@ -63,6 +63,7 @@ console.log('ImportCore: 9 assertions PASS');
  }
  get('ocrText').value='現物保有\n'+cashPart+'\n'+cashPart+'\n7011 現物 特定\n保有数量 300株\n取得単価 2,000円\n現在値 2,100円';get('importParse').onclick();
  assert.match(get('importCount').textContent,/認識 3行／重複等で全件保留 2行／1候補/);
+ assert.equal(get('importGuardBanner').hidden,false);assert.equal(get('importRows').querySelectorAll().filter(x=>x.tag==='input'||x.tag==='select').length,0,'unresolved source independent candidate read-only');
  assert.equal(get('importRows').children.length,1);
  const exclude=get('importRows').querySelectorAll().find(e=>String(e.textContent).startsWith('候補を除外'));
  confirmHook=()=>false;exclude.onclick();assert.equal(get('importRows').children.length,1);

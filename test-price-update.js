@@ -44,13 +44,27 @@ console.log('PASS partial quote coverage and unchanged omitted observations');
  const element=(value='')=>({value,textContent:'',listeners:{},addEventListener(k,f){this.listeners[k]=f;},input(value){this.value=value;this.listeners.input?.();}});
  const row=element();row.dataset={priceId:'p1'};
  const fields=Object.fromEntries(['bulkPriceAccount','bulkPriceRows','bulkPriceTime','bulkPriceInfo','bulkPricePaste','bulkPriceRequest','bulkPriceFill','bulkPriceSave'].map(id=>[id,element()]));
- fields.bulkPriceAccount.value='a';fields.bulkPriceRows.querySelectorAll=()=>[row];
- const state={positions:[{id:'p1',account:'a',code:'1000',current:120,quoteObservedAt:'2026-11-28T08:00:00.000Z',quoteSource:'manual-confirmation'}]};
- let saves=0,confirmations=0;
+ fields.bulkPriceAccount.value='a';fields.bulkPriceRows.querySelectorAll=()=>[row];fields.bulkPriceRows.replaceChildren=()=>{row.value='';};fields.bulkPriceRows.append=()=>{};
+ const state={positions:[{id:'p1',account:'a',code:'1000',current:120,quoteObservedAt:'2026-11-28T08:00:00.000Z',quoteSource:'manual-confirmation'},{id:'p2',account:'b',code:'2000',current:210,qty:100,name:'合成B'}]};
+ let saves=0,confirmations=0,copied=null,clipboardReject=false,deferClipboard=false,resolveClip,rejectClip;
  vm.runInNewContext(src.slice(start,end),{
-  get:k=>fields[k],state,PriceUpdate:{...P,plan:(positions,account,rows,observedAt)=>P.plan(positions,account,rows,observedAt,now)},
-  Date,Number,Map,readyToSave:()=>true,confirm:()=>{confirmations++;return true;},invalidateReconciliation:()=>{},save:async()=>{saves++;return true;},render:()=>{}
+  get:k=>fields[k],state,el:()=>({append(){}}),document:{createElement:()=>({dataset:{}})},money:n=>String(n),PriceUpdate:{...P,plan:(positions,account,rows,observedAt)=>P.plan(positions,account,rows,observedAt,now)},
+  Date,Number,Map,navigator:{clipboard:{writeText:text=>{if(deferClipboard)return new Promise((resolve,reject)=>{resolveClip=()=>{copied=text;resolve();};rejectClip=reject;});if(clipboardReject)return Promise.reject(Error('clipboard blocked'));copied=text;return Promise.resolve();}}},readyToSave:()=>true,confirm:()=>{confirmations++;return true;},invalidateReconciliation:()=>{},save:async()=>{saves++;return true;},render:()=>{}
  });
+ await fields.bulkPriceRequest.onclick();A.match(copied,/リスク管理アプリへの価格データ取込利用を取得元が明示許可/);A.match(copied,/TradingView由来のデータは本アプリへ流用しない/);A.match(copied,/許可\/時点\/価格\/遅延が未確認/);A.equal(copied.split('\n').at(-1),'1000');A.equal(saves,0);
+ clipboardReject=true;await fields.bulkPriceRequest.onclick();A.match(fields.bulkPricePaste.value,/TradingView由来のデータは本アプリへ流用しない/);A.equal(fields.bulkPriceTime.value,'');A.equal(saves,0);
+ // Clipboard may settle after a new account or candidate has been selected.
+ // Never paste a prior account's request into the new account's draft.
+ deferClipboard=true;let pending=fields.bulkPriceRequest.onclick();A.equal(fields.bulkPriceRequest.disabled,true);const firstReject=rejectClip;await fields.bulkPriceRequest.onclick();A.equal(rejectClip,firstReject,'no parallel clipboard writes');
+ fields.bulkPriceAccount.value='b';fields.bulkPriceAccount.onchange();fields.bulkPricePaste.input('2000,215');row.value='215';fields.bulkPriceRows.listeners.input();fields.bulkPriceTime.input(t);
+ rejectClip(Error('late failure'));await pending;A.equal(fields.bulkPriceRequest.disabled,false);
+ A.equal(fields.bulkPricePaste.value,'2000,215');A.equal(row.value,'215');A.equal(fields.bulkPriceTime.value,t);A.match(fields.bulkPriceInfo.textContent,/再操作/);A.equal(saves,0);
+ fields.bulkPriceAccount.value='a';fields.bulkPriceAccount.onchange();pending=fields.bulkPriceRequest.onclick();
+ fields.bulkPricePaste.input('1000,132');row.value='132';fields.bulkPriceRows.listeners.input();fields.bulkPriceTime.input(t);rejectClip(Error('late same-account failure'));await pending;
+ A.equal(fields.bulkPricePaste.value,'1000,132');A.equal(row.value,'132');A.equal(fields.bulkPriceTime.value,t);A.equal(saves,0);
+ pending=fields.bulkPriceRequest.onclick();fields.bulkPriceAccount.value='b';fields.bulkPriceAccount.onchange();fields.bulkPriceAccount.value='a';fields.bulkPriceAccount.onchange();resolveClip();await pending;
+ A.match(fields.bulkPriceInfo.textContent,/旧口座の取得依頼を使用せず/);A.equal(fields.bulkPricePaste.value,'');A.equal(saves,0);deferClipboard=false;
+
  const paste=value=>fields.bulkPricePaste.input(value);
  const fill=()=>fields.bulkPriceFill.onclick();
  const save=()=>fields.bulkPriceSave.onclick();

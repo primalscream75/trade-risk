@@ -640,6 +640,9 @@ async function scenario(engine,name,url,width=390){
   assert.match(await page.locator('#importCount').innerText(),/認識 3行／重複等で全件保留 2行／1候補/);
   assert.match(await page.locator('#importRows').innerText(),/7011[\s\S]*認識順 3 \/ 3行（明細IDではありません）/);
   assert.equal(await page.locator('#importSave').isDisabled(),true,'independent third row also held until the entire source is resolved');
+  assert.match(await page.locator('#importGuardBanner').innerText(),/保存できません／資料全体を確認/);
+  assert.equal(await page.locator('#importRows input,#importRows select').count(),0,'all-held source shows independent candidate as read-only');
+
   await page.evaluate(()=>document.querySelector('#importSave').onclick());
   assert.match(await page.locator('#importInfo').innerText(),/独立候補を含め全候補を保存しません/);
   assert.equal(await page.locator('#importAddRow').isDisabled(),true);
