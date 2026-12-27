@@ -978,6 +978,10 @@ async function coverageScenario(engine,name,url){
   await page.locator('#dashboardScope').selectOption('c');
   assert.equal(await eventSelect().inputValue(),'unknown','resume invalidates other account observation too');
   await page.locator('#dashboardScope').selectOption('a');
+  // The explicit C→A filter round-trip has its own settings commit.
+  // Capture the completed switch before testing clock invalidation.
+  const clockBefore=await eventRaw();
+  assert.deepEqual(clockBefore.slice(0,3),resumedBefore.slice(0,3),'scope round-trip preserves portfolio raw/revision and all settings values');
   // Clock rollback inside same JST/session must revoke before user action.
   await eventSelect().selectOption('scheduled');
   const observedClock=await page.evaluate(()=>Date.now());
@@ -987,7 +991,7 @@ async function coverageScenario(engine,name,url){
   await page.clock.setSystemTime(observedClock+1000);
   await page.clock.fastForward(61000);
   assert.equal(await eventSelect().inputValue(),'unknown','clock restoration cannot resurrect revoked observation');
-  assert.deepEqual(await eventRaw(),resumedBefore,'clock rollback and resume are read-only');
+  assert.deepEqual(await eventRaw(),clockBefore,'clock rollback and resume are read-only');
 
   await page.locator('#holdingReviewContents').getByRole('button',{name:'保有縮小を試算',exact:true}).click();
   assert.equal(await page.locator('#stressAccount').inputValue(),'a');
