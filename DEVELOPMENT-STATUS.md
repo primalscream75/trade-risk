@@ -434,3 +434,7 @@ RC30コード338bb78c5d5dfdae769dd699fbf6bd7420ed553c development/rc30-market-co
 - [最終配置の再実画](https://github.com/primalscream75/trade-risk/blob/d2745bb95f502e94fd24de45c0c6ea49c5df1b9c/qa/rc31-ui/RC31-UI-REVIEW.md) 320/390×844、全5操作各1タップ27〜59ms機械、全draft/永続値保持。独立画像：3導線初画面内に改善、限定支持。縦3ボタンで次警告が見えにくい/説明長めは次期UI実機確認。実人時間未評価。
 - CI52083543482 trigger9c0ce9dde6a19a08e29201e74e5c5a5498e8f3a1：verify161045632954成功、mobile161045633273ではChromium/WebKit320/390実操作全合格、PWA offline assertion『legacy quote provenance is unknown offline』FAIL、後続2タブ/期間/縮小/履歴はskip。新銘柄識別未確認が先頭警告となり旧価格時点警告がprimaryから見えなくなった根因。テスト弱めず。
 - R3 6dcb040b22e11ab6acd6b7b1aee26ad83c8f07e0：価格時点未確認件数をprimaryに独立短文表示し全理由詳細・識別警告保持。PWA旧assert保持＋識別未確認visible assert追加、全Node合格。独立再確認/専用CI待ち、R2/R3を正式凍結しない。公開main/Pages未変更。
+
+
+### RC31-R3 基準凍結（候補、正式公開不可）
+コード6dcb040b22e11ab6acd6b7b1aee26ad83c8f07e0、独立コード審査合格（旧assert維持＋両警告、数値gate不変）。[無料専用CI52084012317](https://github.com/primalscream75/trade-risk/actions/runs/52084012317) trigger d13fb2e61b43206f60d5cf716b35fdd8439c6505、verify161047150970／mobile161047150654両成功。直接ログ：静的212、登録保有証跡/価格時点/信用履歴/期間/縮小/混在ほか全Node、実Chromium/WebKit320/390＋全口座優先・自動期限、PWA48 exact資産旧→候補・失敗保持・旧全タブ閉・永続保存保持・offline（旧価格時点assert＋新識別未確認）、両engine実2タブ/復元/競合/rollback/backup無lock、期間、縮小2幅、撤退履歴/保存/拒否全合格。R2で検出したPWA警告欠落をテスト弱体化せず改善し再通過。実機、SBI、実保有全件性、現在価格、実人20/60/60秒、画像OCR未評価。公開main/Pages変更なし。次RC32元資料/口座/候補のstale誤登録を封じ、候補確認と重複/不正値安全性を改善、独立審査後専用CI。
