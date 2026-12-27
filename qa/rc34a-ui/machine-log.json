@@ -1,0 +1,44 @@
+[
+  {
+    "width": 320,
+    "parseMachineMs": [
+      41,
+      47,
+      121,
+      31,
+      34,
+      43,
+      34
+    ],
+    "manualNonemptyBlocked": true,
+    "entireDuplicateMixedSourceNoWrites": true,
+    "unknownBoundaryNoAssignment": true,
+    "typeMismatchNoWrites": true,
+    "oldCandidateStale": true,
+    "normalTargetOnlySaved": true,
+    "fourKeyExactOnRejection": true,
+    "errors": [],
+    "external": []
+  },
+  {
+    "width": 390,
+    "parseMachineMs": [
+      45,
+      47,
+      43,
+      27,
+      41,
+      38,
+      41
+    ],
+    "manualNonemptyBlocked": true,
+    "entireDuplicateMixedSourceNoWrites": true,
+    "unknownBoundaryNoAssignment": true,
+    "typeMismatchNoWrites": true,
+    "oldCandidateStale": true,
+    "normalTargetOnlySaved": true,
+    "fourKeyExactOnRejection": true,
+    "errors": [],
+    "external": []
+  }
+]
