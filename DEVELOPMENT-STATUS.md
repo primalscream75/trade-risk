@@ -551,3 +551,8 @@ R2 9e6a7824…独立前3P1解消確認、新P1はbackup rawの金融キー限定
 
 ### RC37-R3実ローカルブラウザ事前検証（本体不変、正式候補未凍結）
 独立R3 428669d7…合格候補（全numeric lexeme/真のraw丸め以外保全、実Pretradeから4枠厳密超過、矛盾証跡/他口座、10blob一致、backup/period/v13 PASS）。ローカルChromeのみ、最初の追加browser fixture 2点を原因確認：期間内テーマtextareaが折畳みで非表示のためlocator timeout、価格時刻inputが既存の設定autosaveを起こし設定revisionのみ変化するのに拒否との混在比較をしたためassert failure。前者はUIのsummaryを開閉（旧状態に復元）、後者は既存の明示時刻保存に限った設定raw/保有raw・revision不変確認と、候補拒否の前後4鍵exactへ分離。貼付拒否も4鍵exact維持。旧assert削除なし、本体全blob不変。実Chrome period390全成功、opening priority及びmobile320/390全シナリオ成功（原文価格/資料・backup拒否、4鍵保全、旧正常save/復元/他口座、期間テーマ限度/損失、不明/警告/競合/rollback）。WebKit/PWA/2タブ全専用CI未起動。実iPhone、SBI、実人操作未確認。公開不変。
+
+## RC37-R3候補凍結（公開なし）
+独立 app 428669d7acea7eeae4d415540f02a99118f1f2cb、テストfixture dc00587184bbad4fef03f9da66640b05120daca1、本体不変。独立精度再審査全3P1+期間raw/4枠合算合格、ローカル実Chrome3 mobile+period390合格。[専用CI52094955855](https://github.com/primalscream75/trade-risk/actions/runs/52094955855) trigger b00b091276c45da405eebdb2d649f58762ea6f62、verify161082284904/mobile161082285252両success。一度起動、旧30分設定/全assert維持。直接ログ：Node/静的213、RC37/R2/R3独立例・raw & exact4期・範囲外、Chromium/WebKit opening/320/390全4 mobile（原文貼付・手動価格・期間フォーム・backup拒否4鍵）、旧版→RC37 48資産exactキャッシュ・失敗保全・offline、真2タブ両engine/復元/全消去/rollback/export/no-lock、期間・縮小・履歴両engine合格、artifact17970870540。候補凍結。現在価格の安全認定なし、実iPhone/SBI・人60/20/60秒未評価、正式2.0/公開なし。main74e835d33129230a714ee59e4a78895e9c2036d9直接確認。
+### 次期価格入力負荷・保存の独立改善案
+RC38案：RC35取込元許可とコード限定、RC15候補無効化は維持。価格一括の旧confirm中にDOM対象口座のみ変更→実A価格保存・invalidateReconciliation(bulkAccount.value)でB失効する合成VM再現。確認前後の口座/価格/時点/全state/revisionと対象明細ID一意を照合、保存中ロック、失敗時同じdraft保全。日時入力は候補専用で汎用設定保存から除外し、旧キーは復帰させず次正常設定保存で除外。価格時点は取得操作時間と区別、現地時刻入力/JST確認表示、時点を自動で作らない。RC38別draft、独立審査・実機未確認、未許可TV/API/CSV実形式/OCR停止を維持。
