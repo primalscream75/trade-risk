@@ -50,6 +50,23 @@
   summary.textContent=other?'別区分・逆方向あり（非合算）':'追加判断の注意';details.append(summary);details.open=!!wasOpen;
   if(other)note('同銘柄の別区分・逆方向の登録もあります（合算・相殺しません）。','note',details);
   note('平均建値が変わるだけでは判断できません。登録建値と予定発注条件の参考比較です。','note',details);
+  if(a.kind==='registered-addition'){
+   const c=a.comparison;
+   note('同じ予定撤退価格での仮定比較（登録建値からの損益）','note warn',details);
+   if(c){
+    const price=c.plannedStop.toLocaleString('ja-JP',{maximumFractionDigits:4})+'円';
+    note('予定撤退価格 '+price+' を既存株にも適用した仮定。既存撤退条件を変更する操作ではありません。','note',details);
+    note('既存株の撤退時損益 '+money(-c.sameStopBefore)+' ／ 追加株の撤退時損益 '+money(-c.addition),'note',details);
+    note('予定追加後 '+c.total.toLocaleString('ja-JP')+'株の撤退時損益 '+money(-c.loss),'note',details);
+    if(c.priorKnown){
+     note('旧登録撤退価格 '+c.priorStop.toLocaleString('ja-JP',{maximumFractionDigits:4})+'円（同区分の全登録明細で一致）／ 旧条件の撤退時損益 '+money(-c.priorLoss),'note',details);
+     const change=x=>(x>0?'+':'')+money(x);
+     note('新しい撤退条件と仮定したときの損失増減 '+change(c.stopChange)+(c.relaxed?'（不利変更の仮定）':'')+' ／ 追加株も含む損失増減 '+change(c.totalChange),c.relaxed?'note warn':'note',details);
+    }else note('旧撤退条件は混在・未設定・不正の可能性。変更による損失増減は未判定。','note warn',details);
+    note('現在価格からの撤退リスク・口座/テーマ/期間予算・確定損とは別の建値基準試算。予算に加減せず、注文・決済・推奨ではありません。','note',details);
+   }else note('仮定比較は未判定：予定建値・株数・撤退条件を確認してください。','note warn',details);
+  }
+
   box.append(details);
   const b=document.createElement('button');b.type='button';b.textContent='ナンピン比較へ（入力は引き継がない）';b.onclick=()=>document.querySelector('[data-tab="add"]')?.click();box.append(b);
  }

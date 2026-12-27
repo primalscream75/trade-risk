@@ -71,6 +71,7 @@ async function scenario(engine,name,url,width=390){
   await page.locator('#pretradeForm [name="securityCode"]').fill('5803');
   // Existing same-account/same-kind code: warning + existing add-calculator route,
   // not a trade suggestion or an automatic copy of a different 1R setting.
+  await page.locator('#pretradeThemePicker').selectOption('半導体');
   await page.locator('#pretradeForm [name="entry"]').fill('4900');
   await page.locator('#pretradeQtyPicker').selectOption('100');
   await page.locator('#pretradeForm [name="stop"]').fill('4700');
@@ -80,6 +81,11 @@ async function scenario(engine,name,url,width=390){
   assert.equal(await page.locator('#pretradeAdditionReview details').evaluate(x=>x.open),false,'addition explanation compact on first display');
   await page.locator('#pretradeAdditionReview summary').click();
   assert.match(await page.locator('#pretradeAdditionReview').innerText(),/平均建値が変わるだけでは判断できません/);
+  assert.match(await page.locator('#pretradeAdditionReview').innerText(),/既存株の撤退時損益 -30,000円 ／ 追加株の撤退時損益 -20,000円/);
+  assert.match(await page.locator('#pretradeAdditionReview').innerText(),/予定追加後 200株の撤退時損益 -50,000円/);
+  assert.match(await page.locator('#pretradeAdditionReview').innerText(),/損失増減 \+20,000円（不利変更の仮定）[\s\S]*\+40,000円/);
+  assert.match(await page.locator('#pretradeAdditionReview').innerText(),/口座\/テーマ\/期間予算・確定損とは別/);
+
   await page.locator('#pretradeAdditionReview summary').click();
 
   await page.waitForFunction(()=>!GuardedStorage.isBusy());

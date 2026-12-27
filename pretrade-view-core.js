@@ -1,6 +1,7 @@
 'use strict';
 /* One-glance decision helper. Warning states are NOT order permissions. */
 const AdditionPortfolio=typeof module!=='undefined'?require('./portfolio-core'):Portfolio;
+const AdditionRisk=typeof module!=='undefined'?require('./risk'):Risk;
 const PretradeView=(()=>{
  function summarize(r,margin,direction){
   if(!r||r.status==='unavailable')return {kind:'unavailable',headline:'口座情報が必要',detail:'取引口座と建玉を登録してください',canShowMax:false};
@@ -59,7 +60,7 @@ const PretradeView=(()=>{
  // Registered holdings only. An order may add to a position, but this
  // does not establish actual exposure or decide a sale/buy order.
  function additionReview(accounts,positions,order,result,now=Date.now()){
-  const unknown={kind:'unknown',matched:null,otherDirection:null,otherType:null,weightedEntry:null,qty:null,addedRisk:null,adverse:null,currentConfirmed:false};
+  const unknown={kind:'unknown',matched:null,otherDirection:null,otherType:null,weightedEntry:null,qty:null,addedRisk:null,adverse:null,comparison:null,currentConfirmed:false};
   const code=x=>typeof x==='string'?x.normalize('NFKC').trim().toUpperCase():'',validCode=x=>/^(?:[0-9]{4}|[0-9]{3}[A-Z])$/.test(x);
   if(!Array.isArray(accounts)||!Array.isArray(positions)||!order)return unknown;
   const c=code(order.securityCode),dir=order.direction,account=accounts.filter(a=>a?.id===order.account);
@@ -92,7 +93,19 @@ const PretradeView=(()=>{
   const weightedEntry=total/qty,entry=strict(order.entry),stop=strict(order.stop),planned=strict(order.qty);
   const adverse=Number.isFinite(entry)&&entry>0?(dir==='short'?entry>weightedEntry:entry<weightedEntry):null;
   const loss=(dir==='short'?stop-entry:entry-stop)*planned,addedRisk=Number.isFinite(loss)&&loss>0&&entry>0&&stop>0&&Number.isSafeInteger(planned)&&planned>0&&result?.newRisk===loss&&result.status!=='invalid'&&result.status!=='unavailable'?loss:null;
-  return {...out,kind:'registered-addition',weightedEntry,qty,adverse,addedRisk};
+  let comparison=null;
+  // Same-stop cost-basis scenario, separate from current-price budget risk.
+  // Prior stop is usable only when every same-kind lot shares a positive
+  // registered value. Mixed/unknown values never become the proposed stop.
+  if(addedRisk!==null&&Number.isSafeInteger(qty+planned)){
+   const prior=rows.every(r=>Number.isFinite(r.stop)&&r.stop>0&&r.stop===rows[0].stop)?rows[0].stop:null;
+   try{
+    const calculated=AdditionRisk.addComparison(weightedEntry,qty,entry,planned,stop,dir==='short'?'sell':'buy',prior);
+    if(calculated.addition===addedRisk&&Number.isSafeInteger(calculated.total)&&Number.isFinite(calculated.avg)&&Number.isFinite(calculated.loss)&&calculated.priorKnown===(prior!==null))
+     comparison={...calculated,priorStop:prior,plannedStop:stop,currentConfirmed:false};
+   }catch{} // leave unknown without changing existing warnings
+  }
+  return {...out,kind:'registered-addition',weightedEntry,qty,adverse,addedRisk,comparison};
  }
  // Session-only event reminder. It is a user's observation, never an
  // authoritative event calendar or a substitute for the calculated budget.

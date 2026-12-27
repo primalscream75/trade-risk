@@ -100,6 +100,19 @@ console.log('PASS manual event review context, JST date, unknown and independent
   [...positions,{id:'u',account:'a',kind:'cash',name:'銘柄不明'}],
   [...positions,p('orphan','missing','long',100,100,'1')]
  ]){const v=V.additionReview(accounts,changed,order,result,now);assert.notEqual(v.kind,'registered-addition');assert.equal(v.weightedEntry,null);assert.equal(v.currentConfirmed,false);}
+ // Existing Risk.addComparison reused; cost-basis loss is not portfolio budget risk.
+ assert.deepEqual(r.comparison,{total:500,avg:114,loss:12000,sameStopBefore:10000,addition:2000,priorKnown:true,priorLoss:14000,stopChange:-4000,totalChange:-2000,relaxed:false,priorStop:80,plannedStop:90,currentConfirmed:false});
+ const loosen=V.additionReview(accounts,positions,{...order,stop:'70'},{status:'exceeded',newRisk:4000},now).comparison;
+ assert.equal(loosen.stopChange,4000);assert.equal(loosen.totalChange,8000);assert.equal(loosen.relaxed,true);
+ const sh=V.additionReview(accounts,positions,{...order,account:'c',direction:'short',entry:'110',stop:'130',qty:'100'},{status:'unverified',newRisk:2000},now).comparison;
+ assert.equal(sh.sameStopBefore,3000);assert.equal(sh.addition,2000);assert.equal(sh.loss,5000);assert.equal(sh.priorLoss,2000);assert.equal(sh.stopChange,1000);assert.equal(sh.totalChange,3000);assert.equal(sh.relaxed,true);
+ for(const stop of [81,0,null,'bad']){const m=V.additionReview(accounts,positions.map(x=>x.id==='a2'?{...x,stop}:x),order,result,now).comparison;assert.equal(m.priorKnown,false);assert.equal(m.priorStop,null);assert.equal(m.sameStopBefore,10000);assert.equal(m.addition,2000);assert.equal(Object.hasOwn(m,'stopChange'),false);}
+ const profitOffset={status:'exceeded',newRisk:2000};
+ const profitableExisting=V.additionReview(accounts,positions,{...order,entry:'150',stop:'130'},profitOffset,now).comparison;
+ assert.equal(profitableExisting.sameStopBefore,-6000);assert.equal(profitableExisting.addition,2000);assert.equal(profitableExisting.loss,-4000);
+ assert.deepEqual(profitOffset,{status:'exceeded',newRisk:2000},'cost-basis gain does not offset or change budget verdict');
+ assert.equal(V.additionReview(accounts,positions,order,{...result,newRisk:123},now).comparison,null);
+ const big=[{...positions[0],qty:Number.MAX_SAFE_INTEGER}];assert.equal(V.additionReview(accounts,big,order,result,now).comparison,null);
  assert.equal(JSON.stringify(positions),before);assert.deepEqual(result,{status:'exceeded',newRisk:2000});
- console.log('PASS RC33 additional registered exposure model: four accounts/lots/direction, ambiguity, known breach unchanged');
+ console.log('PASS RC36 registered exposure and cost-basis read-only comparison: four accounts/lots/direction, mixed or unknown prior stops, profit offset not budget, known breach unchanged');
 }
