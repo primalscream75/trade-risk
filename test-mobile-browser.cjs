@@ -77,6 +77,11 @@ async function scenario(engine,name,url,width=390){
   assert.match(await page.locator('#pretradeAdditionReview').innerText(),/不利な建値で追加する可能性/);
   assert.match(await page.locator('#pretradeAdditionReview').innerText(),/登録 100株・加重建値 約5,000円/);
   assert.match(await page.locator('#pretradeAdditionReview').innerText(),/現在価格・実保有・追加理由は未確認/);
+  assert.equal(await page.locator('#pretradeAdditionReview details').evaluate(x=>x.open),false,'addition explanation compact on first display');
+  await page.locator('#pretradeAdditionReview summary').click();
+  assert.match(await page.locator('#pretradeAdditionReview').innerText(),/平均建値が変わるだけでは判断できません/);
+  await page.locator('#pretradeAdditionReview summary').click();
+
   await page.waitForFunction(()=>!GuardedStorage.isBusy());
   const additionRaw=await page.evaluate(async()=>{await GuardedStorage.readConsistent();return ['trade-risk-portfolio-v1','trade-risk-v01','trade-risk-revision:trade-risk-portfolio-v1','trade-risk-revision:trade-risk-v01'].map(k=>localStorage.getItem(k));});
   const addDraftBefore=await page.locator('#ap').inputValue();

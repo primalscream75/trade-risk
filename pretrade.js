@@ -33,18 +33,24 @@
  function clearEventReview(){eventRecord=null;if(eventField)eventField.value='unknown';}
  function renderAdditionReview(state,data,result,now){
   const box=byId('pretradeAdditionReview');if(!box)return;
-  box.replaceChildren();box.hidden=!data.account||!String(data.securityCode||'').trim();if(box.hidden)return;
+  const identity=JSON.stringify([data.account,data.securityCode,data.direction]),wasOpen=box.dataset.identity===identity&&box.querySelector('details')?.open;
+  box.dataset.identity=identity;box.replaceChildren();box.hidden=!data.account||!String(data.securityCode||'').trim();if(box.hidden)return;
   const a=PretradeView.additionReview(state.accounts,state.positions,data,result,now);
-  const note=(txt,cls='note')=>{const p=document.createElement('p');p.className=cls;p.textContent=txt;box.append(p);};
+  const note=(txt,cls='note',target=box)=>{const p=document.createElement('p');p.className=cls;p.textContent=txt;target.append(p);};
   if(a.kind==='unknown'){note('同銘柄への追加か照合できません。登録コード・建玉を確認。','note warn');return;}
   if(a.kind==='no-registered-match'){note('同銘柄の登録一致なし（実保有は未確認）。');return;}
   if(a.kind==='registered-addition'){
    const label=a.adverse===true?'不利な建値で追加する可能性（ナンピン要確認）':a.adverse===false?'同銘柄への追加の可能性':'同銘柄追加：予定建値未確認';
-   note(label+'｜同区分の登録 '+a.qty.toLocaleString('ja-JP')+'株・加重建値 約'+a.weightedEntry.toLocaleString('ja-JP',{maximumFractionDigits:4})+'円','note warn');
-   if(a.addedRisk!==null)note('追加分の撤退損失 '+Math.round(a.addedRisk).toLocaleString('ja-JP')+'円（既存の注文前試算と同じ値）。');
+   note(label,'note warn');
+   note('同区分の登録 '+a.qty.toLocaleString('ja-JP')+'株・加重建値 約'+a.weightedEntry.toLocaleString('ja-JP',{maximumFractionDigits:4})+'円','note warn');
+   if(a.addedRisk!==null)note('追加分の撤退損失 '+Math.round(a.addedRisk).toLocaleString('ja-JP')+'円（注文前と同じ）。');
   }else note('同銘柄の登録あり。明細・区分・登録建値を確認。','note warn');
-  if((a.otherType||0)>0||(a.otherDirection||0)>0)note('同銘柄の別区分・逆方向の登録もあります（合算・相殺しません）。');
-  note('平均建値が変わるだけでは判断できません。現在価格・実保有・追加理由は未確認。');
+  note('現在価格・実保有・追加理由は未確認。');
+  const details=document.createElement('details'),summary=document.createElement('summary'),other=(a.otherType||0)>0||(a.otherDirection||0)>0;
+  summary.textContent=other?'別区分・逆方向あり（非合算）':'追加判断の注意';details.append(summary);details.open=!!wasOpen;
+  if(other)note('同銘柄の別区分・逆方向の登録もあります（合算・相殺しません）。','note',details);
+  note('平均建値が変わるだけでは判断できません。登録建値と予定発注条件の参考比較です。','note',details);
+  box.append(details);
   const b=document.createElement('button');b.type='button';b.textContent='ナンピン比較へ（入力は引き継がない）';b.onclick=()=>document.querySelector('[data-tab="add"]')?.click();box.append(b);
  }
  function renderEventReview(data){
