@@ -512,3 +512,10 @@ R3 ab7bfde3e244d82ccd603849a68101ad18687e71。R2独立HOLD：未解析非空raw�
 - [前後実画・ログ](https://github.com/primalscream75/trade-risk/blob/2afce447fa8418b5aeb695f28f097ab98d5211d4/qa/rc35-ui/RC35-IMPORT-UX.md) 同合成Chromium320/390、混在保留領域1664→802/1557→743px（約−52%）、未知折畳852→675/762→636px。赤banner/独立候補編集欄なし・全拒否4鍵exact・正常Aのみ登録、他口座/旧stop/theme保持、quote時点null。実DOM clipboard stubで明示許可・TV禁止/合成コード5803のみ、late A failureでBの候補1300/4鍵不変、再操作案内、外部通信/ページエラーなし。独立画像支持。実OS clipboard/実人入力時間/iPhone/SBI形式・全保有/画像OCR未確認。
 - SBI-CSV-LOCAL-IMPORT-PLAN.md：既存PC信用CSVの公式確認、株アプリ別ビュー/現物一括個別と単価表示差、Apple Live Text/Shortcuts共有シート/clipboard公式参照、実形式不明のため合成contractのみ。IMPORT-COVERAGE-MARKER-DESIGN.md：将来の安全部分取込には全保有不足markerの原子保存/復元carry/明示全件照合まで解除しない条件（設計のみ）。外部API/画像/実口座/実データ/実注文なし。
 - 次RC36は保全した元RC34仮定比較を本候補に追従させ、読取専用Risk.addComparisonの建値基準損益と旧撤退条件差を分離、既存1R/注文/口座損失予算/確定損とは混同しない。まだ別draft。main/Pages不変。
+
+## RC35基準後追い確認
+コード2d4f9add4beb83660ce4ef2496d42fff3e3dd9d2、凍結docs459525f45e57c7055ad83f49b8d613153115d9a6。統合CI52090416429 verify161067644679/mobile161067644227両success（直ログ48資産PWA、4幅、2tab、期間/縮小/履歴）。RC36候補のbaseとアプリblob一致。正式公開なし。
+
+## RC36条件付き候補：追加建玉の読取専用建値基準比較
+app fea346b2ca3d367ff1a7e70e18219589e0e45478 development/rc36-readonly-addition-comparison。既存Risk.addComparisonを同一口座・銘柄・分類方向の明確な登録lot加重に適用し、追加前後の同一撤退価格での建値基準損益を既存/追加/合計として任意詳細内で分離する。旧撤退条件の差は全lotに同じ有効条件がある場合のみ。確定損・現価格・予算リスク・保証金・注文可能株数/推奨との混同禁止、仮定の利益で既知超過を消さない。別方向/別口座は独立、未確認や混在旧条件は未知。既存追加計算への遷移時入力を引継がず、既存draft/4鍵変更なし。静的212と全Node/CJS合格。
+[実画・合成操作](https://github.com/primalscream75/trade-risk/blob/1f64e99d584a812b45063645050a3f1c3e44d97e/qa/rc36-ui/RC36-READONLY-COMPARISON.md)：Chrome320/390×844、4口座。A買の既存−60k/追加−10k/合計−70k、旧条件差−40k、C信用売−40k/−30k/−70k、旧条件差+10k、B既存+20k/追加−5k/合計+15kでも既知予算超過保持、D旧条件混在未判定。折畳高174/156px据置、入力位置495/457px。既存計算への1タップ機械45/60ms、注文/追加draftと4鍵不変、外部通信・page error・横overflowなし。独立22ケース条件付きPASS（売複数lot/逆方向分離/旧stop混在拒否、利益による相殺なし、入力不変）。実機・人間の60/20/60秒・SBI未確認。残：既存Risk数値契約の有限値でもMAX_SAFE_INTEGER超の円額では丸め精度保証できない。異常巨大値は安全評価に使わない上限/既知超過保全を純粋モデルで検討、通常有効範囲を変えない。専用CI未起動、正式候補凍結/公開保留。main/Pages不変。
