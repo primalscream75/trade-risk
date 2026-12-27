@@ -522,3 +522,6 @@ app fea346b2ca3d367ff1a7e70e18219589e0e45478 development/rc36-readonly-addition-
 
 ### 実機受入の追補
 RC36-PRECLOSE-ACCEPTANCE-ADDENDUM.md に引け前4口座の操作棚卸し、既存17項目に加える合成受入、レビュー-onlyとデータ収集込み時間の分離、公式CSV列/明細/出力範囲/実値なし匿名化の必要事項を記録。機械操作時間は人間60秒の証明ではない。新機能追加なし、実機全項目未実施・正式公開保留。
+
+### RC36 CI公開前ゲートHOLD
+[専用CI52090952311](https://github.com/primalscream75/trade-risk/actions/runs/52090952311) trigger6cae794f4fe782d33520384eee22622d82058a06、workflowはRC35全回帰・timeout30分を維持。verify161069382165成功、mobile161069381804は依存導入成功・Chromium/WebKit opening priority合格後、旧銘柄候補選択のassert line107で失敗（期待光通信、実picker空）。後続PWA/2タブ/期間/縮小/履歴skip、凍結不可。RC35最新凍結候補を維持。既存テーマ候補クリックはtoggle、複数テーマのpicker空は既存設計。RC35/36の実画面における初期テーマ保持と候補選択のhidden field/タグ/pickerを比較し、原因確定まで仕様／テストを変更しない。main74e835d33129230a714ee59e4a78895e9c2036d9確認・Pages未変更。
