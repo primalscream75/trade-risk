@@ -103,8 +103,24 @@ async function scenario(engine,name,url,width=390){
   assert.equal(await page.locator('#pretradeForm [name="qty"]').inputValue(),'100');
   assert.equal(await page.locator('#pretradeForm [name="stop"]').inputValue(),'4700');
   assert.deepEqual(await page.evaluate(()=>['trade-risk-portfolio-v1','trade-risk-v01','trade-risk-revision:trade-risk-portfolio-v1','trade-risk-revision:trade-risk-v01'].map(k=>localStorage.getItem(k))),additionRaw,'addition route only, no persisted changes');
+  // RC36 selects a theme earlier for the comparison: a candidate tap adds a
+  // second tag rather than replacing the explicit order draft. Verify both
+  // tags and their pressed state, then explicitly reduce to the old single
+  // selection baseline without relaxing the original assertion.
+  assert.equal(await page.locator('#pretradeForm input[name="theme"]').inputValue(),'半導体','addition navigation preserves the explicit order theme');
+  assert.equal(await page.locator('#pretradeThemePicker').inputValue(),'半導体');
   await page.locator('#pretradeThemeCandidates').getByRole('button',{name:'光通信',exact:true}).click();
+  assert.equal(await page.locator('#pretradeForm input[name="theme"]').inputValue(),'半導体、光通信','deliberate code candidate adds a second theme');
+  assert.equal(await page.locator('#pretradeThemePicker').inputValue(),'','single-value picker does not misrepresent a multi-theme selection');
+  assert.equal(await page.locator('#pretradeThemeCandidates').getByRole('button',{name:'半導体',exact:true}).getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#pretradeThemeCandidates').getByRole('button',{name:'光通信',exact:true}).getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#pretradeSelectedThemes button').count(),2);
+  await page.locator('#pretradeSelectedThemes').getByRole('button',{name:'半導体を解除'}).click();
+  assert.equal(await page.locator('#pretradeForm input[name="theme"]').inputValue(),'光通信','only the explicit remaining theme is retained');
   assert.equal(await page.locator('#pretradeThemePicker').inputValue(),'光通信','code candidate selected deliberately');
+  assert.equal(await page.locator('#pretradeThemeCandidates').getByRole('button',{name:'半導体',exact:true}).getAttribute('aria-pressed'),'false');
+  assert.equal(await page.locator('#pretradeThemeCandidates').getByRole('button',{name:'光通信',exact:true}).getAttribute('aria-pressed'),'true');
+  assert.deepEqual(await page.evaluate(()=>['trade-risk-portfolio-v1','trade-risk-v01','trade-risk-revision:trade-risk-portfolio-v1','trade-risk-revision:trade-risk-v01'].map(k=>localStorage.getItem(k))),additionRaw,'explicit theme draft editing does not persist account/settings');
   await page.locator('#pretradeForm [name="securityCode"]').fill('6857');
   assert.equal(await page.locator('#pretradeThemePicker').inputValue(),'','changed security clears old theme');
   await page.locator('#pretradeThemePicker').selectOption('半導体');
