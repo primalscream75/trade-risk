@@ -946,7 +946,9 @@ async function coverageScenario(engine,name,url){
   assert.equal(await eventSelect().inputValue(),'unknown');
   const eventBefore=await eventRaw();
   await eventSelect().selectOption('scheduled');
-  assert.match(await page.locator('#holdingReviewContents').innerText(),/重要イベントあり（本人申告）/);
+  assert.equal(await eventSelect().inputValue(),'scheduled');
+  assert.equal(await eventSelect().locator('option:checked').textContent(),'重要イベントあり（本人申告）');
+  assert.match(await page.locator('#holdingReviewContents summary').first().innerText(),/予定あり（本人）/);
   assert.match(await page.locator('#holdingReviewContents').innerText(),/全件性・現在価格・持越し可否は未確認/);
   assert.deepEqual(await eventRaw(),eventBefore,'holding event selection does not write any of four keys');
   assert.match(await page.locator('#dashboardPriority').innerText(),/テーマ予算を登録値で超過/);
@@ -962,7 +964,10 @@ async function coverageScenario(engine,name,url){
   assert.equal(await eventSelect().inputValue(),'unknown');
   const cBefore=await eventRaw();
   await eventSelect().selectOption('none-in-checked-scope');
-  assert.match(await page.locator('#holdingReviewContents').innerText(),/確認範囲で予定なし（本人申告）/);
+  assert.equal(await eventSelect().inputValue(),'none-in-checked-scope');
+  assert.equal(await eventSelect().locator('option:checked').textContent(),'確認範囲で予定なし（本人申告）');
+  assert.match(await page.locator('#holdingReviewContents summary').first().innerText(),/予定なし（本人の確認範囲）/);
+  assert.match(await page.locator('#holdingReviewContents').innerText(),/実口座の全件性・予定変更・持越し可否は未確認/);
   assert.deepEqual(await eventRaw(),cBefore);
   await page.locator('#dashboardScope').selectOption(actualAll);
   assert.equal(await eventSelect().count(),0,'empty registered account does not get a checked-scope option');
