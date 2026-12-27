@@ -64,3 +64,30 @@ console.log('PASS partial quote coverage and unchanged omitted observations');
  fields.bulkPriceTime.value=t;await save();A.equal(saves,1);A.equal(confirmations,1);A.equal(state.positions[0].current,131);A.equal(state.positions[0].quoteObservedAt,'2026-11-29T09:00:00.000Z');
  console.log('PASS real bulk handlers reject replaced/invalid stale drafts; explicit fresh manual input saves');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+// RC30 draft (execution held to RC29 approval): time classification is not live evidence.
+{
+ const P=require('./price-update-core'),A=require('node:assert/strict');
+ const value=t=>({quoteObservedAt:new Date(Date.parse(t)).toISOString(),quoteSource:'manual-confirmation'});
+ const obs=(at,now)=>P.marketEvidence(value(at),Date.parse(now));
+ const cases=[
+  ['2026-12-28T09:00:00+09:00','2026-12-28T09:04:59+09:00','recent-session'],
+  ['2026-12-28T09:00:00+09:00','2026-12-28T09:05:00+09:00','age-5m'],
+  ['2026-12-28T11:29:00+09:00','2026-12-28T11:30:00+09:00','outside-session'],
+  ['2026-12-28T11:30:00+09:00','2026-12-28T12:30:00+09:00','earlier-session'],
+  ['2026-12-28T15:24:59+09:00','2026-12-28T15:25:00+09:00','outside-session'],
+  ['2026-12-28T15:29:59+09:00','2026-12-28T15:30:00+09:00','outside-session'],
+  ['2026-12-28T15:30:00+09:00','2026-12-29T09:00:00+09:00','earlier-session'],
+  ['2026-12-26T10:00:00+09:00','2026-12-27T10:00:00+09:00','expired'],
+  ['2027-01-01T09:00:00+09:00','2027-01-01T10:00:00+09:00','outside-session'],
+  ['2028-01-05T09:00:00+09:00','2028-01-05T09:01:00+09:00','unknown-session'],
+  ['2026-12-28T09:01:00+09:00','2026-12-28T09:00:00+09:00','future']
+ ];
+ for(const [at,now,kind] of cases){const r=obs(at,now);A.equal(r.kind,kind);A.equal(r.currentConfirmed,false);A.equal(r.neverLive,true);}
+ A.equal(P.marketContext(Date.parse('2026-12-28T15:25:00+09:00')).kind,'closing');
+ A.equal(P.marketEvidence({quoteObservedAt:'2026-12-28T00:00:00.000Z',quoteSource:'unknown'},Date.parse('2026-12-28T09:01:00+09:00')).kind,'unknown');
+ const fixed=value('2026-12-28T09:01:00+09:00'),before=JSON.stringify(fixed);
+ for(const n of ['2026-12-28T09:00:00+09:00','2026-12-28T09:02:00+09:00','2026-12-28T08:59:00+09:00'])A.equal(P.marketEvidence(fixed,Date.parse(n)).currentConfirmed,false);
+ A.equal(JSON.stringify(fixed),before);
+ console.log('PASS RC30 market time classifier (registration/market context/current unknown separated)');
+}

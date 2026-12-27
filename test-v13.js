@@ -184,3 +184,27 @@ assert.equal(R.stopProximity([a],[{...qbase,current:10000,stop:9999}],'.009',now
  assert.equal(R.calculate([a],[p],10,10,now,[p,orphan]).byAccount[0].riskComplete,false,'detail scope detects ID collision in full snapshot');
  console.log('PASS RC29 independent low recorded margin, same-name separation, invalid/duplicate account IDs and ambiguous orphan scope');
 }
+
+// RC30: preserve registered-time mathematics, never promote current market safety.
+{
+ const G=require('./portfolio-core'),P=require('./pretrade-core'),V=require('./pretrade-view-core'),F=require('./price-update-core');
+ const now=Date.parse('2026-12-28T10:30:00+09:00'),a={id:'a',name:'合成A',equity:1000000,limit:5,themeLimit:3};
+ const p={id:'x',account:'a',kind:'cash',entry:1000,current:1100,stop:1000,qty:100,theme:'合成',quoteObservedAt:new Date(now-1000).toISOString(),quoteSource:'manual-confirmation'};
+ const order={account:'a',direction:'cash',entry:1000,stop:950,qty:100,theme:'合成',lotSize:100};
+ let res=P.assess([a],[p],order,now);
+ assert.equal(res.status,'within-budget','registration arithmetic remains unchanged');
+ assert.equal(res.currentAssessment,'unverified');assert.equal(res.marketEvidence.currentConfirmed,false);
+ assert.match(V.summarize(res,{valid:false},'cash').headline,/現在未確認/);
+ assert.equal(V.focus(res,{valid:false},{loss:1000},'cash').top.kind,'unknown');
+ res=P.assess([a],[{...p,qty:400,quoteObservedAt:new Date(now-86400000).toISOString()}],order,now);
+ assert.equal(res.status,'exceeded');assert.equal(res.complete,false);
+ assert.match(V.summarize(res,{valid:false},'cash').headline,/登録値で損失予算を超過/);
+ assert.equal(V.focus(res,{valid:false},{loss:1000},'cash').top.kind,'danger');
+ const dashboard=R.overview({accounts:[a],positions:[p]},{},now);
+ assert.equal(dashboard.marketEvidence.currentConfirmed,false);
+ assert.equal(dashboard.marketEvidence.recent,1);
+ assert.equal(dashboard.result.byAccount[0].marketEvidence.currentConfirmed,false);
+ assert.equal(F.nextMarketDeadline([p],now),now+299000);
+ assert.equal(G.holdingEvidence(a,[p],now).currentAssessment,'unverified');
+ console.log('PASS RC30 current unverified across reference math, dashboard and known breaches');
+}

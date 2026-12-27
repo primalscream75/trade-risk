@@ -85,8 +85,8 @@
   const state=window.TradeRiskPortfolio?.snapshot?.();if(!state)return;
   out.replaceChildren();
   const data=Object.fromEntries(new FormData(form));
-  clearTimeout(expiryTimer);const deadline=Portfolio.evidenceExpiry(state.accounts.filter(a=>a.id===data.account),state.positions.filter(p=>p.account===data.account));
-  if(deadline!==null)expiryTimer=setTimeout(calculate,Math.max(1,deadline-Date.now()+1));
+  clearTimeout(expiryTimer);const selectedPositions=state.positions.filter(p=>p.account===data.account),now=Date.now(),deadlines=[Portfolio.evidenceExpiry(state.accounts.filter(a=>a.id===data.account),selectedPositions,now),PriceUpdate.nextMarketDeadline(selectedPositions,now)].filter(t=>t!==null);
+  if(deadlines.length)expiryTimer=setTimeout(calculate,Math.max(1,Math.min(...deadlines)-Date.now()+1));
   renderEventReview(data);
   byId('standaloneBudgetPanel').hidden=!!data.account;
   form.querySelector('.pretrade-verify').hidden=!data.account;
@@ -96,6 +96,11 @@
    account:data.account,entry:data.entry,stop:data.stop,qty:data.qty,direction:data.direction,theme:data.theme,lotSize:data.lotSize,shock:data.shock,gapRate:data.gapRate,lossBudget:data.lossBudget
   });
   renderTarget(data,result,targetEditing===true);
+  const marketBox=byId('pretradeMarketStatus');marketBox.hidden=!data.account;
+  if(data.account){const market=result.marketEvidence??PriceUpdate.summarizeMarketEvidence(selectedPositions,now);
+   marketBox.textContent='現在価格・予算判定は未確認。'+market.market.label+'。登録価格 '+market.count+'件、同一予定ザラ場・5分未満 '+market.recent+'件（最新・遅延なしは未確認）。金額・上限・比較は登録値固定の参考です。';}
+  else marketBox.textContent='';
+
   const period=PeriodLossUI.update(state,data.account,result);
   const account=state.accounts.find(a=>a.id===data.account);
   const crosscheck=SbiCompare.check(account,data.sbiDisplayedRate,form.elements.namedItem('sbiConfirmed')?.checked||false,{basis:data.sbiRateBasis});
@@ -154,7 +159,7 @@
       const prior=document.createElement('div');prior.className='risk-existing';prior.style.width=g.beforeWidth+'%';
       const fill=document.createElement('div');fill.className='risk-added';fill.style.width=g.addedWidth+'%';track.append(prior,fill);group.append(track);
       const delta=document.createElement('p');delta.className='note';delta.textContent='今回の増加：+'+g.increase.toFixed(1)+'ポイント';group.append(delta);
-      const amount=document.createElement('p');amount.className='note';amount.textContent=money(g.used)+' / '+money(g.budget)+' ｜ '+(g.over>0?(g.partial?'確認済み分だけで超過 ':'超過 ')+money(g.over):g.remaining===null?'残り予算は未判定':'残り '+money(g.remaining));group.append(amount);
+      const amount=document.createElement('p');amount.className='note';amount.textContent=money(g.used)+' / '+money(g.budget)+' ｜ '+(g.over>0?(g.partial?'確認済み分だけで超過 ':'超過 ')+money(g.over):g.remaining===null?'残り予算は未判定':'登録値の残り '+money(g.remaining));group.append(amount);
      }focus.append(group);
     }
     if(result.themeBreakdown?.length>1){const d=document.createElement('details');const h=document.createElement('summary');h.textContent='全選択テーマのリスク（'+result.themeBreakdown.length+'件）';d.append(h);d.open=result.themeExceeds;for(const t of result.themeBreakdown){const used=t.risk+result.newRisk;row(d,t.name,money(used)+' / '+money(result.themeBudget),used>result.themeBudget);}focus.append(d);}
@@ -162,30 +167,30 @@
     for(const issue of model.issues.slice(1)){const item=document.createElement('p');item.className='note';item.dataset.kind=issue.kind;item.textContent='追加確認：'+issue.title+' ／ '+issue.next;focus.append(item);}
     const cap=PretradeAdjust.gapCap(result,data.qty,gap);
     if(period.active){const caution=document.createElement('p');caution.className='note warn';caution.textContent='以下の上限株数・比較案は従来予算のみで計算し、期間予算を考慮していません。';focus.append(caution);}
-    row(focus,'通常撤退の予算上限株数'+(period.active?'（従来予算のみ）':''),result.complete&&Number.isFinite(result.upperQty)?result.upperQty.toLocaleString('ja-JP')+'株':'未判定',result.complete&&Number.isFinite(result.upperQty)&&result.upperQty<Number(data.qty));
-    if(result.complete&&result.upperQty===0){const p=document.createElement('p');p.className='note warn';p.textContent='通常撤退でも追加余地0株（損失予算のみ）';focus.append(p);}
+    row(focus,'登録値での通常撤退予算上限株数'+(period.active?'（従来予算のみ）':''),result.complete&&Number.isFinite(result.upperQty)?result.upperQty.toLocaleString('ja-JP')+'株':'未判定',result.complete&&Number.isFinite(result.upperQty)&&result.upperQty<Number(data.qty));
+    if(result.complete&&result.upperQty===0){const p=document.createElement('p');p.className='note warn';p.textContent='登録値の仮定では通常撤退の追加余地0株（損失予算のみ）';focus.append(p);}
     else if(result.complete&&Number.isSafeInteger(result.upperQty)&&result.upperQty>0&&result.upperQty<Number(data.qty)&&(cap===null||cap!==result.upperQty)){
-     const b=document.createElement('button');b.type='button';b.textContent=(period.active?'従来予算のみの上限 ':'通常予算の上限 ')+result.upperQty.toLocaleString('ja-JP')+'株で再計算';b.addEventListener('click',()=>{form.elements.namedItem('qty').value=String(result.upperQty);discardBrokerConfirmation();calculate();});focus.append(b);
+     const b=document.createElement('button');b.type='button';b.textContent=(period.active?'登録値・従来予算のみの上限 ':'登録値・通常予算の上限 ')+result.upperQty.toLocaleString('ja-JP')+'株で再計算';b.addEventListener('click',()=>{form.elements.namedItem('qty').value=String(result.upperQty);discardBrokerConfirmation();calculate();});focus.append(b);
     }
-    row(focus,'急落仮定の予算上限株数'+(period.active?'（従来予算のみ）':''),cap===null?'未判定':cap.toLocaleString('ja-JP')+'株',cap!==null&&cap<Number(data.qty));
+    row(focus,'登録値での急落仮定予算上限株数'+(period.active?'（従来予算のみ）':''),cap===null?'未判定':cap.toLocaleString('ja-JP')+'株',cap!==null&&cap<Number(data.qty));
     if(cap!==null&&cap<Number(data.qty)){
-     const note=document.createElement('p');note.className='note warn';note.textContent=cap===0?'急落仮定では追加余地0株（損失予算のみ）':'急落仮定も考慮した損失予算上の株数です。発注推奨ではありません。';focus.append(note);
-     if(cap>0){const b=document.createElement('button');b.type='button';b.textContent=cap.toLocaleString('ja-JP')+'株で再計算'+(period.active?'（従来予算のみ）':'');b.addEventListener('click',()=>{form.elements.namedItem('qty').value=String(cap);discardBrokerConfirmation();calculate();});focus.append(b);}
+     const note=document.createElement('p');note.className='note warn';note.textContent=cap===0?'登録値の急落仮定では追加余地0株（損失予算のみ）':'登録値固定の急落仮定による株数です。発注推奨・余力ではありません。';focus.append(note);
+     if(cap>0){const b=document.createElement('button');b.type='button';b.textContent='登録値固定で'+cap.toLocaleString('ja-JP')+'株を再計算'+(period.active?'（従来予算のみ）':'');b.addEventListener('click',()=>{form.elements.namedItem('qty').value=String(cap);discardBrokerConfirmation();calculate();});focus.append(b);}
     }
     const alternatives=PretradeAdjust.scenarios(result,data.qty,gap);
     if(alternatives.length>1){
      const panel=document.createElement('details');panel.className='risk-scenarios';panel.open=comparisonOpen||model.issues.some(issue=>issue.kind==='danger');
-     const heading=document.createElement('summary');heading.textContent='株数別の比較（'+alternatives.length+'案）';panel.append(heading);panel.addEventListener('toggle',()=>{if(panel.isConnected)comparisonOpen=panel.open;});
+     const heading=document.createElement('summary');heading.textContent='登録値固定の株数別比較（'+alternatives.length+'案）';panel.append(heading);panel.addEventListener('toggle',()=>{if(panel.isConnected)comparisonOpen=panel.open;});
      const table=document.createElement('table'),head=document.createElement('thead'),body=document.createElement('tbody'),hr=document.createElement('tr');
      for(const label of ['株数','撤退損失','口座 / テーマ','急落損失']){const th=document.createElement('th');th.scope='col';th.textContent=label;hr.append(th);}head.append(hr);table.append(head,body);
      for(const s of alternatives){
       const tr=document.createElement('tr');if(s.current)tr.dataset.current='true';
       const values=[s.qty.toLocaleString('ja-JP')+'株',money(s.loss),s.account.toFixed(1)+'% / '+s.theme.toFixed(1)+'%',money(s.gapLoss)];
       values.forEach((value,i)=>{const td=document.createElement('td');
-       if(i===0&&!s.current){const button=document.createElement('button');button.type='button';button.textContent=value;button.setAttribute('aria-label',value+'で再計算');button.addEventListener('click',()=>{form.elements.namedItem('qty').value=String(s.qty);discardBrokerConfirmation();calculate();});td.append(button);}else td.textContent=value+(i===0?'（現在）':'');
+       if(i===0&&!s.current){const button=document.createElement('button');button.type='button';button.textContent=value;button.setAttribute('aria-label','登録値固定で'+value+'を再計算');button.addEventListener('click',()=>{form.elements.namedItem('qty').value=String(s.qty);discardBrokerConfirmation();calculate();});td.append(button);}else td.textContent=value+(i===0?'（入力数量）':'');
        if((i===2&&s.over)||(i===3&&s.gapOver))td.className='warn';tr.append(td);});body.append(tr);
      }panel.append(table);
-     const disclaimer=document.createElement('p');disclaimer.className='note';disclaimer.textContent='株数をタップして再試算。損失予算のみ比較し、信用余力・維持率は各再試算で別途確認。赤字は予算超過（丸め前の値で判定）。';panel.append(disclaimer);focus.append(panel);
+     const disclaimer=document.createElement('p');disclaimer.className='note';disclaimer.textContent='株数をタップして登録値固定で再試算。現在の価格・予算・信用余力・維持率は別確認、発注可否ではありません。赤字は登録値の予算超過（丸め前の値で判定）。';panel.append(disclaimer);focus.append(panel);
     }
     const note=document.createElement('p');note.className='note';note.textContent='灰色は既存、色付きは追加注文。100%は損失予算上限。急落は今回の注文のみ追加逆行、既存建玉は通常撤退損失で計算。発注可否ではありません。';focus.append(note);
 
@@ -229,15 +234,15 @@
   if(proposal.available&&!ready){
    const card=document.createElement('div');card.className='risk-adjust';
    const title=document.createElement('strong');title.textContent=proposal.allStop
-     ?'損失予算上の追加余地：0株'
-     :'株数を減らした場合の参考試算';card.append(title);
+     ?'登録値固定の追加余地：0株'
+     :'登録値固定で株数を減らした場合の参考試算';card.append(title);
    const message=document.createElement('p');message.className='note';
    message.textContent=proposal.allStop
-    ?'残り予算では最小売買単位の追加もできません。既存建玉・予算条件を確認してください。'
-    :'現在の'+Number(data.qty).toLocaleString('ja-JP')+'株から'+proposal.qty.toLocaleString('ja-JP')+'株に減らすと、口座・テーマの損失予算内に収まる理論値です（'+proposal.removeQty.toLocaleString('ja-JP')+'株削減）。';
+    ?'登録値の仮定では最小売買単位の追加余地もありません。実際の余力・既存建玉・予算条件は未確認です。'
+    :'現在の'+Number(data.qty).toLocaleString('ja-JP')+'株から'+proposal.qty.toLocaleString('ja-JP')+'株に減らすと、登録値の固定仮定では口座・テーマの損失予算内に収まる理論値です（'+proposal.removeQty.toLocaleString('ja-JP')+'株削減）。';
    card.append(message);
    if(!proposal.allStop){
-    const apply=document.createElement('button');apply.type='button';apply.textContent='予定株数を'+proposal.qty.toLocaleString('ja-JP')+'株に変更して再計算';
+    const apply=document.createElement('button');apply.type='button';apply.textContent='登録値固定で予定株数を'+proposal.qty.toLocaleString('ja-JP')+'株に変更し再計算';
     apply.addEventListener('click',()=>{
      const input=form.querySelector('input[name="qty"]');
      if(!input)return;
@@ -251,7 +256,7 @@
   }
   const primary=document.createElement('div');primary.className='risk-primary';
   if(!ready)for(const metric of PretradeView.metrics(result))row(primary,metric.label,money(metric.value)+(metric.partial?'（不完全）':''),metric.partial||result.exceeds);
-  if(!ready&&verdict.canShowMax&&Number.isFinite(result.upperQty))row(primary,'損失予算上の株数上限',result.upperQty.toLocaleString('ja-JP')+'株');
+  if(!ready&&verdict.canShowMax&&Number.isFinite(result.upperQty))row(primary,'登録値固定での損失予算上限株数',result.upperQty.toLocaleString('ja-JP')+'株');
   if(primary.childElementCount)out.append(primary);
   out.hidden=ready&&!Array.from(out.children).some(x=>!x.hidden);
   const details=byId('pretradeDetailsContent');
@@ -268,7 +273,7 @@
    row(details,'差分',crosscheck.diff.toFixed(2)+'ポイント',!crosscheck.matched);
   }
   if(margin.valid){
-    row(details,'現在の参考維持率',margin.before.toFixed(2)+'%');
+    row(details,'登録時点の維持率（参考）',margin.before.toFixed(2)+'%');
     row(details,'注文追加と逆行後の仮定維持率',margin.after.toFixed(2)+'%',margin.belowThreshold);
     row(details,'計算に用いた信用建代金',money(margin.modeledPrincipal));
     row(details,'仮定上の基準不足額',money(margin.modeledGap),margin.modeledGap>0);

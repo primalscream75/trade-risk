@@ -31,6 +31,9 @@ async function scenario(engine,name,url,width=390){
   await page.waitForSelector('#pretradeResult h3');
   assert.equal(await page.locator('section#pretrade').isVisible(),true,'pretrade is startup screen');
   assert.equal(await page.locator('#openingRiskOverview').isVisible(),true,'all-account priority visible immediately without replacing quick order screen');
+  const entryViewport=await page.locator('#pretradeForm [name="account"]').boundingBox();
+  assert.ok(entryViewport&&entryViewport.y>=0&&entryViewport.y+entryViewport.height<=844,'first order account control visible with compact global priorities');
+
   assert.match(await page.locator('#openingRiskOverview').innerText(),/2口座 \/ 2件/);
   assert.match(await page.locator('#openingRiskOverview').innerText(),/全口座の網羅性は未確認/);
   await page.locator('#openingRiskDetail').click();
@@ -141,14 +144,14 @@ async function scenario(engine,name,url,width=390){
 
   await page.locator('#pretradeQtyPicker').selectOption('1000');
   assert.ok(await page.locator('#pretradeFocus .risk-scenarios').isVisible(),'quantity comparison visible');
-  await page.getByRole('button',{name:'800株で再計算',exact:true}).click();
+  await page.getByRole('button',{name:'登録値固定で800株を再計算',exact:true}).click();
   assert.equal(await page.locator('#pretradeQtyPicker').inputValue(),'800','comparison updates picker');
   await page.locator('#pretradeQtyPicker').selectOption('600');
   assert.ok((await page.locator('#pretradeResult h3').textContent()).includes('損失予算を超過'),name+' theme cap exceeded');
   assert.match(await page.locator('#pretradeEventSummary').innerText(),/予定あり/,'known event remains separate from budget breach');
   assert.equal(await page.locator('[name="plannedTarget"]').inputValue(),'5300','changing quantity does not change profit-price hypothesis');
   assert.match(await page.locator('#pretradeRewardResult').textContent(),/180,000/,'profit scenario quantity recalculates despite known budget breach');
-  const reduce=page.getByRole('button',{name:'通常予算の上限 500株で再計算',exact:true});
+  const reduce=page.getByRole('button',{name:'登録値・通常予算の上限 500株で再計算',exact:true});
   assert.equal(await reduce.isVisible(),true,'complete over-budget scenario offers theoretical reduction');
   await reduce.click();
   const afterReduction=await page.locator('#pretradeForm input[name="qty"]').inputValue();
@@ -269,7 +272,7 @@ async function scenario(engine,name,url,width=390){
   await page.locator('#pretradeQtyPicker').selectOption('100');
   await page.locator('[data-stop-percent="3"]').click();
   const verdict=await page.locator('#pretradeResult h3').textContent();
-  assert.ok(!verdict.includes('入力上は損失予算内'),name+' corrupted holdings cannot show clean budget within');
+  assert.ok(!verdict.includes('登録値では損失予算内'),name+' corrupted holdings cannot show clean budget within');
   const warningText=await page.locator('#pretradeResult').innerText();
   assert.ok(warningText.includes('重複'),name+' duplicate holdings warning: '+warningText.slice(0,750));
   assert.equal(await page.getByRole('button',{name:'建玉・口座データを確認'}).isVisible(),true,'actionable warning shortcut visible');
@@ -510,7 +513,7 @@ async function scenario(engine,name,url,width=390){
   const confirmed=await editHolding({quoteObservation:localTime});
   assert.equal(confirmed.quoteSource,'manual-confirmation','explicit observed time sets provenance');
   assert.ok(confirmed.quoteObservedAt&&confirmed.quoteObservedAt!==confirmed.updatedAt,'explicit observed time distinct from edit');
-  assert.equal(await quoteOrder(),'入力上は損失予算内','verified quote can restore risk calculation');
+  assert.equal(await quoteOrder(),'登録値では損失予算内／現在未確認','registered quote restores reference arithmetic, not current verification');
   await page.locator('[data-tab="portfolio"]').click();
   await page.locator('#bulkPricePanel > summary').click();
   await page.locator('#bulkPriceAccount').selectOption('husband');
@@ -648,9 +651,13 @@ async function coverageScenario(engine,name,url){
   await page.goto(url,{waitUntil:'load'});
   await page.waitForSelector('#openingRiskOverview h3');
   assert.match(await page.locator('#openingRiskOverview').innerText(),/4口座 \/ 3件/);
-  assert.match(await page.locator('#openingRiskOverview').innerText(),/撤退価格到達・突破相当/);
+  assert.match(await page.locator('#openingRiskOverview').innerText(),/撤退突破相当/);
+  assert.match(await page.locator('#openingRiskOverview').innerText(),/登録保証金比率/);
+  assert.match(await page.locator('#openingRiskOverview').innerText(),/現在価格・実口座・予算判断は未確認/);
+  await page.locator('#openingRiskOverview details[data-warning-list] > summary').click();
   assert.match(await page.locator('#openingRiskOverview').innerText(),/テーマ予算を登録値で超過/);
   assert.match(await page.locator('#openingRiskOverview').innerText(),/登録保証金\/信用建代金の比率が基準以下[\s\S]*実維持率は未判定/);
+  await page.locator('#openingRiskOverview details[data-warning-list] > summary').click();
   await page.locator('#openingRiskDetail').click();
   assert.match(await page.locator('#dashboardAccounts > .result').filter({has:page.getByRole('heading',{name:'合成同名（口座2）',exact:true})}).innerText(),/口座リスク予算超過[\s\S]*未判定/);
   assert.match(await page.locator('#dashboardAccounts > .result').filter({has:page.getByRole('heading',{name:'合成同名（口座3）',exact:true})}).innerText(),/維持率は未判定[\s\S]*比率が基準以下/);
@@ -667,6 +674,9 @@ async function coverageScenario(engine,name,url){
   await page.locator('#pretradeQtyPicker').selectOption('100');
   await page.locator('#pretradeForm [name="stop"]').fill('950');
   assert.match(await page.locator('#pretradeResult h3').textContent(),/損失予算内/);
+  assert.match(await page.locator('#pretradeResult h3').textContent(),/現在未確認/);
+  assert.match(await page.locator('#pretradeMarketStatus').innerText(),/現在価格・予算判定は未確認/);
+
   const raw=await page.evaluate(async()=>{await GuardedStorage.readConsistent();return ['trade-risk-portfolio-v1','trade-risk-v01','trade-risk-revision:trade-risk-portfolio-v1','trade-risk-revision:trade-risk-v01'].map(k=>localStorage.getItem(k));});
   await page.clock.fastForward(61000);
   assert.equal(await page.locator('#pretradeResult h3').textContent(),'情報不足で未判定','exact expiry changes displayed pretrade verdict without interaction');

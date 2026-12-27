@@ -21,9 +21,38 @@ const PriceUpdate=(()=>{
   else if(min<540){kind='preopen';label='東証予定：寄り前';note='前営業日引け値や寄り前気配の区別を確認。実価格・寄り付きは未確認です。';}
   else if(min<690){kind='morning';label='東証予定：前場';referenceAfter=start+540*60000;note='寄り前や以前の登録価格は更新を確認。場中の実価格を保証しません。';}
   else if(min<750){kind='break';label='東証予定：昼休み';referenceAfter=start+690*60000;note='前場引けの価格時点を確認。後場の価格は未確認です。';}
-  else if(min<930){kind='afternoon';label='東証予定：後場';referenceAfter=start+750*60000;note='前場・寄り前の登録価格は更新を確認。場中の実価格を保証しません。';}
+  else if(min<925){kind='afternoon';label='東証予定：後場';referenceAfter=start+750*60000;note='前場・寄り前の登録価格は更新を確認。場中の実価格を保証しません。';}
+  else if(min<930){kind='closing';label='東証予定：プレクロージング';referenceAfter=start+925*60000;note='15:25〜15:30は引け前の注文受付区分。表示値を終値と仮定しません。';}
   else {kind='postclose';label='東証予定：引け後';referenceAfter=start+930*60000;note='終値時点の確認を推奨。翌営業日のギャップは未確認です。';}
   return {kind,label,note,referenceAfter,neverLive:true};
+ }
+ // Registration evidence is not live-price evidence. Market schedule and
+ // elapsed time are advisory only; never confer current verification.
+ function marketEvidence(p,now=Date.now()){
+  const market=marketContext(now),at=observedTime(p);
+  const out=(kind,detail)=>({kind,detail,market,observed:at,registrationConfirmed:fresh(p,now),currentConfirmed:false,neverLive:true,age:at!==null&&Number.isFinite(now)&&now>=at?now-at:null});
+  if(at===null||!Number.isFinite(now))return out('unknown','実際の価格時点は未確認です。');
+  if(at>now)return out('future','価格時点が未来です。端末時計と実際の価格時点を確認してください。');
+  if(!fresh(p,now))return out('expired','登録価格時点が24時間以上前です。現在価格は未確認です。');
+  if(market.kind==='unknown')return out('unknown-session','市場予定区分は未確認です。');
+  if(!['morning','afternoon'].includes(market.kind))return out('outside-session','ザラ場外の予定区分です。気配・終値・実価格を確認してください。');
+  if(market.referenceAfter===null||at<market.referenceAfter)return out('earlier-session','現在の予定ザラ場開始前の登録価格です。価格を更新してください。');
+  if(now-at>=300000)return out('age-5m','価格時点から5分以上です（注意の目安）。最新価格を確認してください。');
+  return out('recent-session','予定上は同じザラ場・5分未満の観測です。遅延の有無と現在価格は未確認です。');
+ }
+ function summarizeMarketEvidence(positions,now=Date.now()){
+  const market=marketContext(now),counts={},list=Array.isArray(positions)?positions:[],times=[];
+  for(const p of list){const r=marketEvidence(p,now);counts[r.kind]=(counts[r.kind]||0)+1;if(r.observed!==null&&r.observed<=now)times.push(r.observed);}
+  return {market,counts,count:list.length,oldest:times.length?Math.min(...times):null,recent:counts['recent-session']||0,outsideRecentSession:list.length-(counts['recent-session']||0),currentConfirmed:false,neverLive:true};
+ }
+ function nextMarketDeadline(positions,now=Date.now()){
+  if(!Number.isFinite(now))return null;let next=null;
+  const consider=t=>{if(Number.isFinite(t)&&t>now&&(next===null||t<next))next=t;};
+  const j=new Date(now+32400000);if(!Number.isFinite(j.getTime()))return null;
+  const day=Date.parse(j.toISOString().slice(0,10)+'T00:00:00+09:00');
+  for(const m of [540,690,750,925,930,1440])consider(day+m*60000);
+  for(const p of positions){const t=observedTime(p);if(t!==null&&t<=now)consider(t+300000);}
+  return next;
  }
  function latestChange(p){return Math.max(stamp(p?.updatedAt)||0,observedTime(p)||0);}
  const validTime=(t,now)=>Number.isFinite(t)&&t<=now&&now-t<86400000;
@@ -73,6 +102,6 @@ const PriceUpdate=(()=>{
   if(!rows.length)return {valid:false,reason:'対象口座に一致する銘柄がありません'};
   return {valid:true,rows,unmatched:[...quotes.keys()].filter(c=>!matched.has(c)),coverage:{total:positions.filter(p=>p.account===account).length,updated:rows.length,omitted:positions.filter(p=>p.account===account&&!quotes.has(codeOf(p))).length}};
  }
- return {plan,parseQuotes,symbols,observedTime,fresh,marketContext,latestChange,manualEdit};
+ return {plan,parseQuotes,symbols,observedTime,fresh,marketContext,marketEvidence,summarizeMarketEvidence,nextMarketDeadline,latestChange,manualEdit};
 })();
 if(typeof module!=='undefined')module.exports=PriceUpdate;

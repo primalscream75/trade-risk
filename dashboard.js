@@ -32,20 +32,39 @@
   note(box,'登録済み明細のみの参考表示です。未登録・照合不足の保有や価格変動は反映しません。');
  }
  function renderOverview(model,box,compact=false){
-  box.replaceChildren();const r=model.result;
+  const warningsOpen=box.querySelector('details[data-warning-list]')?.open===true,accountsOpen=box.querySelector('details[data-account-list]')?.open===true;box.replaceChildren();const r=model.result;
   box.dataset.kind=model.issues.some(i=>i.rank<=1)?'danger':model.issues.length?'unknown':'neutral';
+  if(compact){
+   get('openingRiskTitle').textContent='全口座の優先確認｜'+model.issues.length+'項目';
+   box.append(el('h3',r.byAccount.length+'口座 / '+r.positionCount+'件'));
+   const grid=el('div','','opening-risk-grid');
+   for(const [label,n] of [['撤退参考',r.totalRisk],[r.shock+'%逆行参考',r.totalStress]]){const card=el('div');card.append(el('span',label),el('b',fmt(n),!model.allRegisteredComplete?'warn':''));grid.append(card);}box.append(grid);
+   for(const i of model.issues.slice(0,2))box.append(el('p',i.account+'：'+i.shortLabel,'compact-risk-issue '+(i.rank<=1?'warn':'note')));
+   if(!model.allRegisteredComplete)box.append(el('p','登録範囲・価格等に未確認あり。','compact-status warn'));
+   box.append(el('p','現在価格・実口座・予算判断は未確認。','compact-status warn'));
+   if(model.issues.length){
+    const all=el('details'),head=el('summary','全 '+model.issues.length+'項目の詳細');all.dataset.warningList='yes';all.open=warningsOpen;all.append(head);
+    for(const i of model.issues)all.append(el('p',i.account+'：'+i.label,i.rank<=1?'warn':'note'));
+    box.append(all);
+   }
+   return;
+  }
   box.append(el('h3',model.issues.length?'まず確認：'+model.issues.length+'項目':'登録値による参考（実口座未確認）'));
   metric(box,'全口座（登録） / 建玉',r.byAccount.length+'口座 / '+r.positionCount+'件');
   metric(box,'撤退損失の参考合計',fmt(r.totalRisk)+(model.allRegisteredComplete?'（登録値）':'（未確認あり）'),!model.allRegisteredComplete);
   metric(box,r.shock+'%同時逆行の参考損失',fmt(r.totalStress)+(model.allRegisteredComplete?'（登録値）':'（未確認あり）'),true);
   metric(box,'撤退突破・接近・価格等未確認',model.proximity.rows.filter(p=>p.registeredReached).length+' / '+(model.proximity.configured?model.proximity.counts.near+'':'幅未設定')+' / '+model.proximity.counts.unknown+'件',model.proximity.counts.unknown>0||model.proximity.rows.some(p=>p.registeredReached));
   for(const issue of model.issues.slice(0,compact?3:8))box.append(el('p',issue.account+'：'+issue.label,issue.rank<=1?'warn':'note'));
-  if(model.issues.length>(compact?3:8))note(box,'ほか '+(model.issues.length-(compact?3:8))+'項目。詳細と口座別内訳で確認してください。');
+  if(model.issues.length>(compact?3:8)){
+   const more=el('details'),head=el('summary','残り '+(model.issues.length-(compact?3:8))+'項目をすべて見る');more.dataset.warningList='yes';more.open=warningsOpen;more.append(head);
+   for(const issue of model.issues.slice(compact?3:8))more.append(el('p',issue.account+'：'+issue.label,issue.rank<=1?'warn':'note'));
+   box.append(more);
+  }
   if(!compact){
    metric(box,'信用建玉時価（登録値）',fmt(r.totalCredit)+(model.allRegisteredComplete?'':'（未確認あり）'));
    if(model.credit)metric(box,'信用時価が最大の登録口座',model.credit.name+' / '+fmt(model.credit.credit));
    if(model.theme)metric(box,'時価が最大の登録テーマ',model.theme.name+' / '+fmt(model.theme.gross));
-   const accounts=el('details'),summary=el('summary','口座別：撤退・信用・通常/日週予算の残り');accounts.append(summary);
+   const accounts=el('details'),summary=el('summary','口座別：撤退・信用・通常/日週予算の残り');accounts.dataset.accountList='yes';accounts.open=accountsOpen;accounts.append(summary);
    for(const a of r.byAccount){
     accounts.append(el('h4',a.name));
     metric(accounts,'撤退/信用時価（登録値）',fmt(a.risk)+' / '+fmt(a.credit)+(a.riskComplete?'':'（未確認あり）'));
@@ -55,16 +74,17 @@
    }
    note(accounts,'日週は本人が確認した確定損失の範囲のみ。保有の想定損失との合算には注文前画面で別確認が必要です。');box.append(accounts);
   }
+  box.append(el('p','現在価格・予算判定は未確認です。登録価格 '+model.marketEvidence.count+'件、同一予定ザラ場・5分未満 '+model.marketEvidence.recent+'件（最新・遅延なしは未確認）。','note warn'));
   note(box,model.market.label+'。'+model.market.note);
   note(box,'入力時点の参考。登録外の保有、実際の注文・価格・追証を確認していません。');
  }
  function render(){const state=window.TradeRiskPortfolio?.snapshot?.();if(!state)return;const choice=get('dashboardScope'),old=choice.value;choice.replaceChildren();const all=el('option','4口座など全口座合算');all.value='all';choice.append(all);for(const [i,a] of state.accounts.entries()){if(!Portfolio.validAccountId(a.id)||state.accounts.filter(b=>b.id===a.id).length!==1)continue;const name=String(a.name||'無名口座'),label=state.accounts.filter(b=>String(b.name||'無名口座')===name).length>1?name+'（口座'+(i+1)+'）':name;const x=el('option',label);x.value=a.id;choice.append(x);}choice.value=[...choice.options].some(o=>o.value===old)?old:'all';const selected=choice.value==='all'?state.accounts:state.accounts.filter(a=>a.id===choice.value);
- clearTimeout(expiryTimer);const expires=Portfolio.evidenceExpiry(state.accounts,state.positions);
- if(expires!==null)expiryTimer=setTimeout(render,Math.max(1,expires-Date.now()+1));
+ clearTimeout(expiryTimer);const currentTime=Date.now(),deadlines=[Portfolio.evidenceExpiry(state.accounts,state.positions,currentTime),PriceUpdate.nextMarketDeadline(state.positions,currentTime)].filter(t=>t!==null);
+ if(deadlines.length)expiryTimer=setTimeout(render,Math.max(1,Math.min(...deadlines)-Date.now()+1));
  renderStopProximity(selected,state.positions);
  const shockRaw=get('dashboardShock').value,collRaw=get('dashboardCollateralShock').value;
  const summary=get('dashboardTotals'),accountList=get('dashboardAccounts'),themes=get('dashboardThemes'),alerts=get('dashboardAlerts'),audit=get('dashboardAudit');[summary,accountList,themes,alerts,audit].forEach(x=>x.replaceChildren());
- const overviewBoxes=[get('openingRiskOverview'),get('dashboardPriority')];for(const box of overviewBoxes){box.replaceChildren();box.dataset.kind='unknown';}
+ const overviewBoxes=[get('openingRiskOverview'),get('dashboardPriority')];
  const now=Date.now(),modelSettings={shock:Number(shockRaw),collateralShock:Number(collRaw),threshold:get('dashboardStopDistance').value};
  // Invalid stress settings must not hide the known non-stress warnings. Use
  // an explicit separate 10% hypothetical opening view, not a silent input default.
@@ -72,7 +92,7 @@
  const settings=validStress?modelSettings:{shock:10,collateralShock:10,threshold:modelSettings.threshold};
  let overview;
  try{overview=RiskDashboard.overview(state,settings,now);renderOverview(overview,overviewBoxes[0],true);renderOverview(overview,overviewBoxes[1]);if(!validStress)for(const box of overviewBoxes)note(box,'入力中の逆行率/担保下落率は不正です。上は別の仮定10%/10%の参考で、入力した試算ではありません。');}
- catch(e){for(const box of overviewBoxes)note(box,'登録データの全口座リスクを確認できません。口座・建玉を確認してください。');}
+ catch(e){get('openingRiskTitle').textContent='全口座の優先確認｜未判定';for(const box of overviewBoxes){box.replaceChildren();box.dataset.kind='unknown';note(box,'登録データの全口座リスクを確認できません。口座・建玉を確認してください。');}}
  if(!validStress){note(alerts,'逆行率・代用担保下落率を入力してください。未入力は0%とみなしません。');return;}
  let result;try{result=RiskDashboard.calculate(selected,choice.value==='all'?state.positions:state.positions.filter(p=>selected.some(a=>a.id===p.account)),Number(shockRaw),Number(collRaw),Date.now(),state.positions);}
  catch(e){note(alerts,'試算条件が不正です：逆行率0〜99%、担保下落率0〜100%の範囲で入力してください。');return;}
@@ -88,7 +108,7 @@
  if(result.marginUnknown)note(alerts,`信用維持率の試算ができない口座：${result.marginUnknown}件。建代金・保証金情報を確認してください。`);
  if(!result.positionCount)note(alerts,'建玉未登録：損失額0円は安全を意味しません。');note(alerts,'価格差損益・撤退時損益には信用金利・手数料・逆日歩・税金・スリッページは含みません。');note(alerts,'画像OCRによる数値は未確認のことがあります。表示は登録データの静的試算であり、現在のSBI口座残高や追証判定を保証しません。');
  note(alerts,'全建玉が同じ割合だけ不利に変動する仮定（買いは下落・売りは上昇）。売買・手数料・担保掛目の変化・約定不能・市場連動性は反映しません。代用株式が建玉にも含まれると影響を重複して見る可能性があります。');
- for(const a of result.byAccount){let c=el('div','','result');c.append(el('h3',a.name));metric(c,'純資産 / 建玉時価',fmt(a.equity)+' / '+fmt(a.gross));metric(c,'信用時価 / 建玉件数',fmt(a.credit)+' / '+a.positionCount+'件');metric(c,'建値からの価格差損益（概算）',fmt(a.unrealized));metric(c,'撤退価格での建値からの損益',!a.riskComplete?'未判定':fmt(a.stopPnl),!!(!a.riskComplete));metric(c,'撤退リスク',!a.riskComplete?fmt(a.risk)+'（未判定あり）':fmt(a.risk),!!(!a.riskComplete));metric(c,'口座損失予算',a.accountBudget===null?'未設定・不正':fmt(a.accountBudget));metric(c,'口座リスク予算超過',a.budgetStatus==='exceeded'?(a.riskComplete?'登録値で超過':'登録値では超過／未判定'):a.budgetStatus==='reference'?'登録値の試算範囲内（実口座未確認）':'未判定',a.budgetStatus!=='reference');metric(c,'通常損失予算の残り',a.budgetRemaining===null?'未判定':fmt(a.budgetRemaining),a.budgetRemaining===null);metric(c,'同時逆行の追加損失',fmt(a.stress));if(a.margin?.valid){metric(c,'現在維持率（登録値）',pct(a.margin.before));metric(c,'逆行＋担保下落後（概算）',pct(a.margin.after),a.margin.after<a.margin.threshold);metric(c,'追証基準までの余裕（現在）',fmt(a.margin.buffer),a.margin.buffer<=0);metric(c,'現状の基準不足額（概算）',fmt(a.margin.currentShortfall),a.margin.currentShortfall>0);metric(c,'試算後の基準不足金',fmt(a.margin.shortfall),a.margin.shortfall>0);note(c,'試算の内訳：信用建玉逆行 '+fmt(a.margin.creditLoss)+' ／ 代用担保下落 '+fmt(a.margin.collateralLoss)+'。利益回復は見込まず、実際の追証確定額ではありません。');}else if(a.margin){note(c,'維持率は未判定：'+a.margin.reason);if(a.recordedMargin&&a.recordedMargin.ratio<=a.recordedMargin.threshold)c.append(el('p','登録保証金/信用建代金の比率が基準以下 '+pct(a.recordedMargin.ratio)+'。時点・照合等未確認。SBIで確認','warn'));}if(!a.positionCount)note(c,'建玉は未登録です。口座リスク0円を安全判定に使用しないでください。');for(const reason of a.evidenceReasons)note(c,reason);if(!a.lastPositionChange)note(c,'建玉の更新日時不明：最新の保有状況とは判断できません。');else if(!Number.isFinite(Date.parse(a.lastPositionChange))||Date.now()-Date.parse(a.lastPositionChange)>86400000)note(c,'注意：建玉情報が24時間以上前、または時刻が不正です。');note(c,'最終建玉更新：'+when(a.lastPositionChange));note(c,'信用建玉照合：'+when(a.reconciledAt));note(c,'保証金入力：'+when(a.marginUpdatedAt));accountList.append(c);}
+ for(const a of result.byAccount){let c=el('div','','result');c.append(el('h3',a.name));metric(c,'純資産 / 建玉時価',fmt(a.equity)+' / '+fmt(a.gross));metric(c,'信用時価 / 建玉件数',fmt(a.credit)+' / '+a.positionCount+'件');metric(c,'建値からの価格差損益（概算）',fmt(a.unrealized));metric(c,'撤退価格での建値からの損益',!a.riskComplete?'未判定':fmt(a.stopPnl),!!(!a.riskComplete));metric(c,'撤退リスク',!a.riskComplete?fmt(a.risk)+'（未判定あり）':fmt(a.risk),!!(!a.riskComplete));metric(c,'口座損失予算',a.accountBudget===null?'未設定・不正':fmt(a.accountBudget));metric(c,'口座リスク予算超過',a.budgetStatus==='exceeded'?(a.riskComplete?'登録値で超過':'登録値では超過／未判定'):a.budgetStatus==='reference'?'登録値の試算範囲内（実口座未確認）':'未判定',a.budgetStatus!=='reference');metric(c,'登録値の通常損失予算残り',a.budgetRemaining===null?'未判定':fmt(a.budgetRemaining),a.budgetRemaining===null);metric(c,'同時逆行の追加損失',fmt(a.stress));if(a.margin?.valid){metric(c,'登録時点の維持率（参考）',pct(a.margin.before));metric(c,'逆行＋担保下落後（概算）',pct(a.margin.after),a.margin.after<a.margin.threshold);metric(c,'登録値による基準との差',fmt(a.margin.buffer),a.margin.buffer<=0);metric(c,'登録値による基準不足額（概算）',fmt(a.margin.currentShortfall),a.margin.currentShortfall>0);metric(c,'試算後の基準不足金',fmt(a.margin.shortfall),a.margin.shortfall>0);note(c,'試算の内訳：信用建玉逆行 '+fmt(a.margin.creditLoss)+' ／ 代用担保下落 '+fmt(a.margin.collateralLoss)+'。利益回復は見込まず、実際の追証確定額ではありません。');}else if(a.margin){note(c,'維持率は未判定：'+a.margin.reason);if(a.recordedMargin&&a.recordedMargin.ratio<=a.recordedMargin.threshold)c.append(el('p','登録保証金/信用建代金の比率が基準以下 '+pct(a.recordedMargin.ratio)+'。時点・照合等未確認。SBIで確認','warn'));}if(!a.positionCount)note(c,'建玉は未登録です。口座リスク0円を安全判定に使用しないでください。');for(const reason of a.evidenceReasons)note(c,reason);if(!a.lastPositionChange)note(c,'建玉の更新日時不明：最新の保有状況とは判断できません。');else if(!Number.isFinite(Date.parse(a.lastPositionChange))||Date.now()-Date.parse(a.lastPositionChange)>86400000)note(c,'注意：建玉情報が24時間以上前、または時刻が不正です。');note(c,'価格の現在性は未確認：登録価格 '+a.marketEvidence.count+'件、同一予定ザラ場・5分未満 '+a.marketEvidence.recent+'件。');note(c,'最終建玉更新：'+when(a.lastPositionChange));note(c,'信用建玉照合：'+when(a.reconciledAt));note(c,'保証金入力：'+when(a.marginUpdatedAt));accountList.append(c);}
  note(themes,'複数テーマの建玉は各テーマに全額計上。テーマ別割合の合計は100%を超えることがあります。口座全体では重複計上しません。');
  for(const t of result.themes){let c=el('div','','result');c.append(el('h3',t.name));metric(c,'建玉時価 / 件数',fmt(t.gross)+' / '+t.count+'件');metric(c,'登録建玉時価に占める割合',scopeComplete&&result.totalGross?pct(t.gross/result.totalGross*100):'未判定',!scopeComplete);metric(c,'撤退リスク',!scopeComplete||!t.riskComplete?fmt(t.risk)+'（未判定あり）':fmt(t.risk),!scopeComplete||!t.riskComplete);metric(c,'同時逆行試算',fmt(t.stress));for(const a of result.byAccount){const trow=a.themeRisks.find(x=>x.theme===t.name);if(!trow)continue;metric(c,a.name+' / テーマ予算',trow.budget===null?'未設定・不正':fmt(trow.budget));metric(c,a.name+' / テーマ上限判定',trow.status==='exceeded'?(a.riskComplete?'登録値で超過':'登録値では超過／未判定'):trow.status==='reference'?'登録値の試算範囲内（実口座未確認）':'未判定',trow.status!=='reference');}themes.append(c);}
  }

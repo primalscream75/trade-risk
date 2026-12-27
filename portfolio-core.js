@@ -37,15 +37,15 @@ const Portfolio={
   }
   const accountBudget=budget(account?.limit),themeBudget=budget(account?.themeLimit),credit=this.creditReconciliation(account,own,now),reasons=[];
   if(!accountIdValid)reasons.push('口座IDが欠落または不正です');
-  if(counts.empty)reasons.push('建玉登録0件。保有なしとは判定できません');
   if(counts.duplicate)reasons.push('建玉ID・集約/明細・明細IDの重複またはID欠落。二重計上の可能性があります');
+  if(counts.empty)reasons.push('建玉登録0件。保有なしとは判定できません');
   if(counts.invalid)reasons.push('既存建玉の種類・株数・価格が不正：'+counts.invalid+'件');
   if(counts.missing+counts.breached)reasons.push('既存建玉の撤退価格（損切り）が未設定・突破済み・不正：'+(counts.missing+counts.breached)+'件');
   if(counts.stale)reasons.push('既存建玉の価格更新（実際の価格時点）が24時間以内と確認できない：'+counts.stale+'件');
   if(counts.unclassified)reasons.push('テーマ未分類の既存建玉：'+counts.unclassified+'件。テーマ集中リスクは未確認');
   if(!credit.valid)reasons.push(...credit.reasons);
   if(!positive(num(account?.equity)))reasons.push('口座純資産が未登録・不正です');
-  return {rows,counts,credit,accountBudget,themeBudget,complete:reasons.length===0,reasons};
+  return {rows,counts,credit,accountBudget,themeBudget,complete:reasons.length===0,reasons,marketEvidence:PortfolioQuote.summarizeMarketEvidence(own,now),currentAssessment:'unverified'};
  },
  // A strictly numeric historical input ratio can be a warning even if
  // live/registered credit reconciliation is absent. It is not a verified rate.
