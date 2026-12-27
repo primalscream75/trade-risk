@@ -570,3 +570,7 @@ VM実handler：旧P1 24h−1s→+2s拒否・保存なし、pending write→pages
 
 ### RC38-R2実Chrome事前合格（本体同一）
 独立R2 fcecae0fcb02afa08f933de8012d0c85215d95c8 PASS。初回実mobileで追加legacy設定fixtureが復元設定nullのreload直後に再注入され、fenceが別タブ不整合と判定して全消去待ちtimeout。旧アプリのfail-closedは正常。test-onlyでlegacy時刻設定seedを初回portfolio未作成時に限定し、復元後にfence外更新しない（本体変更なし、旧assert不変）。ローカルChrome opening/320/390全mobile成功、時点非hydration・明示入力4鍵不変、DOM-only/confirm期限跨ぎ/確認中変更の全拒否4鍵、候補保持/再入力/正常update/旧全復元・削除/他口座保持。実WebKit/PWA/専用CIは後段。main/Pages不変。
+
+## RC38-R2候補凍結（公開なし）
+独立 app fcecae0fcb02afa08f933de8012d0c85215d95c8 PASS / test-only 05fe91c029430f817734c7313f955f5e54397281 / ローカルChrome opening/320/390全実操作合格。[専用CI52096369585](https://github.com/primalscream75/trade-risk/actions/runs/52096369585) trigger41371cef5fc72a9617bc87346d707f7ae397169b、verify161086826774/mobile161086826489両success、1回起動。直接ログ213静的・Node、実Chromium/WebKit opening＋320/390全4mobile（時刻非保存/期限失効/DOM変更/確認中変更/正常更新/旧復元）。旧版→RC38 48資産exact PWA保持/失敗/offline、真2タブ/期間/縮小/履歴両engineすべて成功、artifact17970089151。実iPhone/SBI、本人60/20/60秒、原資料全件性/現在価格の認定は未評価。公開/main/Pages不変、main74e835d33129230a714ee59e4a78895e9c2036d9直接確認。
+受入資料更新：acceptance/rc28-device-kit 51d513772409603019c0411e127415fe5b00341a、旧17項目に同一合成4口座/RC38差分、寄り前/引け前レビューとデータ準備時間を分け、実機/CSVの承認なし。残S合法取得・SBI全件同時照合/実iPhone受入のため実際の利用根拠が必要。次候補RC39は既存EventReview意図を再利用し、保有中/引け前の本人イベント確認を登録銘柄集合・口座ID・JST日・変更/復帰で失効する一時補助に限定。現保有安全・公式イベント・売買推奨を認定せず、外部取得なし、既存優先警告を押し下げない。別候補・独立審査へ。
