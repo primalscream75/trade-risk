@@ -1,0 +1,40 @@
+[
+  {
+    "width": 320,
+    "panelHeight": 173.734375,
+    "inputOffset": 494.734375,
+    "routeTaps": 1,
+    "routeMs": 45,
+    "errors": [],
+    "external": [],
+    "orderAndAddDraftUnchanged": true,
+    "fourKeysUnchangedOnRoute": true,
+    "knownExceededRetained": true,
+    "lotWeightedEntryCorrect": true,
+    "otherAccountIndependent": true,
+    "shortAdverseCorrect": true,
+    "noMatchNotSafety": true,
+    "costBasisComparisonCorrect": true,
+    "profitDoesNotOffsetKnownBudget": true,
+    "oldStopMixedUnverified": true
+  },
+  {
+    "width": 390,
+    "panelHeight": 156.1875,
+    "inputOffset": 457.1875,
+    "routeTaps": 1,
+    "routeMs": 60,
+    "errors": [],
+    "external": [],
+    "orderAndAddDraftUnchanged": true,
+    "fourKeysUnchangedOnRoute": true,
+    "knownExceededRetained": true,
+    "lotWeightedEntryCorrect": true,
+    "otherAccountIndependent": true,
+    "shortAdverseCorrect": true,
+    "noMatchNotSafety": true,
+    "costBasisComparisonCorrect": true,
+    "profitDoesNotOffsetKnownBudget": true,
+    "oldStopMixedUnverified": true
+  }
+]
