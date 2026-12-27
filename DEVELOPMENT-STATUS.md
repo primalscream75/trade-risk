@@ -502,3 +502,13 @@ R3 ab7bfde3e244d82ccd603849a68101ad18687e71。R2独立HOLD：未解析非空raw�
 - [SBI PC版公式ガイド（p3）](https://search.sbisec.co.jp/v2/popwin/guide/tool/pc/trade_guide_dstock_s_06.pdf#page=3) に口座管理→信用建玉一覧→CSVダウンロード、個別/一括表示切替を確認。保有証券CSVの実ヘッダ/文字コード/全件性・スマホ対応・取込利用条件は未確認、実ファイル/実口座/認証へアクセスなし。[信用決済履歴CSV](https://search.sbisec.co.jp/v2/popwin/help/manage_11_01.html) は過去決済で当前保有と混同不可。画像OCRより公式CSVの取込契約調査を優先、本人が確認できる匿名化ヘッダ/合成置換行が得られるまでは未知実形式を推定しない。合成schema・端末内読取・個別/一括整合・重複/欠落/不明全hold・RC32同一元資料/口座gate/価格時点別保全を設計のみ。
 - [TradingView規約 §3/27.4](https://www.tradingview.com/policies/)・[公式MCP docs](https://www.tradingview.com/mcp/docs/) のデータ使用条件からリスクアプリ非表示/自動feed流用は許容されない。MCP個人向け個別照会仕様も観測時刻・遅延が根拠として不足。TVデータを本アプリへ流用せず、取込使用を明示許可された取得元のみ。既存外部向け価格コピー依頼文を次期R4で明確化、外部通信を追加しない。[J-Quants公式help](https://jpx-jquants.com/en/help/plan) 無料12週間遅延は場中判定に不適。
 - 予定建値基準仮定比較は旧RC34別draft、次入力UX/安全修正と独立。実SBI形式・実iPhone/20/60/60秒・現在価格・画像OCR未確認、main/Pages公開変更なし。
+
+
+## RC35（RC34A-R4）条件付きUX候補：全保留資料の見やすさ・価格コピーの許可と非同期整合
+コード 2d4f9add4beb83660ce4ef2496d42fff3e3dd9d2、development/rc35-import-ux-permission。RC34A-R3 app ab7bfde3e244d82ccd603849a68101ad18687e71/docs a324c6d8949fe7b7c8b8a6d17fc5c12047cae29d の上に独立保全。RC34A-R3専用CI52088644215はverify成功・mobile依存インストール未確定のため、RC35も正式基準凍結/公開/CI起動なし（根拠のない成功扱いをしない）。R3の単一貼付文法・全資料no-write・手動空欄・保存gateと旧テストは保持。
+- 保留時は赤系の短い『保存できません／資料全体を確認』＋理由/次動作、集計短縮/確認内訳折畳、原資料確認必須・認識数≠建玉数。全資料保留時の独立候補はread-only summary（編集コントロール生成なし）、明示除外後も全保留解除なし。正常資料の編集は従来通り。unsafe parseを新警告表示で隠さない。
+- 価格コピーは本アプリへのデータ取込利用を明示許可された取得元のみ、TradingView由来データの流用不可、時点/遅延/許可/価格不明を除外。コードだけコピー（口座名/数量なし）。非同期clipboard中は同時copyのみ禁止、口座/新入力は変更可能。request serial/口座/銘柄集合/候補revision/署名の一致でのみ結果とfallback表示、旧context時は新draft保持・旧依頼を使用せず再操作。正常同contextの失敗fallbackは旧未保存候補・時点を消去、保存値は変更なし。
+- 全旧Node/static212/CJS PASS。実handler VM：copy成功/失敗・A→B late failure、A→B→A late success、同口座入力変更、並行copy拒否、同context fallback消去、書込0。旧stale/重複/未知source/4鍵no-write回帰保持・read-only assertion追加。独立exact 6blob/実VM内部合格、重大新規なし。
+- [前後実画・ログ](https://github.com/primalscream75/trade-risk/blob/2afce447fa8418b5aeb695f28f097ab98d5211d4/qa/rc35-ui/RC35-IMPORT-UX.md) 同合成Chromium320/390、混在保留領域1664→802/1557→743px（約−52%）、未知折畳852→675/762→636px。赤banner/独立候補編集欄なし・全拒否4鍵exact・正常Aのみ登録、他口座/旧stop/theme保持、quote時点null。実DOM clipboard stubで明示許可・TV禁止/合成コード5803のみ、late A failureでBの候補1300/4鍵不変、再操作案内、外部通信/ページエラーなし。独立画像支持。実OS clipboard/実人入力時間/iPhone/SBI形式・全保有/画像OCR未確認。
+- SBI-CSV-LOCAL-IMPORT-PLAN.md：既存PC信用CSVの公式確認、株アプリ別ビュー/現物一括個別と単価表示差、Apple Live Text/Shortcuts共有シート/clipboard公式参照、実形式不明のため合成contractのみ。IMPORT-COVERAGE-MARKER-DESIGN.md：将来の安全部分取込には全保有不足markerの原子保存/復元carry/明示全件照合まで解除しない条件（設計のみ）。外部API/画像/実口座/実データ/実注文なし。
+- 次RC36は保全した元RC34仮定比較を本候補に追従させ、読取専用Risk.addComparisonの建値基準損益と旧撤退条件差を分離、既存1R/注文/口座損失予算/確定損とは混同しない。まだ別draft。main/Pages不変。
