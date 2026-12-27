@@ -87,8 +87,12 @@ async function scenario(engine,name,url,width=390){
   const addDraftBefore=await page.locator('#ap').inputValue();
   await page.locator('#pretradeAdditionReview').getByRole('button',{name:'ナンピン比較へ（入力は引き継がない）'}).click();
   assert.ok(await page.locator('section#add').isVisible());
+  assert.equal(await page.locator('#extraTools').evaluate(x=>x.open),true,'direct addition route opens the secondary menu');
   assert.equal(await page.locator('#ap').inputValue(),addDraftBefore,'existing add draft retained');
   await page.locator('[data-tab="pretrade"]').click();
+  // Restore this scenario's pre-existing collapsed menu before the old navigation tests.
+  await page.locator('#extraTools > summary').click();
+  assert.equal(await page.locator('#extraTools').evaluate(x=>x.open),false,'return to prior collapsed menu state');
   assert.equal(await page.locator('#pretradeForm [name="entry"]').inputValue(),'4900');
   assert.equal(await page.locator('#pretradeForm [name="qty"]').inputValue(),'100');
   assert.equal(await page.locator('#pretradeForm [name="stop"]').inputValue(),'4700');
