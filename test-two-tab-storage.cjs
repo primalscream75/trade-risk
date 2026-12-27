@@ -85,6 +85,53 @@ const importRow=(page,code='2000')=>page.evaluate(async c=>{const row={account:'
  await winner.waitForFunction(()=>document.querySelector('#backupStatus').textContent.includes('復元できません'));
  A.deepEqual(await exact(winner),saved,'failed restore rolled back both keys and revisions');
  A.deepEqual(await winner.evaluate(()=>TradeRiskPortfolio.snapshot()),JSON.parse(saved[0]),'failed restore did not mutate committed portfolio');
+
+ // RC41: delayed file reads, re-selection (even A->B->A) and a real
+ // pending Web Lock must not change either raw key or revision.
+ const replacementBackup=await winner.evaluate(f=>JSON.stringify(BackupCore.make({...f,positions:f.positions.map(x=>({...x,qty:300}))},{assets:'987000'})),fixture);
+ const setBackup=async(name,body)=>winner.locator('#backupFile').setInputFiles({name,mimeType:'application/json',buffer:Buffer.from(body)});
+ const replaceSelection=async(body,returnOriginal)=>winner.evaluate(({body,returnOriginal})=>{
+  const input=document.querySelector('#backupFile'),original=input.files[0];
+  const select=file=>{const dt=new DataTransfer();dt.items.add(file);input.files=dt.files;input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));};
+  select(new File([body],'replacement-synthetic.json',{type:'application/json'}));if(returnOriginal)select(original);
+ },{body,returnOriginal});
+ for(const returnOriginal of [false,true]){
+  await setBackup('delayed-old-synthetic.json',rollbackBackup);
+  await winner.evaluate(()=>{
+   const original=File.prototype.text;window.__restoreReadStarted=false;
+   File.prototype.text=function(){window.__restoreReadStarted=true;let begin;const p=new Promise(r=>{begin=r;});window.__releaseRestoreRead=()=>{File.prototype.text=original;begin();};return p.then(()=>original.call(this));};
+   window.__pendingRestore=document.querySelector('#backupImport').onclick();
+  });
+  await winner.waitForFunction(()=>window.__restoreReadStarted&&GuardedStorage.isBusy());
+  await replaceSelection(replacementBackup,returnOriginal);
+  await winner.evaluate(async()=>{window.__releaseRestoreRead();await window.__pendingRestore;});
+  A.match(await winner.locator('#backupStatus').textContent(),/選択したバックアップが変わった/,'stale read fails closed');
+  A.deepEqual(await exact(winner),saved,'re-selected backup preserves all four raw/revision keys');
+  A.equal(await winner.evaluate(()=>GuardedStorage.isBusy()),false,'stale read releases busy state');
+ }
+ await setBackup('cancel-synthetic.json',replacementBackup);
+ const cancel=await winner.evaluate(async()=>{
+  const old=window.confirm;let message='';window.confirm=m=>{message=m;return false;};
+  try{await document.querySelector('#backupImport').onclick();return message;}finally{window.confirm=old;}
+ });
+ A.match(cancel,/cancel-synthetic\.json/);A.match(cancel,/作成日時（UTC）：\d{4}-/);
+ A.match(await winner.locator('#backupStatus').textContent(),/キャンセル/);
+ A.deepEqual(await exact(winner),saved,'cancelled restore keeps all four keys');
+ await setBackup('lock-old-synthetic.json',rollbackBackup);
+ await winner.evaluate(()=>new Promise(ready=>{navigator.locks.request(StorageGuard.lockName,{mode:'exclusive'},()=>new Promise(release=>{window.__releaseRestoreLock=release;ready();}));}));
+ await winner.evaluate(()=>{window.__pendingRestore=document.querySelector('#backupImport').onclick();});
+ let queuedRestore=false;
+ try{
+  queuedRestore=await winner.evaluate(async()=>{for(let i=0;i<150;i++){const l=await navigator.locks.query();if(l.pending.filter(x=>x.name===StorageGuard.lockName).length===1)return true;await new Promise(r=>setTimeout(r,20));}return false;});
+  A.equal(queuedRestore,true,'restore is waiting at actual Web Lock');
+  await replaceSelection(replacementBackup,false);
+  await winner.evaluate(async()=>{await document.querySelector('#backupImport').onclick();});
+ }finally{await winner.evaluate(()=>window.__releaseRestoreLock());}
+ await winner.evaluate(async()=>{await window.__pendingRestore;});
+ A.match(await winner.locator('#backupStatus').textContent(),/選択したバックアップが変わった/,'lock-time selection change rejected in transaction');
+ A.deepEqual(await exact(winner),saved,'stale queued restore and duplicate click preserve all four keys');
+ A.deepEqual(await winner.evaluate(()=>TradeRiskPortfolio.snapshot()),JSON.parse(saved[0]),'stale restore did not mutate committed memory');
+ A.equal(await winner.evaluate(()=>GuardedStorage.isBusy()),false);
  // A failure during full deletion similarly cannot remove saved holdings or resurrect an old copy.
  await winner.evaluate(()=>{const original=Storage.prototype.removeItem;let once=true;Storage.prototype.removeItem=function(k){if(once&&k==='trade-risk-v01'){once=false;throw new Error('synthetic delete failure');}return original.call(this,k);};document.querySelector('#backupDeleteAll').closest('details').open=true;});
  await winner.locator('#backupDeleteAll').click();
