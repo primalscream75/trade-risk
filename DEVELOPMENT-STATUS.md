@@ -427,3 +427,10 @@ RC30コード338bb78c5d5dfdae769dd699fbf6bd7420ed553c development/rc30-market-co
 - 全既存Node（静的212）＋追加異常ID/孤児/銘柄/縮小/履歴/期限回帰PASS、CJS構文PASS。既存実ブラウザに4口座・期限・実ID all・未保存保護・4鍵不変回帰追加。独立再審査/専用CI待ち。実端末・SBI未確認。
 - [合成実画と評価](https://github.com/primalscream75/trade-risk/blob/6d31a0b82c1682585dbc03a4fe6516108b3741cb/qa/rc31-ui/RC31-UI-REVIEW.md) 320/390×844、1操作37〜55ms（各機械1回）、注文・価格・縮小draft、永続状態不変。独立画像では安全導線を限定支持、初画面ボタン位置への指摘で口座見出し直下へ移動。移動前画像、最終位置実画未確認。20/60/60秒は人間未計測。main/Pages変更なし。
 - 次RC32：OCR/文字貼付の入力変更・口座変更・解析失敗で旧候補を保存できる重大経路を合成VM確認済、元資料と口座を固定し保存前/確認後の再検証、候補重複・欠落を明示、元保存を破壊しない。RC31に混ぜない。画像OCRは引き続き停止、外部APIなし。
+
+
+### RC31-R2/R3 再審査・失敗を記録
+- R2 c354ff3ff290ebf536513a2f78eb300bd538f404：Readinessでも全口座のpositionID重複を参照するよう共通化、選択口座のみで誤って登録条件を満たさない。独立再審査合格（同名/孤児/不正/重複・古値既知超過維持）。
+- [最終配置の再実画](https://github.com/primalscream75/trade-risk/blob/d2745bb95f502e94fd24de45c0c6ea49c5df1b9c/qa/rc31-ui/RC31-UI-REVIEW.md) 320/390×844、全5操作各1タップ27〜59ms機械、全draft/永続値保持。独立画像：3導線初画面内に改善、限定支持。縦3ボタンで次警告が見えにくい/説明長めは次期UI実機確認。実人時間未評価。
+- CI52083543482 trigger9c0ce9dde6a19a08e29201e74e5c5a5498e8f3a1：verify161045632954成功、mobile161045633273ではChromium/WebKit320/390実操作全合格、PWA offline assertion『legacy quote provenance is unknown offline』FAIL、後続2タブ/期間/縮小/履歴はskip。新銘柄識別未確認が先頭警告となり旧価格時点警告がprimaryから見えなくなった根因。テスト弱めず。
+- R3 6dcb040b22e11ab6acd6b7b1aee26ad83c8f07e0：価格時点未確認件数をprimaryに独立短文表示し全理由詳細・識別警告保持。PWA旧assert保持＋識別未確認visible assert追加、全Node合格。独立再確認/専用CI待ち、R2/R3を正式凍結しない。公開main/Pages未変更。
