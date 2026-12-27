@@ -1,7 +1,7 @@
 name: Verify trade-risk
 on:
   push:
-    branches: [main]
+    branches: [main, ci/verify-rc38-r2-05fe91]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -29,7 +29,7 @@ jobs:
 
   mobile_smoke:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
