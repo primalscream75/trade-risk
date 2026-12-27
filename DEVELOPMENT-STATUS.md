@@ -447,3 +447,9 @@ RC30コード338bb78c5d5dfdae769dd699fbf6bd7420ed553c development/rc30-market-co
 - 同口座・同コード・同区分・同明細IDを持つ候補重複は先着登録せず全候補保留、既存の集約/明細混在、明細/口座隔離を維持。既存登録済みの削除を候補除外と混同しない。UI/永続importの共通strict validatorで非数値、bool、配列、16進文字、safeInteger範囲外、非有限金額を拒否。保存側の口座ID検証と重複一意性にも適用。不正行混在は部分的先着登録を避けるため全保存拒否。既存のLotCoreの登録済み衝突保留、撤退/テーマ保持、価格時点未確認・照合失効、保存ガードを保つ。
 - 全既存Node（静的212）PASS・CJS構文PASS。実handler VMの9種stale/変更/保存競合/再試行/消費、追加strict数値、重複全件保留・別口座/明細回帰、新実ブラウザ回帰を追加。旧テストで重複片側登録を許したassertは0登録/2保留へ安全強化。実browser/PWA/2tabまでの専用CIは独立再審査後一回、CI未実施。実SBI形式/画像OCR（停止維持）/実機/操作20/60/60秒・正式2.0未確認。公開main/Pages未変更。
 - 次RC33は注文前の同一銘柄追加可能性を既存計算・ナンピン導線と結合、口座/区分/明細を分けて現在価格安全や発注推奨を断定しない。外部取得や新しい保存は不要。設計・純粋モデルは別ローカルdraft。
+
+
+### RC32 独立再審査とCI失敗・R2修正
+95d4deddbc04deb76663e13523fb294b51b24660 独立再審査：VM13ケース、追加3誤保存0、不正数値7拒否、同identity全保留、別口座/lot、既存stop/theme/価格時点null・信用照合失効・4鍵経路を合格。破損既存cross-account duplicate positionIdはStopHistory rollbackで永続なし、より早い拒否は次課題。
+CI52084663598 trigger76f584eb41717d1494a13973165bc942029e1e01：verify161049273066成功、mobile161049272834の優先混在/期限Chromium/WebKit成功、続く操作シナリオで『stale batch attempts preserve all stored values』FAIL、PWA/2tab/後続skip。直接差分ログ：portfolio raw/revision・settings rawは完全同じで、設定revisionのみ2回の明示口座選択の既存設定保存により変化。app.js の既存input[id]/select[id]入力保存に importAccount が含まれる（旧設定挙動）。候補保存と設定選択を区別して検証する必要。
+R2 1f27e921656d02d36cc2a494cc0d114dba5f7fa4 はテストだけを修正。テキスト変更・失敗解析の4鍵exact、明示B選択の設定commitを待ってportfolio2鍵・設定他フィールドを完全一致assert、B stale保存試行直前直後4鍵exact、A再選択の設定commit/旧設定raw復帰＆portfolio2鍵不変、A stale保存拒否4鍵exact、DOM直接/confirm中変異と重複directも4鍵exact。旧成功保存・他試験を維持。全Node/CJS PASS。独立差分確認・専用CI待ち。アプリコード変更なし、正式凍結不可、公開未変更。
