@@ -120,13 +120,17 @@ async function importPositions(payload){
 }
 document.addEventListener('trade-risk-import',event=>{const task=importPositions(event.detail?.positions||[]);event.detail?.resolve?.(task);});
 const bulkAccount=get('bulkPriceAccount'),bulkRows=get('bulkPriceRows'),bulkTime=get('bulkPriceTime'),bulkInfo=get('bulkPriceInfo');
-const bulkPaste=get('bulkPricePaste');let bulkContextRevision=0,bulkRequestSerial=0,bulkCopyPending=false;
+const bulkPaste=get('bulkPricePaste');let bulkContextRevision=0,bulkRequestSerial=0,bulkCopyPending=false,bulkSaving=false,bulkConfirming=false;
 function bulkDraftSignature(){return JSON.stringify([bulkPaste.value,bulkTime.value,[...bulkRows.querySelectorAll('input')].map(x=>[x.dataset.priceId,x.value])]);}
 function discardBulkDraft(){++bulkContextRevision;for(const input of bulkRows.querySelectorAll('input'))input.value='';bulkTime.value='';}
 bulkPaste.addEventListener('input',()=>{discardBulkDraft();bulkInfo.textContent='貼り付け一覧が変更されたため未保存の候補を消去しました。一覧から入力するか、価格を新たに手入力してください。登録済み価格・時点は変わりません。';});
 bulkRows.addEventListener('input',()=>{++bulkContextRevision;bulkTime.value='';bulkInfo.textContent='候補価格が変更されました。この価格の実際の時点を入力し直してください。';});
 
-bulkTime.addEventListener('input',()=>{++bulkContextRevision;});
+function priceTimeJST(value){const t=Date.parse(value);return Number.isFinite(t)?new Date(t).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'}):null;}
+bulkTime.addEventListener('input',()=>{++bulkContextRevision;const jst=priceTimeJST(bulkTime.value);if(jst)bulkInfo.textContent='入力された価格時点（日本時間）：'+jst+'。価格提供元の実際の時点か確認し、保存してください。';});
+window.addEventListener('pageshow',event=>{bulkTime.value='';++bulkContextRevision;if(event.persisted)bulkInfo.textContent='画面の再開で価格時点を未確認に戻しました。実際の時点を再入力してください。価格候補は保持しています。';});
+function setBulkSaving(active){bulkSaving=active;for(const input of [bulkAccount,bulkPaste,bulkTime,get('bulkPriceFill'),get('bulkPriceSave'),...bulkRows.querySelectorAll('input')])input.disabled=active;get('bulkPriceRequest').disabled=active||bulkCopyPending;}
+
 function refreshBulkPrices(){
  get('bulkPricePaste').value='';
  const old=bulkAccount.value;bulkAccount.replaceChildren(new Option('口座を選択',''));
@@ -143,7 +147,7 @@ function renderBulkRows(){
 }
 bulkAccount.onchange=()=>{get('bulkPricePaste').value='';bulkInfo.textContent='';renderBulkRows();};
 get('bulkPriceRequest').onclick=async()=>{
- if(bulkCopyPending){bulkInfo.textContent='価格取得依頼をコピー中です。完了後、現在の口座で再操作してください。';return;}
+ if(bulkSaving||bulkCopyPending){bulkInfo.textContent='価格取得依頼または保存を処理中です。完了後、現在の口座で再操作してください。';return;}
  const ticket=++bulkRequestSerial,account=bulkAccount.value,codes=PriceUpdate.symbols(state.positions,account);
  if(!codes.length){bulkInfo.textContent='口座を選択し、銘柄コードを登録してください。';return;}
  const revision=bulkContextRevision,signature=bulkDraftSignature();
@@ -153,24 +157,47 @@ get('bulkPriceRequest').onclick=async()=>{
  bulkCopyPending=true;get('bulkPriceRequest').disabled=true;
  try{
   await navigator.clipboard.writeText(request);
-  if(ticket!==bulkRequestSerial)return;
+  if(ticket!==bulkRequestSerial||bulkSaving)return;
   if(!same()){changed();return;}
   bulkInfo.textContent='銘柄コードだけの取得依頼をコピーしました。取込利用が明示許可された取得元だけを使い、TradingView由来データは流用しないでください。';
  }catch(e){
-  if(ticket!==bulkRequestSerial)return;
+  if(ticket!==bulkRequestSerial||bulkSaving)return;
   if(!same()){changed();return;}
   bulkPaste.value=request;discardBulkDraft();bulkInfo.textContent='コピーできませんでした。表示した取得依頼を手動でコピーしてください。未保存の候補を消去しました。';
- }finally{bulkCopyPending=false;get('bulkPriceRequest').disabled=false;}
+ }finally{bulkCopyPending=false;get('bulkPriceRequest').disabled=bulkSaving;}
 };
-get('bulkPriceFill').onclick=()=>{discardBulkDraft();const result=PriceUpdate.parseQuotes(get('bulkPricePaste').value,state.positions,bulkAccount.value);if(!result.valid){bulkInfo.textContent=result.reason+'。未保存の候補価格と時点を消去しました。登録済み価格・時点は変更していません。正しい一覧を入力するか価格を新たに手入力してください。';return;}const map=new Map(result.rows.map(x=>[x.id,x.price]));for(const input of bulkRows.querySelectorAll('input'))input.value=map.has(input.dataset.priceId)?String(map.get(input.dataset.priceId)):'';bulkInfo.textContent=result.coverage.total+'件中'+result.coverage.updated+'件を入力、未入力'+result.coverage.omitted+'件。未入力の登録価格・価格時点は更新されません。この一覧の実際の価格時点を再入力して保存してください。'+(result.unmatched.length?' 対象外：'+result.unmatched.join('、'):'');};
-get('bulkPriceSave').onclick=async()=>{if(!readyToSave())return;
+get('bulkPriceFill').onclick=()=>{if(bulkSaving)return;discardBulkDraft();const result=PriceUpdate.parseQuotes(get('bulkPricePaste').value,state.positions,bulkAccount.value);if(!result.valid){bulkInfo.textContent=result.reason+'。未保存の候補価格と時点を消去しました。登録済み価格・時点は変更していません。正しい一覧を入力するか価格を新たに手入力してください。';return;}const map=new Map(result.rows.map(x=>[x.id,x.price]));for(const input of bulkRows.querySelectorAll('input'))input.value=map.has(input.dataset.priceId)?String(map.get(input.dataset.priceId)):'';bulkInfo.textContent=result.coverage.total+'件中'+result.coverage.updated+'件を入力、未入力'+result.coverage.omitted+'件。未入力の登録価格・価格時点は更新されません。この一覧の実際の価格時点を再入力して保存してください。'+(result.unmatched.length?' 対象外：'+result.unmatched.join('、'):'');};
+get('bulkPriceSave').onclick=async()=>{
+ if(bulkSaving||bulkConfirming||!readyToSave())return;
+ const account=bulkAccount.value,owners=state.accounts.filter(a=>a?.id===account);
+ if(!Portfolio.validAccountId(account)||owners.length!==1){bulkInfo.textContent='更新先口座を確認してください。未保存入力は保持しました。';return;}
  const rows=[...bulkRows.querySelectorAll('input')].filter(x=>x.value!=='').map(x=>({id:x.dataset.priceId,price:x.value}));
- const time=Date.parse(bulkTime.value),observedAt=Number.isFinite(time)?new Date(time).toISOString():'';
- const plan=PriceUpdate.plan(state.positions,bulkAccount.value,rows,observedAt);
+ const rawTime=bulkTime.value,time=Date.parse(rawTime),observedAt=Number.isFinite(time)?new Date(time).toISOString():'';
+ const revision=bulkContextRevision,signature=bulkDraftSignature(),snapshot=JSON.stringify(state);
+ const plan=PriceUpdate.plan(state.positions,account,rows,observedAt);
  if(!plan.valid){bulkInfo.textContent=plan.reason;return;}
- if(!confirm('対象口座'+plan.coverage.total+'件中'+plan.coverage.updated+'件について、SBIで確認した価格と時点を登録しますか？未更新'+plan.coverage.omitted+'件は、以前の登録価格・価格時点のままです。'))return;
- for(const update of plan.updates){const p=state.positions.find(x=>x.id===update.id);Object.assign(p,update);}
- invalidateReconciliation(bulkAccount.value);if(await save()){render();bulkInfo.textContent=plan.coverage.total+'件中'+plan.coverage.updated+'件を更新、未更新'+plan.coverage.omitted+'件（以前の登録価格・価格時点のまま）。SBI信用建玉は再照合してください。';}else bulkInfo.textContent='価格更新は保存できませんでした。';
+ const ownerName=String(owners[0].name||'口座');
+ let approved=false;bulkConfirming=true;
+ try{approved=confirm(ownerName+'：登録 '+plan.coverage.total+'件中'+plan.coverage.updated+'件を価格時点（日本時間）'+priceTimeJST(rawTime)+'として更新しますか？未更新'+plan.coverage.omitted+'件は以前の価格・価格時点のままです。SBI等で確認した実際の価格時点か確認してください。');}
+ finally{bulkConfirming=false;}
+ if(!approved)return;
+ if(!readyToSave()||account!==bulkAccount.value||revision!==bulkContextRevision||signature!==bulkDraftSignature()||snapshot!==JSON.stringify(state)){
+  bulkInfo.textContent='確認中に口座・入力・価格時点・登録データが変わったため、保存しません。現在の入力を確認し再操作してください。';return;
+ }
+ const targets=plan.updates.map(u=>state.positions.filter(p=>p?.id===u.id&&p.account===account));
+ if(targets.some(t=>t.length!==1)){bulkInfo.textContent='更新明細の所属・重複が未確認のため、保存しません。入力は保持しました。';return;}
+ setBulkSaving(true);
+ try{
+  for(const [i,update] of plan.updates.entries())Object.assign(targets[i][0],update);
+  invalidateReconciliation(account);
+  if(await save()){render();bulkInfo.textContent=ownerName+'：'+plan.coverage.total+'件中'+plan.coverage.updated+'件を更新、未更新'+plan.coverage.omitted+'件（以前の登録価格・価格時点のまま）。SBI信用建玉は再照合してください。';}
+  else {
+   // A guarded rollback may have rendered new controls. Restore only the
+   // exact same account/draft if authorization still permits this screen.
+   if(bulkAccount.value===account&&(![...bulkRows.querySelectorAll('input')].some(f=>f.value!=='')||bulkDraftSignature()===signature)){bulkPaste.value=JSON.parse(signature)[0];const map=new Map(rows.map(r=>[r.id,r.price]));for(const field of bulkRows.querySelectorAll('input'))field.value=map.get(field.dataset.priceId)||'';bulkTime.value=rawTime;++bulkContextRevision;}
+   bulkInfo.textContent='価格更新は保存できませんでした。未保存候補を確認し再操作してください。';
+  }
+ }finally{setBulkSaving(false);}
 };
 async function updatePeriod(accountId,action){if(!readyToSave())return {valid:false,reason:'保存または再読み込みを確認してください'};const r=PeriodLossIntegration.change(state,accountId,action);if(!r.valid)return r;state.periodLossBudget=r.ledger;return (await save())?{valid:true}:{valid:false,reason:'保存できませんでした。入力内容を確認してください'};}
 window.TradeRiskPortfolio={updatePeriod,accounts:()=>GuardedStorage.accountDataAllowed()?committed.accounts.map(a=>({id:a.id,name:a.name})):[],snapshot:()=>GuardedStorage.accountDataAllowed()?JSON.parse(JSON.stringify(committed)):{accounts:[],positions:[]},importPositions};render();})();

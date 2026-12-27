@@ -18,6 +18,7 @@ A.deepEqual(P.symbols([{account:'a',code:'5803'},{account:'a',name:'銘柄 [5803
 
 A.equal(P.plan(positions,'one',[{id:'a',price:true}],t,now).valid,false);
 A.equal(P.plan(positions,'one',[{id:'a',price:null}],t,now).valid,false);
+A.equal(P.plan([{id:'a',account:'two',current:99},...positions],'one',[{id:'a',price:100}],t,now).valid,false,'duplicated ID across accounts cannot update the first match');
 
 // Partial lists remain partial, by selected account and actual registered
 // positions (not by number of distinct symbols or pasted rows).
@@ -45,11 +46,11 @@ console.log('PASS partial quote coverage and unchanged omitted observations');
  const row=element();row.dataset={priceId:'p1'};
  const fields=Object.fromEntries(['bulkPriceAccount','bulkPriceRows','bulkPriceTime','bulkPriceInfo','bulkPricePaste','bulkPriceRequest','bulkPriceFill','bulkPriceSave'].map(id=>[id,element()]));
  fields.bulkPriceAccount.value='a';fields.bulkPriceRows.querySelectorAll=()=>[row];fields.bulkPriceRows.replaceChildren=()=>{row.value='';};fields.bulkPriceRows.append=()=>{};
- const state={positions:[{id:'p1',account:'a',code:'1000',current:120,quoteObservedAt:'2026-11-28T08:00:00.000Z',quoteSource:'manual-confirmation'},{id:'p2',account:'b',code:'2000',current:210,qty:100,name:'合成B'}]};
- let saves=0,confirmations=0,copied=null,clipboardReject=false,deferClipboard=false,resolveClip,rejectClip;
+ const state={accounts:[{id:'a',name:'架空A'},{id:'b',name:'架空B'}],positions:[{id:'p1',account:'a',code:'1000',current:120,quoteObservedAt:'2026-11-28T08:00:00.000Z',quoteSource:'manual-confirmation'},{id:'p2',account:'b',code:'2000',current:210,qty:100,name:'合成B'}]};
+ let saves=0,confirmations=0,copied=null,clipboardReject=false,deferClipboard=false,resolveClip,rejectClip,confirmMutation=null,invalidated=[],pageshow=null,saveFail=false,deferSave=false,resolveSave;
  vm.runInNewContext(src.slice(start,end),{
-  get:k=>fields[k],state,el:()=>({append(){}}),document:{createElement:()=>({dataset:{}})},money:n=>String(n),PriceUpdate:{...P,plan:(positions,account,rows,observedAt)=>P.plan(positions,account,rows,observedAt,now)},
-  Date,Number,Map,navigator:{clipboard:{writeText:text=>{if(deferClipboard)return new Promise((resolve,reject)=>{resolveClip=()=>{copied=text;resolve();};rejectClip=reject;});if(clipboardReject)return Promise.reject(Error('clipboard blocked'));copied=text;return Promise.resolve();}}},readyToSave:()=>true,confirm:()=>{confirmations++;return true;},invalidateReconciliation:()=>{},save:async()=>{saves++;return true;},render:()=>{}
+  get:k=>fields[k],state,el:()=>({append(){}}),document:{createElement:()=>({dataset:{}})},window:{addEventListener:(k,f)=>{if(k==='pageshow')pageshow=f;}},Portfolio:require('./portfolio-core'),money:n=>String(n),PriceUpdate:{...P,plan:(positions,account,rows,observedAt)=>P.plan(positions,account,rows,observedAt,now)},
+  Date,Number,Map,navigator:{clipboard:{writeText:text=>{if(deferClipboard)return new Promise((resolve,reject)=>{resolveClip=()=>{copied=text;resolve();};rejectClip=reject;});if(clipboardReject)return Promise.reject(Error('clipboard blocked'));copied=text;return Promise.resolve();}}},readyToSave:()=>true,confirm:()=>{confirmations++;if(confirmMutation)confirmMutation();return true;},invalidateReconciliation:id=>invalidated.push(id),save:async()=>{saves++;if(deferSave)return new Promise(resolve=>{resolveSave=resolve});if(saveFail){row.value='';fields.bulkPriceTime.value='';return false;}return true;},render:()=>{}
  });
  await fields.bulkPriceRequest.onclick();A.match(copied,/リスク管理アプリへの価格データ取込利用を取得元が明示許可/);A.match(copied,/TradingView由来のデータは本アプリへ流用しない/);A.match(copied,/許可\/時点\/価格\/遅延が未確認/);A.equal(copied.split('\n').at(-1),'1000');A.equal(saves,0);
  clipboardReject=true;await fields.bulkPriceRequest.onclick();A.match(fields.bulkPricePaste.value,/TradingView由来のデータは本アプリへ流用しない/);A.equal(fields.bulkPriceTime.value,'');A.equal(saves,0);
@@ -76,6 +77,22 @@ console.log('PASS partial quote coverage and unchanged omitted observations');
  // New deliberate hand input is permitted even after invalid pasted text.
  row.value='131';fields.bulkPriceRows.listeners.input();A.equal(fields.bulkPriceTime.value,'');await save();A.equal(saves,0);
  fields.bulkPriceTime.value=t;await save();A.equal(saves,1);A.equal(confirmations,1);A.equal(state.positions[0].current,131);A.equal(state.positions[0].quoteObservedAt,'2026-11-29T09:00:00.000Z');
+ A.deepEqual(invalidated,['a'],'only the actual saved account reconciles again');
+ const reset=()=>{fields.bulkPriceAccount.value='a';fields.bulkPriceAccount.onchange();row.value='132';fields.bulkPriceRows.listeners.input();fields.bulkPriceTime.input(t);};
+ reset();const beforeConfirm=JSON.stringify(state.positions);confirmMutation=()=>{fields.bulkPriceAccount.value='b';fields.bulkPriceAccount.onchange();};await save();A.equal(saves,1);A.equal(JSON.stringify(state.positions),beforeConfirm);A.deepEqual(invalidated,['a']);A.match(fields.bulkPriceInfo.textContent,/確認中.*保存しません/);
+ reset();confirmMutation=()=>{row.value='999';};await save();A.equal(saves,1);A.equal(row.value,'999','new visible price not silently overwritten');A.equal(JSON.stringify(state.positions),beforeConfirm);
+ reset();confirmMutation=()=>{fields.bulkPriceTime.value='2026-11-29T08:59:00Z';};await save();A.equal(saves,1);A.equal(fields.bulkPriceTime.value,'2026-11-29T08:59:00Z');A.equal(JSON.stringify(state.positions),beforeConfirm);
+ reset();confirmMutation=()=>{fields.bulkPriceAccount.value='b';fields.bulkPriceAccount.onchange();fields.bulkPriceAccount.value='a';fields.bulkPriceAccount.onchange();row.value='132';fields.bulkPriceTime.value=t;};await save();A.equal(saves,1,'A→B→A context revision still rejects');A.equal(JSON.stringify(state.positions),beforeConfirm);
+ reset();confirmMutation=()=>{fields.bulkPriceSave.onclick();};await save();A.equal(saves,2,'recursive confirmation cannot save a second time');A.deepEqual(invalidated,['a','a']);
+ reset();confirmMutation=null;pageshow({persisted:true});A.equal(row.value,'132');A.equal(fields.bulkPriceTime.value,'');await save();A.equal(saves,2,'restored page requires a new observed time');
+ reset();deferSave=true;const pendingSave=save();A.equal(fields.bulkPriceAccount.disabled,true);A.equal(fields.bulkPriceTime.disabled,true);A.equal(row.disabled,true);A.equal(fields.bulkPriceSave.disabled,true);await save();A.equal(saves,3,'duplicate action cannot persist twice');resolveSave(true);await pendingSave;deferSave=false;A.equal(fields.bulkPriceAccount.disabled,false);A.equal(fields.bulkPriceSave.disabled,false);A.deepEqual(invalidated,['a','a','a']);
+ reset();saveFail=true;await save();saveFail=false;A.equal(row.value,'132');A.equal(fields.bulkPriceTime.value,t);A.match(fields.bulkPriceInfo.textContent,/保存できません/);A.equal(fields.bulkPriceAccount.disabled,false);
+ reset();deferClipboard=true;const concurrentCopy=fields.bulkPriceRequest.onclick();deferSave=true;const concurrentSave=save();
+ A.equal(fields.bulkPriceSave.disabled,true,'clipboard pending never blocks deliberate manual price save');
+ rejectClip(Error('late clipboard rejection during save'));await concurrentCopy;
+ A.equal(row.value,'132');A.equal(fields.bulkPriceTime.value,t,'late clipboard cannot erase an approved input while saving');
+ resolveSave(true);await concurrentSave;deferSave=false;deferClipboard=false;A.equal(fields.bulkPriceSave.disabled,false);
+ console.log('PASS actual price handler immutable account/price/time/revision, one in-flight save, restored time reset, rejected draft retained and scoped reconciliation');
  console.log('PASS real bulk handlers reject replaced/invalid stale drafts; explicit fresh manual input saves');
 })().catch(e=>{console.error(e);process.exitCode=1;});
 

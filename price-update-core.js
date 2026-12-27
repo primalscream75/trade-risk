@@ -77,7 +77,7 @@ const PriceUpdate=(()=>{
   for(const row of rows){
    const p=positions.find(p=>p.id===row.id&&p.account===account);
    const price=Number(row.price);
-   if(!p||seen.has(row.id)||row.price===null||typeof row.price==='boolean'||!Number.isFinite(price)||price<=0||String(row.price).trim()===''||!PriceMoney.storableMoney(row.price))return {valid:false,reason:'対象建玉・価格・重複を確認してください'};
+   if(!p||positions.filter(x=>x?.id===row.id).length!==1||seen.has(row.id)||row.price===null||typeof row.price==='boolean'||!Number.isFinite(price)||price<=0||String(row.price).trim()===''||!PriceMoney.storableMoney(row.price))return {valid:false,reason:'対象建玉・価格・重複を確認してください'};
    const previous=observedTime(p);
    if(previous!==null&&previous>t)return {valid:false,reason:'登録済み価格より古い時刻です'};
    seen.add(row.id);updates.push({id:p.id,current:price,updatedAt:new Date(now).toISOString(),quoteObservedAt:new Date(t).toISOString(),quoteSource:source});

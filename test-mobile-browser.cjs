@@ -24,12 +24,14 @@ async function scenario(engine,name,url,width=390){
   const context=await browser.newContext({viewport:{width,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true});
   await context.addInitScript(data=>{
    if(!localStorage.getItem('trade-risk-portfolio-v1'))localStorage.setItem('trade-risk-portfolio-v1',JSON.stringify(data));
+   if(!localStorage.getItem('trade-risk-v01'))localStorage.setItem('trade-risk-v01',JSON.stringify({bulkPriceTime:'2026-01-01T09:00'}));
   },portfolio);
   const page=await context.newPage();
   page.on('pageerror',e=>errors.push(name+': '+e.message));
   await page.goto(url,{waitUntil:'load'});
   await page.waitForSelector('#pretradeResult h3');
   assert.equal(await page.locator('section#pretrade').isVisible(),true,'pretrade is startup screen');
+  assert.equal(await page.locator('#bulkPriceTime').inputValue(),'','persisted legacy observation time is not hydrated');
   assert.equal(await page.locator('#openingRiskOverview').isVisible(),true,'all-account priority visible immediately without replacing quick order screen');
   const entryViewport=await page.locator('#pretradeForm [name="account"]').boundingBox();
   assert.ok(entryViewport&&entryViewport.y>=0&&entryViewport.y+entryViewport.height<=844,'first order account control visible with compact global priorities');
@@ -379,14 +381,14 @@ async function scenario(engine,name,url,width=390){
   await page.locator('#dashboardShock').fill('11');
   await page.waitForFunction(previous=>{
     const saved=JSON.parse(localStorage.getItem('trade-risk-v01')||'{}');
-    return saved.dashboardShock==='11'&&!Object.hasOwn(saved,'dashboardStopDistance')&&localStorage.getItem('trade-risk-revision:trade-risk-v01')!==previous&&!GuardedStorage.isBusy();
+    return saved.dashboardShock==='11'&&!Object.hasOwn(saved,'dashboardStopDistance')&&!Object.hasOwn(saved,'bulkPriceTime')&&localStorage.getItem('trade-risk-revision:trade-risk-v01')!==previous&&!GuardedStorage.isBusy();
   },beforeProximity[3]);
   assert.equal(await page.locator('#dashboardStopDistance').inputValue(),'1','transient threshold remains only in the current UI');
   const revision11=await page.evaluate(()=>localStorage.getItem('trade-risk-revision:trade-risk-v01'));
   await page.locator('#dashboardShock').fill('10');
   await page.waitForFunction(previous=>{
     const saved=JSON.parse(localStorage.getItem('trade-risk-v01')||'{}');
-    return saved.dashboardShock==='10'&&!Object.hasOwn(saved,'dashboardStopDistance')&&localStorage.getItem('trade-risk-revision:trade-risk-v01')!==previous&&!GuardedStorage.isBusy();
+    return saved.dashboardShock==='10'&&!Object.hasOwn(saved,'dashboardStopDistance')&&!Object.hasOwn(saved,'bulkPriceTime')&&localStorage.getItem('trade-risk-revision:trade-risk-v01')!==previous&&!GuardedStorage.isBusy();
   },revision11);
   // Keep the transient threshold populated across other tab operations and reload.
   await page.locator('[data-tab="home"]').click();
@@ -604,16 +606,11 @@ async function scenario(engine,name,url,width=390){
   assert.equal(await page.locator('#bulkPriceTime').inputValue(),'');
   assert.deepEqual(await precisionRaw(),precisionBefore,'non-roundtripping pasted list rejects all four persisted keys');
   await page.locator('#bulkPriceRows [data-price-id="h1"]').fill('900719925474.0987');
-  // Explicit time input uses the pre-existing settings autosave. Separate
-  // that permitted commit from the rejected price save; no other fields change.
+  // Price observation time now belongs only to this candidate and must
+  // not write settings, even before the later rejected update.
   await page.locator('#bulkPriceTime').fill(bulkTime);
   const manualPrecisionBefore=await precisionRaw();
-  assert.equal(manualPrecisionBefore[0],precisionBefore[0]);
-  assert.equal(manualPrecisionBefore[2],precisionBefore[2]);
-  const beforeSettings=JSON.parse(precisionBefore[1]||'{}'),afterSettings=JSON.parse(manualPrecisionBefore[1]||'{}');
-  assert.equal(afterSettings.bulkPriceTime,bulkTime);
-  delete beforeSettings.bulkPriceTime;delete afterSettings.bulkPriceTime;
-  assert.deepEqual(afterSettings,beforeSettings,'only explicit time setting may be auto-saved');
+  assert.deepEqual(manualPrecisionBefore,precisionBefore,'explicit time draft itself writes none of four keys');
   await page.locator('#bulkPriceSave').click();
   assert.match(await page.locator('#bulkPriceInfo').innerText(),/価格/);
   assert.deepEqual(await precisionRaw(),manualPrecisionBefore,'non-roundtripping manual price rejection writes none of four keys');
@@ -622,6 +619,17 @@ async function scenario(engine,name,url,width=390){
   // Explicit fresh hand input still works after a failed pasted list.
   await page.locator('#bulkPriceRows [data-price-id="h1"]').fill('5160');
   assert.equal(await page.locator('#bulkPriceTime').inputValue(),'','fresh manual candidate requires its own time');
+  await page.locator('#bulkPriceTime').fill(bulkTime);
+  const confirmBefore=await precisionRaw();
+  await page.evaluate(async()=>{
+   const original=window.confirm;
+   try{window.confirm=()=>{document.querySelector('#bulkPriceRows [data-price-id="h1"]').value='5190';return true;};await document.querySelector('#bulkPriceSave').onclick();}
+   finally{window.confirm=original;}
+  });
+  assert.match(await page.locator('#bulkPriceInfo').innerText(),/確認中.*保存しません/);
+  assert.equal(await page.locator('#bulkPriceRows [data-price-id="h1"]').inputValue(),'5190','changed draft preserved');
+  assert.deepEqual(await precisionRaw(),confirmBefore,'changed confirmed price cannot write any of four keys');
+  await page.locator('#bulkPriceRows [data-price-id="h1"]').fill('5160');
   await page.locator('#bulkPriceTime').fill(bulkTime);
   page.once('dialog',async d=>d.accept());
   await page.locator('#bulkPriceSave').click();
