@@ -10,6 +10,12 @@ GitHubを技術記録の正本とし、無料の開発環境・合成データ�
 - [合成大量QA](https://github.com/primalscream75/trade-risk/tree/qa/rc39-bulk-ledger) 833d44ae…：4口座、40/200/500件、独立算術、買売・複数テーマ・10/20%逆行・撤退/期間・欠落重複/口座孤児・既知警告維持。[RC39→RC40実画比較・合成PNG](https://github.com/primalscream75/trade-risk/tree/qa/rc40-bulk-mobile) 197ba5bb…：200/500明細、54/114警告の全件一致、最優先38/98件・4口座・残36/96件。390×844で異口座重大警告2行、注文口座欄が初期viewport内。500件のNode集計中央値19.26〜21.69ms、実Chrome起動271.8ms/詳細202.7msはクラウド機械測定のみ（速度改善・人間操作秒数・本物の資産性能を意味しない）。
 - [実機受入資料・計17項目](https://github.com/primalscream75/trade-risk/tree/acceptance/rc28-device-kit) 69ab2258…：RC40追随。合成人工4口座＋別HTTPS originの本人専用試用を検討するが開設/公開未承認。全17実機項目未実施。
 
+## 12/28 RC41復元対象候補の固定試作（HOLD、RC40安定候補は保全）
+- 独立監査でRC40の実handler `backup.js` を合成File/DOM/GuardedStorageと同一BackupCore依存モジュールで実行。1口座1建玉の旧ファイル100株を非同期読込中に同件数の新ファイル300株へ選び直すと旧100株を書き出し、復元成功/再読込を報告することを再現（A→B→Aも旧結果）。実端末または実ブラウザで旧欠陥を再現したとはしない。
+- RC41 `development/rc41-backup-candidate-identity` はRC40 docs `45985e3e615bebc4a2132b9e2beb0457aa8bec24` から分離。実装/試験SHA `ca9824d5720b708d33614d8be38bedb355798556`。ファイル選択generationと同一File、復元owner/busyを読込前から保持、選択変更/確認後/実排他ロック内のprepare前後で照合。ファイル名・UTC作成日時（未確認なら不明）を確認文に出す。古い候補は復元せず、キャンセル/読込失敗/通常rollback後は再選択可。PWA cache版とUI・README合わせ、既存資産数不変。
+- 合成in-memory検証：実RC40 handlerで旧誤復元、実RC41 handlerと実BackupCore依存10modules（DOM/GuardedStorage/lockはmock）で読込中A→B/A→B→A、silent File identity変化、confirm再入、重複click、取消、mock rollback、lock待機中変更、正常B再試行/読込例外後復帰、4 raw/revisionキー不変を合格。新規 `test-backup-candidate.js` を既存検証リストへ追加。既存 `test-two-tab-storage.cjs` の全旧assertを維持したうえで、実ブラウザのFile.text保留・選択変更（A→B→A）・実Web Locks待機・取消・重複clickの4キーとメモリ保全試験を追記。こちらの実ブラウザ結果・独立再審査はまだ未確認。
+- CI専用枝 `ci/verify-rc41-backup-candidate` のtrigger `ae5a39d68a9b31e2e96bb7443b801e03a62724d7` はapp/test同一、workflowのpush対象のみ追加。結果待ち。実環境のSBI/iPhone、正式2.0、公開/採用は未認定。main/Pages/本番データには一切操作なし。
+
 ## 12/27 集中開発指示の消化状況（暫定）
 「合格」は候補コードと合成/実ブラウザ試験に限る。「部分」は機能/調査は存在するが日常運用の成立未確認、「未確認」は証拠不足で加点しない。
 
