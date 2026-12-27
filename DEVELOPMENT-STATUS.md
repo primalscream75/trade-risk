@@ -502,3 +502,7 @@ R3 ab7bfde3e244d82ccd603849a68101ad18687e71。R2独立HOLD：未解析非空raw�
 - [SBI PC版公式ガイド（p3）](https://search.sbisec.co.jp/v2/popwin/guide/tool/pc/trade_guide_dstock_s_06.pdf#page=3) に口座管理→信用建玉一覧→CSVダウンロード、個別/一括表示切替を確認。保有証券CSVの実ヘッダ/文字コード/全件性・スマホ対応・取込利用条件は未確認、実ファイル/実口座/認証へアクセスなし。[信用決済履歴CSV](https://search.sbisec.co.jp/v2/popwin/help/manage_11_01.html) は過去決済で当前保有と混同不可。画像OCRより公式CSVの取込契約調査を優先、本人が確認できる匿名化ヘッダ/合成置換行が得られるまでは未知実形式を推定しない。合成schema・端末内読取・個別/一括整合・重複/欠落/不明全hold・RC32同一元資料/口座gate/価格時点別保全を設計のみ。
 - [TradingView規約 §3/27.4](https://www.tradingview.com/policies/)・[公式MCP docs](https://www.tradingview.com/mcp/docs/) のデータ使用条件からリスクアプリ非表示/自動feed流用は許容されない。MCP個人向け個別照会仕様も観測時刻・遅延が根拠として不足。TVデータを本アプリへ流用せず、取込使用を明示許可された取得元のみ。既存外部向け価格コピー依頼文を次期R4で明確化、外部通信を追加しない。[J-Quants公式help](https://jpx-jquants.com/en/help/plan) 無料12週間遅延は場中判定に不適。
 - 予定建値基準仮定比較は旧RC34別draft、次入力UX/安全修正と独立。実SBI形式・実iPhone/20/60/60秒・現在価格・画像OCR未確認、main/Pages公開変更なし。
+
+
+### RC34A-R3 CI環境での未完了（安全候補保全・凍結不可）
+[CI52088644215](https://github.com/primalscream75/trade-risk/actions/runs/52088644215) triggerbf188369dcd26a138400fad622124778eef2c3a2：verify161061889701 success、mobile161061889956 cancelled。直接logではアプリ・ブラウザ実行前の `npx playwright install --with-deps chromium webkit` がUbuntu azure.archive.ubuntu.comのapt依存DLで滞留（g++13.4MBに約3分、gcc23.4MBのDL中）、09:47:49UTCキャンセル（job15分設定）。mobile/PWA/2tab/期間/縮小/撤退履歴はSKIPPEDで合格扱いしない。R3候補の独立/全Node/実Chrome320/390は保持するがWebKit/PWA未評価。R3専用を無駄に繰り返さず、同安全core/旧テストを維持したRC35統合候補で全専用CIを一度。CI枝のjob上限のみ15→30分（依存DL時間を確保、engine/assert/後続試験はそのまま）。main/Pages不変。
