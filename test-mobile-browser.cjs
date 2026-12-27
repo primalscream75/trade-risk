@@ -23,8 +23,12 @@ async function scenario(engine,name,url,width=390){
  try{
   const context=await browser.newContext({viewport:{width,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true});
   await context.addInitScript(data=>{
-   if(!localStorage.getItem('trade-risk-portfolio-v1'))localStorage.setItem('trade-risk-portfolio-v1',JSON.stringify(data));
-   if(!localStorage.getItem('trade-risk-v01'))localStorage.setItem('trade-risk-v01',JSON.stringify({bulkPriceTime:'2026-01-01T09:00'}));
+   if(!localStorage.getItem('trade-risk-portfolio-v1')){
+    localStorage.setItem('trade-risk-portfolio-v1',JSON.stringify(data));
+    // Legacy settings are seeded only in the initial fixture. Restore may
+    // intentionally set settings to null; do not bypass the fence on reload.
+    if(!localStorage.getItem('trade-risk-v01'))localStorage.setItem('trade-risk-v01',JSON.stringify({bulkPriceTime:'2026-01-01T09:00'}));
+   }
   },portfolio);
   const page=await context.newPage();
   page.on('pageerror',e=>errors.push(name+': '+e.message));

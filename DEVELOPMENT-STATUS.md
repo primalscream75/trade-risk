@@ -567,3 +567,6 @@ RC37-R3 app428669d7… / test dc005871… / docs677ef57e… / CI52094955855凍�
 ## RC38-R2価格時点の再証明 HOLD（独立再審査待ち）
 独立 R1 50de133… のP1：24h−1sで作った価格更新planをconfirm中+2s後も保存、pending write→pageshow→失敗rollbackで旧時点が復活。P2：時点入力後DOM価格をinput event無しで変更すると旧時点を流用。R2は明示時点入力時に口座・全行ID/raw・paste・時点・観測epochのproofを一時記録、save/confirm後まで一致必須。普通の価格候補選択→実時点入力という順序は増やさない。復帰・非表示化でepoch更新/時点proof破棄、候補価格保持。確認終了後 fresh Date.now のPriceUpdate.plan 再検証、期限切れ/未来時点は旧値/照合を変更せず時点再入力。plan更新内容・scope一致確認、confirmed account不変。guard rollbackで候補復元する場合、同一epoch・同一候補・現在でも有効な時点だけproof復元、復帰後は時点を空にし再入力。既存RC35 copy権限/RC37数値等価/実付与データなし。
 VM実handler：旧P1 24h−1s→+2s拒否・保存なし、pending write→pageshow→rollback価格候補復帰/時点空・再入力のみ再試行、DOM価格と時点のsilent変更拒否、visibility epoch、旧全VM（相違context/口座Aのみ照合失効/多重/clipboard/正常保存）維持。旧テストの明示時点操作はvalue直接代入から現実同様input eventへ、旧assert全保持。全Node/静的213/JS CJS構文PASS。mobile追加：DOM-only価格/confirm中期限切れに4鍵exact、候補価格保持。実Chrome/CI未実行、独立再審査後。main/Pages変更なし、RC37凍結維持。
+
+### RC38-R2実Chrome事前合格（本体同一）
+独立R2 fcecae0fcb02afa08f933de8012d0c85215d95c8 PASS。初回実mobileで追加legacy設定fixtureが復元設定nullのreload直後に再注入され、fenceが別タブ不整合と判定して全消去待ちtimeout。旧アプリのfail-closedは正常。test-onlyでlegacy時刻設定seedを初回portfolio未作成時に限定し、復元後にfence外更新しない（本体変更なし、旧assert不変）。ローカルChrome opening/320/390全mobile成功、時点非hydration・明示入力4鍵不変、DOM-only/confirm期限跨ぎ/確認中変更の全拒否4鍵、候補保持/再入力/正常update/旧全復元・削除/他口座保持。実WebKit/PWA/専用CIは後段。main/Pages不変。
