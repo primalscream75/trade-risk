@@ -938,6 +938,44 @@ async function coverageScenario(engine,name,url){
   await page.locator('#holdingReviewPanel > summary').click();
   assert.match(await page.locator('#holdingReviewContents').innerText(),/イベントは未確認/);
   assert.match(await page.locator('#holdingReviewContents').innerText(),/撤退条件の|不利方向の変更/);
+  // RC39 holding event observation: one local selection, separate account
+  // context, no persistence and no change to existing warnings/order draft.
+  const eventKeys=['trade-risk-portfolio-v1','trade-risk-v01','trade-risk-revision:trade-risk-portfolio-v1','trade-risk-revision:trade-risk-v01'];
+  const eventRaw=()=>page.evaluate(async keys=>{await GuardedStorage.readConsistent();return keys.map(k=>localStorage.getItem(k));},eventKeys);
+  const eventSelect=()=>page.locator('#holdingReviewContents select[data-holding-event]');
+  assert.equal(await eventSelect().inputValue(),'unknown');
+  const eventBefore=await eventRaw();
+  await eventSelect().selectOption('scheduled');
+  assert.match(await page.locator('#holdingReviewContents').innerText(),/重要イベントあり（本人申告）/);
+  assert.match(await page.locator('#holdingReviewContents').innerText(),/全件性・現在価格・持越し可否は未確認/);
+  assert.deepEqual(await eventRaw(),eventBefore,'holding event selection does not write any of four keys');
+  assert.match(await page.locator('#dashboardPriority').innerText(),/テーマ予算を登録値で超過/);
+  await page.setViewportSize({width:320,height:844});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)<=2,'compact event UI has no horizontal overflow');
+  fs.mkdirSync(path.join(root,'mobile-artifacts'),{recursive:true});
+  await page.screenshot({path:path.join(root,'mobile-artifacts',name+'-rc39-holding-event-320.png'),fullPage:false});
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('#holdingReviewContents select[data-holding-event]').scrollIntoViewIfNeeded();
+  await page.screenshot({path:path.join(root,'mobile-artifacts',name+'-rc39-holding-event-390.png'),fullPage:false});
+  // Account scopes may be selected independently but their observations never mix.
+  await page.locator('#dashboardScope').selectOption('c');
+  assert.equal(await eventSelect().inputValue(),'unknown');
+  const cBefore=await eventRaw();
+  await eventSelect().selectOption('none-in-checked-scope');
+  assert.match(await page.locator('#holdingReviewContents').innerText(),/確認範囲で予定なし（本人申告）/);
+  assert.deepEqual(await eventRaw(),cBefore);
+  await page.locator('#dashboardScope').selectOption(actualAll);
+  assert.equal(await eventSelect().count(),0,'empty registered account does not get a checked-scope option');
+  await page.locator('#dashboardScope').selectOption('a');
+  assert.equal(await eventSelect().inputValue(),'scheduled','same account only retains its own session observation');
+  const resumedBefore=await eventRaw();
+  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+  assert.equal(await eventSelect().inputValue(),'unknown','page resume invalidates old observation');
+  assert.deepEqual(await eventRaw(),resumedBefore);
+  await page.locator('#dashboardScope').selectOption('c');
+  assert.equal(await eventSelect().inputValue(),'unknown','resume invalidates other account observation too');
+  await page.locator('#dashboardScope').selectOption('a');
+
   await page.locator('#holdingReviewContents').getByRole('button',{name:'保有縮小を試算',exact:true}).click();
   assert.equal(await page.locator('#stressAccount').inputValue(),'a');
   assert.match(await page.locator('#portfolioSummary').innerText(),/現在価格・実口座・予算判断は未確認/);

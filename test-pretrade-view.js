@@ -116,3 +116,39 @@ console.log('PASS manual event review context, JST date, unknown and independent
  assert.equal(JSON.stringify(positions),before);assert.deepEqual(result,{status:'exceeded',newRisk:2000});
  console.log('PASS RC36 registered exposure and cost-basis read-only comparison: four accounts/lots/direction, mixed or unknown prior stops, profit offset not budget, known breach unchanged');
 }
+
+// RC39 holding-event observation is read-only and scoped to registered
+// holdings, not an assertion that actual accounts have been fully checked.
+{
+ const now=Date.parse('2026-12-27T04:30:00Z'),accounts=['a','b','c','d'].map(id=>({id,name:'架空'+id}));
+ const p=(id,account,code,kind='cash',qty=100,lotKey='')=>({id,account,code,kind,qty,lotKey,name:'架空',entry:100,current:110,stop:90});
+ const a1=p('a1','a','1000','cash',100,'lot1'),a2=p('a2','a','1000','cash',200,'lot2'),a3=p('a3','a','1000','long'),b=p('b','b','1000','short'),c=p('c','c','1001'),d=p('d','d','1002');
+ const snapshot={accounts,positions:[a1,a2,a3,b,c,d]},before=JSON.stringify(snapshot),scope=id=>V.holdingEventScope(snapshot,id,now);
+ const a=scope('a');assert.equal(a.complete,true);assert.equal(a.positionCount,3);assert.equal(a.codeCount,1);
+ assert.equal(scope('b').complete,true);assert.notEqual(a.identity,scope('b').identity);assert.notEqual(a.identity,scope('c').identity);assert.notEqual(a.identity,scope('d').identity);
+ const record={identity:a.identity,at:now,status:'none-in-checked-scope'},scheduled={...record,status:'scheduled'};
+ assert.equal(V.holdingEventReview(record,a,now).kind,'checked-scope');assert.match(V.holdingEventReview(record,a,now).detail,/全件性・予定変更・持越し可否は未確認/);
+ assert.equal(V.holdingEventReview(scheduled,a,now).kind,'caution');assert.equal(V.holdingEventReview(record,scope('b'),now).kind,'unknown');
+ assert.equal(V.holdingEventReview(record,a,now-1).kind,'unknown');
+ assert.equal(V.holdingEventReview(record,a,Date.parse('2026-12-27T15:00:00Z')).kind,'unknown');
+ assert.equal(V.holdingEventScope({accounts,positions:[b,c,d]},'a',now).selectable,false);
+ for(const altered of [
+  {...snapshot,positions:[{...a1,code:''},a2,a3,b,c,d]},
+  {...snapshot,positions:[{...a1,name:'架空 [1009]'},a2,a3,b,c,d]},
+  {...snapshot,positions:[{...a1,id:''},a2,a3,b,c,d]},
+  {...snapshot,positions:[{...a1,qty:'bad'},a2,a3,b,c,d]},
+  {...snapshot,positions:[{...a1,lotKey:''},a2,a3,b,c,d]},
+  {...snapshot,positions:[a1,a2,a3,{...b,id:a1.id},c,d]},
+  {...snapshot,positions:[a1,a2,a3,b,c,{...d,account:'unknown'}]}
+ ]){
+  const x=V.holdingEventScope(altered,'a',now);assert.equal(x.complete,false);assert.equal(V.holdingEventReview(record,x,now).kind,'unknown');
+  assert.equal(V.holdingEventReview({...record,identity:x.identity},x,now).kind,'unknown');
+  assert.equal(V.holdingEventReview({...scheduled,identity:x.identity},x,now).kind,'caution','positive user observation can be cautioned even when scope is incomplete');
+ }
+ assert.equal(V.holdingEventScope({...snapshot,accounts:[...accounts,{...accounts[0]}]},'a',now).selectable,false);
+ const reordered=V.holdingEventScope({...snapshot,positions:[d,c,b,a3,a2,a1]},'a',now);assert.equal(reordered.identity,a.identity);
+ const qtyChanged=V.holdingEventScope({...snapshot,positions:[{...a1,qty:101},a2,a3,b,c,d]},'a',now);assert.equal(V.holdingEventReview(record,qtyChanged,now).kind,'unknown');
+ const quoteOnly=V.holdingEventScope({...snapshot,positions:[{...a1,current:120},a2,a3,b,c,d]},'a',now);assert.equal(quoteOnly.identity,a.identity,'quote change alone does not change the registered event target set');
+ assert.equal(JSON.stringify(snapshot),before);
+ console.log('PASS RC39 holding session event scope 4 accounts/lot/long-short, unresolved identity, day/future/quantity change, positive caution and no data mutation');
+}

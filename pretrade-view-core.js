@@ -121,15 +121,52 @@ const PretradeView=(()=>{
  function eventIdentity(account,code){
   return JSON.stringify([String(account||''),String(code||'').normalize('NFKC').trim().toUpperCase()]);
  }
+ function eventTimeValid(at,now){return [now,at].every(t=>Number.isFinite(t)&&Math.abs(t)<8640000000000000-32400000)&&at<=now&&now-at<86400000&&new Date(at+32400000).toISOString().slice(0,10)===new Date(now+32400000).toISOString().slice(0,10);}
  function eventReview(record,account,code,now=Date.now()){
   const unknown={kind:'unknown',summary:'決算・重要イベント：未確認',detail:'予定保有期間中の決算・重要予定を自分で確認してください。未確認は予定なしではありません。'};
   if(!record||!['scheduled','none-in-checked-scope'].includes(record.status)||record.identity!==eventIdentity(account,code))return unknown;
-  const validTime=[now,record.at].every(t=>Number.isFinite(t)&&Math.abs(t)<8640000000000000-32400000)&&record.at<=now&&now-record.at<86400000;
-  if(!validTime||new Date(record.at+32400000).toISOString().slice(0,10)!==new Date(now+32400000).toISOString().slice(0,10))return unknown;
+  if(!eventTimeValid(record.at,now))return unknown;
   const normalized=String(code||'').normalize('NFKC').trim().toUpperCase(),hasCode=/^(?:\d{4}|\d{3}[A-Z])$/.test(normalized);
   if(record.status==='scheduled')return {kind:'caution',summary:'決算・重要イベント：予定あり（本人申告）',detail:(hasCode?'':'銘柄コード未入力。')+'ギャップで撤退価格を超える損失も想定し、持越し条件と既存の急落仮定を確認してください。'};
   if(!hasCode)return {...unknown,detail:'予定なしの記録には銘柄コードを指定してください。未確認のままです。'};
   return {kind:'checked-scope',summary:'決算・重要イベント：確認範囲で予定なし',detail:'本人が予定保有期間について確認した範囲の申告のみです。予定の変更・未発表情報・ギャップ損失や発注安全性を保証しません。'};
+ }
+ // A separate session-only observation for the selected account's registered
+ // holdings. This is not a broker-wide holdings confirmation or event feed.
+ function holdingEventScope(snapshot,accountId,now=Date.now()){
+  const invalid={identity:null,selectable:false,complete:false,codeCount:null,positionCount:null};
+  if(!snapshot||!Array.isArray(snapshot.accounts)||!Array.isArray(snapshot.positions)||!AdditionPortfolio.validAccountId(accountId)||snapshot.accounts.filter(a=>a?.id===accountId).length!==1)return invalid;
+  if(snapshot.positions.some(p=>!p||typeof p!=='object'))return invalid;
+  const own=snapshot.positions.filter(p=>p.account===accountId);
+  if(!own.length)return invalid;
+  const code=x=>typeof x==='string'?x.normalize('NFKC').trim().toUpperCase():'',validCode=x=>/^(?:[0-9]{4}|[0-9]{3}[A-Z])$/.test(x),codes=new Set(),members=[];
+  let complete=true;
+  const accountCounts=new Map(),positionCounts=new Map(),groups=new Map();
+  for(const a of snapshot.accounts)accountCounts.set(a?.id,(accountCounts.get(a?.id)||0)+1);
+  for(const p of snapshot.positions){positionCounts.set(p.id,(positionCounts.get(p.id)||0)+1);if(!AdditionPortfolio.validAccountId(p.account)||accountCounts.get(p.account)!==1)complete=false;}
+
+  for(const p of own){
+   const explicit=code(p.code),brackets=[...new Set([...code(p.name).matchAll(/\[([0-9]{4}|[0-9]{3}[A-Z])\]/g)].map(m=>m[1]))];
+   const resolved=validCode(explicit)&&(!brackets.length||brackets.length===1&&brackets[0]===explicit)?explicit:!explicit&&brackets.length===1?brackets[0]:null;
+   if(!resolved||!AdditionPortfolio.validPositionId(p.id)||positionCounts.get(p.id)!==1||!['cash','long','short'].includes(p.kind)||AdditionMoney.qty(p.qty)===null)complete=false;
+   if(resolved){
+    codes.add(resolved);const key=JSON.stringify([resolved,p.kind]),g=groups.get(key)||{aggregate:0,lots:new Set()},lot=typeof p.lotKey==='string'?p.lotKey.trim().normalize('NFKC'):'';
+    if(p.lotKey!==undefined&&p.lotKey!==null&&typeof p.lotKey!=='string')complete=false;
+    if(!lot)g.aggregate++;else if(g.lots.has(lot))complete=false;else g.lots.add(lot);
+    if(g.aggregate>1||g.aggregate&&g.lots.size)complete=false;groups.set(key,g);
+   }
+   members.push(JSON.stringify([p.id??null,p.code??null,p.name??null,p.kind??null,p.lotKey??null,p.qty??null]));
+  }
+  members.sort();
+  return {identity:JSON.stringify([accountId,members,complete]),selectable:true,complete,codeCount:codes.size,positionCount:own.length};
+ }
+ function holdingEventReview(record,scope,now=Date.now()){
+  const unknown={kind:'unknown',status:'unknown',summary:'イベント未確認',detail:'登録銘柄の予定保有期間を本人確認。実口座の全件・現在価格・持越し可否は未確認です。'};
+  if(!scope?.selectable||!scope.identity)return {...unknown,detail:'対象の登録建玉が未確認です。イベントの確認を記録できません。'};
+  if(!record||record.identity!==scope.identity||!eventTimeValid(record.at,now)||!['scheduled','none-in-checked-scope'].includes(record.status))return unknown;
+  if(record.status==='scheduled')return {kind:'caution',status:'scheduled',summary:'重要イベントあり（本人申告）',detail:'確認した予定についての本人申告。登録銘柄の全件性・現在価格・持越し可否は未確認です。'};
+  if(!scope.complete)return {...unknown,detail:'銘柄・明細の特定に未確認があるため、予定なしの記録はできません。'};
+  return {kind:'checked-scope',status:'none-in-checked-scope',summary:'確認範囲で予定なし（本人申告）',detail:'登録銘柄・予定保有期間の確認範囲だけ。実口座の全件性・予定変更・持越し可否は未確認です。'};
  }
  // Order-only hypothesis. Never modifies budget, broker or period verdict.
  function rewardScenario(order,result,target){
@@ -144,6 +181,6 @@ const PretradeView=(()=>{
   if(!Number.isFinite(ratio)||ratio<=0)return {kind:'unknown',detail:'試算範囲を確認してください。'};
   return {kind:'reference',loss,reward,ratio};
  }
- return {summarize,metrics,gauge,comparison,focus,eventIdentity,eventReview,rewardScenario,additionReview};
+ return {summarize,metrics,gauge,comparison,focus,eventIdentity,eventReview,holdingEventScope,holdingEventReview,rewardScenario,additionReview};
 })();
 if(typeof module!=='undefined')module.exports=PretradeView;

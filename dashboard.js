@@ -8,6 +8,7 @@
  // 'all' is a historical persisted UI filter, not a reserved account ID.
  const ACCOUNT_ALL_ALIAS='@actual-account:all:'+'.'.repeat(110);
  let expiryTimer;
+ const holdingEvents=new Map();
  function refreshStopProximity(){
   const state=window.TradeRiskPortfolio?.snapshot?.();if(!state)return;
   const scope=get('dashboardScope').value;
@@ -90,15 +91,41 @@
   }
   panel?.scrollIntoView({block:'start'});
  }
+ function eventScope(state,id){return PretradeView.holdingEventScope(state,id,Date.now());}
+ function pruneHoldingEvents(state){for(const [id,record] of holdingEvents){const m=PretradeView.holdingEventReview(record,eventScope(state,id),Date.now());if(m.kind==='unknown')holdingEvents.delete(id);}}
+ function clearHoldingEvents(){if(holdingEvents.size){holdingEvents.clear();return true;}return false;}
+ function renderHoldingEvent(card,state,account,scope,model){
+  if(!scope.selectable){note(card,'決算・重要イベント：登録建玉が未確認です。');return;}
+  const label=el('label','決算・重要イベント（登録'+scope.codeCount+'銘柄の確認範囲）'),select=el('select');
+  select.setAttribute('aria-label',account.name+'：保有中の決算・重要イベント');
+  select.dataset.holdingEvent='true';
+  for(const [value,title] of [['unknown','未確認'],['scheduled','重要イベントあり（本人申告）'],['none-in-checked-scope','確認範囲で予定なし（本人申告）']]){
+   const option=el('option',title);option.value=value;if(value==='none-in-checked-scope'&&!scope.complete)option.disabled=true;select.append(option);
+  }
+  select.value=model.status;
+  select.onchange=()=>{
+   if(!select.isConnected)return;
+   const next=window.TradeRiskPortfolio?.snapshot?.(),fresh=eventScope(next,account.id),choice=select.value;
+   if(fresh.identity!==scope.identity||!fresh.selectable){holdingEvents.delete(account.id);render();return;}
+   if(choice==='scheduled'||choice==='none-in-checked-scope'&&fresh.complete)holdingEvents.set(account.id,{status:choice,identity:fresh.identity,at:Date.now()});
+   else holdingEvents.delete(account.id);
+   render();
+  };
+  label.append(select);card.append(label);
+  if(!scope.complete)note(card,'明細の特定が未確認です。予定なしは選べません。');
+  const detail=el('p',model.detail,model.kind==='caution'?'note warn':'note');card.append(detail);
+ }
  function renderHoldingReview(state,overview,scope){
   const panel=get('holdingReviewContents'),openIds=new Set([...panel.querySelectorAll('details[data-holding-review]')].filter(x=>x.open).map(x=>x.dataset.holdingReview));panel.replaceChildren();
   const m=RiskDashboard.holdingReview(state,overview,scope);
-  note(panel,m.market.label+'。持越しは翌営業日の価格ギャップ、決算・重要イベント、実際の逆指値・信用条件を本人確認してください。イベントは未確認・外部取得なし。');
+  note(panel,m.market.label+'。持越しは翌営業日の価格ギャップ、決算・重要イベント、実際の逆指値・信用条件を本人確認してください。イベントは未確認が初期状態（本人確認のみ、外部取得なし）。');
   note(panel,'登録値の確認・試算のみです。過大/集中/撤退/期間損失を確認しても、発注・売却・持越しの可否を判定しません。');
   for(const i of m.globalWarnings)panel.append(el('p','全口座：'+i.label,'note warn'));
   if(m.historyStatus!=='registered')note(panel,m.historyStatus==='invalid'?'撤退変更履歴は確認できません：'+m.historyReason:'以前の撤退条件の変更履歴は未確認です。');
   for(const a of m.accounts){
-   const card=el('details'),head=el('summary',a.name+'：'+(a.canNavigate?a.positionCount+'建玉・'+a.warnings.length+'登録警告・撤退不利変更記録 '+a.attention.length+'件':'未判定（口座特定不可）'));card.dataset.holdingReview=String(a.id??'');card.open=scope!==null||openIds.has(card.dataset.holdingReview);card.append(head);
+   const es=eventScope(state,a.id),eventModel=PretradeView.holdingEventReview(holdingEvents.get(a.id),es,Date.now());
+   const eventBadge=eventModel.kind==='caution'?'・予定あり（本人）':eventModel.kind==='checked-scope'?'・予定なし（本人の確認範囲）':'';
+   const card=el('details'),head=el('summary',a.name+'：'+(a.canNavigate?a.positionCount+'建玉・'+a.warnings.length+'登録警告・撤退不利変更記録 '+a.attention.length+'件'+eventBadge:'未判定（口座特定不可）'));card.dataset.holdingReview=String(a.id??'');card.open=scope!==null||openIds.has(card.dataset.holdingReview);card.append(head);
    if(!a.canNavigate){card.append(el('p','口座IDが欠落・不正・重複のため、登録建玉数・撤退損失・警告数・履歴数は未判定です。口座・建玉の整合性を確認してください。','warn'));panel.append(card);continue;}
    if(a.canNavigate){
     const actions=el('div','','home-actions');
@@ -113,13 +140,14 @@
    for(const issue of a.warnings.slice(0,3))card.append(el('p',issue.label,issue.rank<=1?'warn':'note'));
    if(a.warnings.length>3){const more=el('details');more.append(el('summary','ほか '+(a.warnings.length-3)+'項目'));for(const issue of a.warnings.slice(3))more.append(el('p',issue.label,issue.rank<=1?'warn':'note'));card.append(more);}
    for(const s of a.periodSlots)metric(card,s.label+' 確定損失の予算残り',s.remaining===null?(s.status==='unconfigured'?'未設定':'未確認'):fmt(s.remaining),s.status==='exceeded'||s.status==='unverified');
+   renderHoldingEvent(card,state,a,es,eventModel);
    note(card,'追加建玉を検討する場合は、理由・撤退条件・追加損失を別途確認。平均単価の低下だけでは利益の根拠になりません。');
    panel.append(card);
   }
   if(!m.accounts.length)note(panel,'対象口座・建玉は未登録です。');
  }
  function render(){const state=window.TradeRiskPortfolio?.snapshot?.();if(!state)return;const choice=get('dashboardScope'),old=choice.value;choice.replaceChildren();const all=el('option','4口座など全口座合算');all.value='all';choice.append(all);for(const a of Portfolio.accountChoices(state.accounts)){const x=el('option',a.label);x.value=a.id==='all'?ACCOUNT_ALL_ALIAS:a.id;choice.append(x);}choice.value=[...choice.options].some(o=>o.value===old)?old:'all';const allScope=choice.value==='all',scopeId=allScope?null:choice.value===ACCOUNT_ALL_ALIAS?'all':choice.value,selected=allScope?state.accounts:state.accounts.filter(a=>a.id===scopeId);
- clearTimeout(expiryTimer);const currentTime=Date.now(),deadlines=[Portfolio.evidenceExpiry(state.accounts,state.positions,currentTime),PriceUpdate.nextMarketDeadline(state.positions,currentTime)].filter(t=>t!==null);
+ pruneHoldingEvents(state);clearTimeout(expiryTimer);const currentTime=Date.now(),eventDeadline=holdingEvents.size?(Math.floor((currentTime+32400000)/86400000)+1)*86400000-32400000:null,deadlines=[Portfolio.evidenceExpiry(state.accounts,state.positions,currentTime),PriceUpdate.nextMarketDeadline(state.positions,currentTime),eventDeadline].filter(t=>t!==null);
  if(deadlines.length)expiryTimer=setTimeout(render,Math.max(1,Math.min(...deadlines)-Date.now()+1));
  renderStopProximity(selected,state.positions);
  const shockRaw=get('dashboardShock').value,collRaw=get('dashboardCollateralShock').value;
@@ -155,7 +183,8 @@
  get('openingRiskDetail').addEventListener('click',()=>document.querySelector('[data-tab="dashboard"]').click());
  get('dashboardScope').addEventListener('change',render);for(const id of ['dashboardShock','dashboardCollateralShock','dashboardStopDistance'])get(id).addEventListener('input',render);
  document.querySelector('[data-tab="dashboard"]').addEventListener('click',refreshStopProximity);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshStopProximity();});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clearHoldingEvents();else refreshStopProximity();});
+ window.addEventListener('pageshow',event=>{if(event.persisted&&clearHoldingEvents())render();});
  document.addEventListener('trade-risk-portfolio-change',render);document.addEventListener('trade-risk-period-change',render);
  // Re-evaluate the opening/session context and ledger date, without changing inputs.
  let clockKey='';setInterval(()=>{if(!document.hidden){const k=PeriodLossCore.dateJST(Date.now())+'|'+PriceUpdate.marketContext().kind;if(k!==clockKey){clockKey=k;render();}}},60000);window.TradeRiskDashboard={render};render();

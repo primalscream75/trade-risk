@@ -16,6 +16,7 @@ check(!src.includes('sbi-image-ocr.js')&&!service.includes("'./sbi-image-ocr.js'
 check(fs.existsSync('sbi-image-ocr.js'),'image OCR source retained for tests and eventual audited restoration');
 check(src.indexOf('portfolio.js')<src.indexOf('import.js'),'portfolio API initialized before import');
 check(src.indexOf('price-update-core.js')<src.indexOf('portfolio-core.js'),'quote provenance helper initialized before consumers');
+check(src.indexOf('portfolio-core.js')<src.indexOf('pretrade-view-core.js')&&src.indexOf('pretrade-view-core.js')<src.indexOf('dashboard.js'),'read-only event helper loaded before holding dashboard');
 check(html.includes('name="quoteObservation"'),'explicit manual price observation input');
 const pausedOCR=fs.readFileSync('import.js','utf8');
 check(/<input id="importFiles"[^>]* disabled>/.test(html)&&/<button[^>]*id="importScan" disabled>/.test(html),'image OCR inputs disabled in initial HTML');
