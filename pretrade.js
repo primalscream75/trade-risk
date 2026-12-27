@@ -218,6 +218,7 @@
   if(ready&&firstIssue)explanation.textContent='要確認：'+firstIssue;
   explanation.hidden=ready&&!firstIssue;
   out.append(explanation);
+  if(result.stale>0&&!String(firstIssue||'').includes('価格時点')){const priceNotice=document.createElement('p');priceNotice.className='note warn';priceNotice.textContent='価格時点未確認 '+result.stale+'件（古い・不明な登録価格）';out.append(priceNotice);}
   if(result.reasons?.length>1){
    const count=document.createElement('p');count.className='note warn';
    count.textContent='確認事項：'+result.reasons.length+'件（内訳を開いてすべて確認）';

@@ -81,6 +81,7 @@ const server=http.createServer((req,res)=>{
   await p.locator('[data-stop-percent="3"]').click();
   assert.equal(await p.locator('#pretradeResult h3').textContent(),'情報不足で未判定','new risk guard active offline');
   assert.ok((await p.locator('#pretradeResult').innerText()).includes('価格時点'),'legacy quote provenance is unknown offline');
+  assert.ok((await p.locator('#pretradeResult').innerText()).includes('銘柄コード・名称が未確認'),'legacy unidentified security is also visible offline');
   const reasons=await p.evaluate(()=>{const s=TradeRiskPortfolio.snapshot();return PretradeCore.assess(s.accounts,s.positions,{account:'fixture',direction:'cash',entry:1000,stop:970,qty:100,theme:'検証'}).reasons;});
   assert.ok(reasons.some(x=>x.includes('信用建玉が未登録')),'candidate also retains prior missing-credit guard offline');
   const after=await p.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),keys);assert.equal(after[1],storage[1],'offline calculation retains raw portfolio');
