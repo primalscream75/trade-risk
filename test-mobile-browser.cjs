@@ -589,6 +589,11 @@ async function scenario(engine,name,url,width=390){
   assert.equal(await page.locator('#importFiles').isDisabled(),true);
   assert.equal(await page.locator('#importScan').isDisabled(),true);
   await page.locator('#importAccount').selectOption('husband');
+  await page.locator('#ocrText').fill('未解析の文字資料');
+  assert.equal(await page.locator('#importAddRow').isDisabled(),true);
+  await page.evaluate(()=>document.querySelector('#importAddRow').onclick());
+  assert.equal(await page.locator('#importRows .importrow').count(),0);
+  await page.locator('#ocrText').fill('');
   await page.locator('#importAddRow').click();
   assert.equal(await page.locator('#importRows .importrow').count(),1,'manual candidate available while OCR paused');
   await page.evaluate(()=>{
@@ -637,8 +642,9 @@ async function scenario(engine,name,url,width=390){
   assert.equal(await page.locator('#importSave').isDisabled(),true,'independent third row also held until the entire source is resolved');
   await page.evaluate(()=>document.querySelector('#importSave').onclick());
   assert.match(await page.locator('#importInfo').innerText(),/独立候補を含め全候補を保存しません/);
-  await page.locator('#importAddRow').click();
-  assert.match(await page.locator('#importInfo').innerText(),/手動部分登録もできません/);
+  assert.equal(await page.locator('#importAddRow').isDisabled(),true);
+  await page.evaluate(()=>document.querySelector('#importAddRow').onclick());
+  assert.match(await page.locator('#importInfo').innerText(),/貼付欄を空にした場合のみ/);
   assert.equal(await page.locator('#importRows .importrow').count(),1);
   assert.deepEqual(await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('trade-risk')).map(k=>[k,localStorage.getItem(k)]))),repeatedBefore,'unresolved source is wholly read-only');
 

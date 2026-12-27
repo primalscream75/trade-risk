@@ -63,7 +63,7 @@
 <p id="importInfo" class="note" aria-live="polite">安全確認まで手動追加または端末内の文字貼り付けを利用してください。</p>
 <details open><summary>端末内で用意した明細テキストを貼り付け</summary><textarea id="ocrText" rows="8" style="width:100%;font:14px monospace;max-width:100%;padding:8px"></textarea><button type="button" id="importParse">テキストからコード・保証金を抽出</button></details>
 <h3>取り込み候補 <span id="importCount">0件</span></h3><p class="note">貼り付けた文字からの抽出は候補のみです。評価損益は必須ではありません。誤った4桁の価格を銘柄コードと誤認しないため、既知銘柄以外は原資料でコード・名称・売買区分を確認し、テーマを設定してください。誤認識・建日別の複数明細に注意し、確認してから保存してください。現物一覧はラベル付き文字列を用いる試験的OCRに対応しています。取得できない数値は空欄とし、手動確認が必要です。複数建日・同一銘柄の集約表示は識別できない場合は保留します。</p>
-<div id="importBlockedRows" class="note warn" hidden></div><div id="importRows"></div><button type="button" id="importAddRow">手動候補を追加（別種別は切替確認）</button><div id="importMargin" class="result"></div>
+<div id="importBlockedRows" class="note warn" hidden></div><div id="importRows"></div><button type="button" id="importAddRow">手動候補を追加（貼付欄を空に）</button><div id="importMargin" class="result"></div>
 <button type="button" class="primary" id="importSave">確認済み建玉を口座に登録</button>
 <p class="note">保存前に画像・候補の所属口座を確認してください。明細IDのない集約建玉と個別明細の混在は保留します。必ず保存前に確認し、端末のバックアップも確保してください。</p></section><section id="dashboard" hidden><h2>全口座リスク・ダッシュボード</h2><div id="dashboardPriority" class="risk-focus" aria-live="polite"></div><details id="holdingReviewPanel" class="pretrade-details"><summary>保有中・引け前の確認（登録値）</summary><div id="holdingReviewContents"></div></details>
 <p class="note">登録済みの口座・建玉を横断して集計します。画像OCRは無通信検証完了まで停止中です。未設定の撤退価格はゼロ損失として扱わず「未判定」にします。</p>

@@ -50,7 +50,7 @@ const BatchCore=(()=>{
   };
   const header=/^(?:(?:国内株式|現物保有|保有証券|保有株式|現物株式|現物取引|保有銘柄|信用建玉|保有明細|建玉明細)(?:一覧|明細)?|信用取引)$/;
   const date=/^建日\s*[:：]?\s*(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{4}年\d{1,2}月\d{1,2}日)$/;
-  const rows=[],issues=[];let active=null,pendingName='';
+  const rows=[],issues=[];let active=null,pendingName='',sourceKind=null;
   const issue=(line,reason)=>{issues.push({line:line.line,reason});active=null;pendingName='';};
   const keys=new Set(['qty','entry','current','marketValue','pnl']);
   for(let i=0;i<lines.length;i++){
@@ -59,11 +59,19 @@ const BatchCore=(()=>{
     active={code:anchor.code,kind:anchor.kind||'unknown',name:anchor.name||pendingName,sourceLine:line.line,seen:new Set()};
     rows.push(active);pendingName='';
     if(!anchor.kind){issue(line,'銘柄コード行の売買区分または数値境界が不明');continue;}
-    continue;
+    const category=anchor.kind==='cash'?'cash':'credit';
+    if(sourceKind&&sourceKind!==category){issue(line,'資料ヘッダ・既存認識行と現物/信用区分が矛盾');continue;}
+    sourceKind=category;continue;
    }
-   if(!rows.length&&header.test(text)){pendingName='';continue;}
+   if(!rows.length&&header.test(text)){
+    const category=/^信用/.test(text)?'credit':/^(?:現物|保有証券|保有株式|保有銘柄)/.test(text)?'cash':null;
+    if(category&&sourceKind&&category!==sourceKind){issue(line,'先頭ヘッダの現物/信用区分が混在');continue;}
+    if(category)sourceKind=category;pendingName='';continue;
+   }
    if(label){
     if(!active){issue(line,'銘柄行に対応しない明示ラベル');continue;}
+    const cashOnly=['保有数量','保有株数','保有数','平均取得単価','平均取得価格','取得単価','取得価格'].includes(label.name),creditOnly=['建株数','平均建単価','建単価','注文数量','注文数'].includes(label.name);
+    if(cashOnly&&active.kind!=='cash'||creditOnly&&active.kind==='cash'){issue(line,'明示ラベルと銘柄行の現物/信用区分が矛盾');continue;}
     if(active.seen.has(label.field)){issue(line,'同一銘柄行に同じ項目が複数（別明細・重複を判別不能）');continue;}
     active.seen.add(label.field);
     const rest=text.slice(label.name.length).replace(/^\s*[:：]?\s*/,'').trim(),m=rest.match(/^(?<num>[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*(?<unit>円|株|%)?$/);
@@ -73,7 +81,7 @@ const BatchCore=(()=>{
     if(keys.has(label.field))active[label.field]=n;continue;
    }
    if(/^(?:6カ月|6か月|6ヶ月|無期限|一般信用|制度信用)$/.test(text)&&active&&active.kind!=='cash'){if(active.seen.has('term')){issue(line,'信用期限ラベルが複数');continue;}active.seen.add('term');continue;}
-   if(date.test(text)&&active){if(active.seen.has('date')){issue(line,'建日ラベルが複数');continue;}active.seen.add('date');continue;}
+   if(date.test(text)&&active){if(active.kind==='cash'){issue(line,'現物行に信用建日ラベル');continue;}if(active.seen.has('date')){issue(line,'建日ラベルが複数');continue;}active.seen.add('date');continue;}
    // A single nonnumeric title immediately preceding a recognized code may
    // name the next row, never supply prices/quantities to the previous row.
    if(next&&next.kind&&!/[0-9円%]/.test(text)&&!header.test(text)&&text.length<=100&&(!active||active.seen.size)){

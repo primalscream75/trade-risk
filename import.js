@@ -77,7 +77,7 @@ function context(){return {account:$('importAccount').value,raw:$('ocrText').val
 function sameContext(c){const now=context();return c.account===now.account&&c.raw===now.raw;}
 function fieldsMatch(){return state.controls.length===state.draft.length&&state.controls.every((c,i)=>c.d===state.draft[i]&&Object.entries(c.fields).every(([k,f])=>String(f.value)===String(c.d[k]??''))&&(!c.check||c.check.checked===!!c.d.identityConfirmed));}
 function accountValid(id){return !!id&&state.accountList.filter(a=>a.id===id).length===1;}
-function matches(batch=state.batch){return !!batch&&!batch.stale&&batch===state.batch&&batch.generation===state.serial&&accountValid(batch.account)&&context().account===batch.account&&context().raw===batch.raw&&state.draft.every(d=>d.account===batch.account);}
+function matches(batch=state.batch){return !!batch&&!batch.stale&&batch===state.batch&&batch.generation===state.serial&&(batch.kind!=='manual'||batch.raw==='')&&accountValid(batch.account)&&context().account===batch.account&&context().raw===batch.raw&&state.draft.every(d=>d.account===batch.account);}
 function sourceIssueCount(){return new Set((state.coverage?.unknownIssues||[]).map(x=>x.sourceRecordId+'|'+String(x.line))).size;}
 function sourceUnresolved(){return !!(state.coverage?.blockedRows||sourceIssueCount());}
 function batchSummary(){
@@ -87,7 +87,7 @@ function batchSummary(){
  const duplicate=LotCore.plan([],state.draft.filter(d=>typeof d.code==='string'&&/^(?:[0-9]{4}|[0-9]{3}[A-Z])$/.test(d.code.trim().toUpperCase())&&['long','short','cash'].includes(d.kind)&&accountValid(d.account))).issues.length;
  $('importCount').textContent=(state.completed?'前回の登録結果（再保存不可）／':'')+(state.coverage?'元資料で認識 '+state.coverage.recognizedRows+'行／重複等で全件保留 '+state.coverage.blockedRows+'行／'+(sourceIssueCount()?'未識別箇所 '+sourceIssueCount()+'／':''):'')+state.draft.length+'候補／必須欄・不一致等の要修正 '+missing+'件／重複等 '+duplicate+'件／候補除外 '+state.excludedRows.length+'件'+(state.batch?'／登録先 '+owner:'')+(state.batch&&!matches()?'／旧候補・保存不可':'')+(sourceUnresolved()?'／同資料の全候補保存保留':'')+'。原資料・銘柄・口座は本人確認必須。候補数は実保有全件数ではありません。';
 }
-function actionState(){ batchSummary(); $('importSave').disabled=state.saving||!matches()||!state.draft.length||sourceUnresolved(); $('importAddRow').disabled=state.saving; $('importParse').disabled=state.saving; $('ocrText').disabled=state.saving; $('importAccount').disabled=state.saving; for(const field of rows.querySelectorAll('input,select,button'))field.disabled=state.saving||field.dataset.key==='登録先口座'; }
+function actionState(){ batchSummary(); $('importSave').disabled=state.saving||!matches()||!state.draft.length||sourceUnresolved(); $('importAddRow').disabled=state.saving||context().raw!==''; $('importParse').disabled=state.saving; $('ocrText').disabled=state.saving; $('importAccount').disabled=state.saving; for(const field of rows.querySelectorAll('input,select,button'))field.disabled=state.saving||field.dataset.key==='登録先口座'; }
 function stale(reason){if(state.saving)return;if(state.batch){state.batch.stale=true;p(reason+'。旧候補は保存不可です。内容確認後、再解析または手動追加で新しい候補を開始してください。');}actionState();}
 function startBatch(kind,c,prepared){if(!sameContext(c))throw Error('確認中に元資料・口座が変わりました');state.batch={...c,kind,generation:++state.serial,stale:false};++state.revision;state.draft=prepared.draft;state.parseWarnings=prepared.warnings;state.marginByAccount=prepared.marginByAccount;state.coverage=prepared.coverage||null;state.excludedRows=[];state.completed=false;show();}
 function replaceAllowed(){return !(state.draft.length||sourceUnresolved())||confirm('旧未保存候補・保留資料を終了し、新しい候補に切り替えますか？（登録済み建玉は削除されません。保留資料は原資料で確認してください）');}
@@ -142,9 +142,8 @@ $('importParse').onclick=()=>{
 };
 $('importAddRow').onclick=()=>{
  if(state.saving)return;
- const captured=context(),{account}=captured;if(!accountValid(account)){stale('登録先口座不明');p('登録先口座を選んでください');return;}
+ const captured=context(),{account}=captured;if(captured.raw!==''){p('手動候補の新規作成は貼付欄を空にした場合のみ可能です。非空資料は原資料を確認して解析してください。');actionState();return;}if(!accountValid(account)){stale('登録先口座不明');p('登録先口座を選んでください');return;}
  if(!matches()||state.batch.kind!=='manual'){
-  if(sourceUnresolved()&&captured.raw.trim()){p('保留した同じ資料からの手動部分登録もできません。原資料を確認して再解析するか、貼付欄を空にして新規手動入力を選択してください。');return;}
   if(!replaceAllowed())return;
   if(sourceUnresolved()&&!confirm('旧資料を引き継がず新規手動入力を開始しますか？ 原資料の集約数量または個別の建日・実明細IDと数量を確認し、未確認なら中止してください。'))return;
   if(!sameContext(captured)){stale('確認中に元資料・口座が変わりました');return;}
