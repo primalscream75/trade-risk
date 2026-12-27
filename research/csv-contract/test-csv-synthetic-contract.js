@@ -1,0 +1,13 @@
+'use strict';
+const assert=require('node:assert/strict'),C=require('./csv-synthetic-contract');
+const h='synthetic_code,synthetic_field,synthetic_note';
+let x=C.parse('\uFEFF'+h+'\r\n1000,"1,000","a""b"\r\n1000,200,"複数\n行"\r\n2000,300,=HYPERLINK("x")'.replace('=HYPERLINK("x")','"=HYPERLINK(""x"")"'));
+assert.deepEqual(x.headers,h.split(','));assert.equal(x.rows.length,3);assert.deepEqual(x.rows[0],{cells:['1000','1,000','a"b'],line:2});assert.deepEqual(x.rows[1],{cells:['1000','200','複数\n行'],line:3});assert.equal(x.rows[2].line,5);assert.equal(x.rows[2].cells[2],'=HYPERLINK("x")');assert.equal(x.sourceComplete,false);
+for(const raw of ['',h,h+'\n',h+'\n1000,200',h+'\n1000,200,x,extra',h+'\n1000,200,"open',h+'\n1000,200,"closed"x',h+'\n1000,20"0,x',h+'\n\n1000,200,x','a,A\n1,2',' Ａ ,a\n1,2','a,\n1,2','a,"b\nc"\n1,2','a,b\n,\n1,2','a,b\n1,\0','a,b\n1,�'])assert.throws(()=>C.parse(raw),JSON.stringify(raw));
+assert.throws(()=>C.parse(h+'\n1000,200,x\n2000,300,y',{maxRows:1}));
+assert.throws(()=>C.parse(h+'\n1000,200,x',{maxColumns:2}));
+assert.throws(()=>C.parse(h+'\n1000,200,x',{maxChars:8}));
+assert.throws(()=>C.parse('a,b\n1234,x',{maxCellChars:3}));
+assert.deepEqual(C.parse('a,b\nx,\ny,z').rows.map(x=>x.cells),[['x',''],['y','z']]);
+const enc=new TextEncoder().encode('a,b\n合成,値');assert.equal(C.decode(enc,'utf-8'),'a,b\n合成,値');assert.throws(()=>C.decode(Uint8Array.of(0xff,0xfe),'utf-8'));assert.throws(()=>C.decode(enc,'auto'));assert.throws(()=>C.decode(enc,'utf-8',{maxBytes:1}));assert.equal(C.decode(Uint8Array.of(0x8a,0xbf),'shift_jis'),'漢');assert.throws(()=>C.decode(Uint8Array.of(0x82),'shift_jis'));
+console.log('PASS synthetic CSV grammar: quoting, multiline, BOM, formula-as-text, ambiguous/malformed full reject, limits, explicit UTF-8/Shift_JIS; no SBI format or completeness claim');
