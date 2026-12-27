@@ -71,3 +71,35 @@ console.log('PASS manual event review context, JST date, unknown and independent
  assert.deepEqual(over,{status:'exceeded',newRisk:1000});
  console.log('PASS optional order-only target risk/reward comparison');
 }
+
+{
+ const now=Date.parse('2026-12-28T09:30:00+09:00');
+ const accounts=['a','b','c','d'].map(id=>({id,name:id,equity:1000000,limit:5,themeLimit:3}));
+ const p=(id,account,kind,entry,qty,lotKey)=>({id,account,kind,entry,qty,lotKey,code:'1000',theme:'合成',current:100,stop:kind==='short'?120:80,quoteObservedAt:new Date(now-86400000).toISOString(),quoteSource:'manual-confirmation'});
+ let positions=[p('a1','a','long',100,100,'1'),p('a2','a','long',120,300,'2'),p('b1','b','long',1,100,'1'),p('c1','c','short',100,100,'1'),p('a3','a','cash',50,100,'3'),p('a4','a','short',200,100,'4')];
+ const order={account:'a',securityCode:'１０００',direction:'long',entry:'110',qty:'100',stop:'90'},result={status:'exceeded',newRisk:2000};
+ const before=JSON.stringify(positions);
+ let r=V.additionReview(accounts,positions,order,result,now);
+ assert.equal(r.kind,'registered-addition');assert.equal(r.qty,400);assert.equal(r.weightedEntry,115);assert.equal(r.adverse,true);assert.equal(r.otherType,1);assert.equal(r.otherDirection,1);assert.equal(r.addedRisk,2000);assert.equal(r.currentConfirmed,false);
+ assert.equal(V.additionReview(accounts,positions,{...order,entry:115},result,now).adverse,false);
+ assert.equal(V.additionReview(accounts,positions,{...order,account:'b',entry:2},result,now).adverse,false);
+ assert.equal(V.additionReview(accounts,positions,{...order,account:'c',direction:'short',entry:101},result,now).adverse,true);
+ assert.equal(V.additionReview(accounts,positions,{...order,account:'c',direction:'short',entry:99},result,now).adverse,false);
+ assert.equal(V.additionReview(accounts,positions,{...order,account:'d'},result,now).kind,'no-registered-match');
+ assert.equal(V.additionReview(accounts,positions,{...order,account:''},result,now).kind,'unknown');
+ assert.equal(V.additionReview(accounts,positions,{...order,securityCode:''},result,now).kind,'unknown');
+ assert.equal(V.additionReview(accounts,positions,{...order,entry:''},result,now).adverse,null);
+ assert.equal(V.additionReview(accounts,positions,order,{...result,newRisk:9999},now).addedRisk,null);
+ assert.equal(V.additionReview(accounts,positions,{...order,qty:true},result,now).addedRisk,null);
+ for(const changed of [
+  [...positions,{...positions[0],account:'b'}],
+  positions.map(x=>x.id==='a1'?{...x,qty:0}:x),
+  positions.map(x=>x.id==='a1'?{...x,entry:Infinity}:x),
+  positions.map(x=>x.id==='a1'?{...x,lotKey:''}:x),
+  positions.map(x=>x.id==='a1'?{...x,name:'矛盾 [2000]'}:x),
+  [...positions,{id:'u',account:'a',kind:'cash',name:'銘柄不明'}],
+  [...positions,p('orphan','missing','long',100,100,'1')]
+ ]){const v=V.additionReview(accounts,changed,order,result,now);assert.notEqual(v.kind,'registered-addition');assert.equal(v.weightedEntry,null);assert.equal(v.currentConfirmed,false);}
+ assert.equal(JSON.stringify(positions),before);assert.deepEqual(result,{status:'exceeded',newRisk:2000});
+ console.log('PASS RC33 additional registered exposure model: four accounts/lots/direction, ambiguity, known breach unchanged');
+}

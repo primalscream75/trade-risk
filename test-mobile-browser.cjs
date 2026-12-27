@@ -69,6 +69,25 @@ async function scenario(engine,name,url,width=390){
   assert.equal(await page.locator('#pretradeForm [name="lossBudget"]').inputValue(),'','new order clears previous loss budget');
   await page.locator('#pretradeForm [name="account"]').selectOption('husband');
   await page.locator('#pretradeForm [name="securityCode"]').fill('5803');
+  // Existing same-account/same-kind code: warning + existing add-calculator route,
+  // not a trade suggestion or an automatic copy of a different 1R setting.
+  await page.locator('#pretradeForm [name="entry"]').fill('4900');
+  await page.locator('#pretradeQtyPicker').selectOption('100');
+  await page.locator('#pretradeForm [name="stop"]').fill('4700');
+  assert.match(await page.locator('#pretradeAdditionReview').innerText(),/不利な建値で追加する可能性/);
+  assert.match(await page.locator('#pretradeAdditionReview').innerText(),/登録 100株・加重建値 約5,000円/);
+  assert.match(await page.locator('#pretradeAdditionReview').innerText(),/現在価格・実保有・追加理由は未確認/);
+  await page.waitForFunction(()=>!GuardedStorage.isBusy());
+  const additionRaw=await page.evaluate(async()=>{await GuardedStorage.readConsistent();return ['trade-risk-portfolio-v1','trade-risk-v01','trade-risk-revision:trade-risk-portfolio-v1','trade-risk-revision:trade-risk-v01'].map(k=>localStorage.getItem(k));});
+  const addDraftBefore=await page.locator('#ap').inputValue();
+  await page.locator('#pretradeAdditionReview').getByRole('button',{name:'ナンピン比較へ（入力は引き継がない）'}).click();
+  assert.ok(await page.locator('section#add').isVisible());
+  assert.equal(await page.locator('#ap').inputValue(),addDraftBefore,'existing add draft retained');
+  await page.locator('[data-tab="pretrade"]').click();
+  assert.equal(await page.locator('#pretradeForm [name="entry"]').inputValue(),'4900');
+  assert.equal(await page.locator('#pretradeForm [name="qty"]').inputValue(),'100');
+  assert.equal(await page.locator('#pretradeForm [name="stop"]').inputValue(),'4700');
+  assert.deepEqual(await page.evaluate(()=>['trade-risk-portfolio-v1','trade-risk-v01','trade-risk-revision:trade-risk-portfolio-v1','trade-risk-revision:trade-risk-v01'].map(k=>localStorage.getItem(k))),additionRaw,'addition route only, no persisted changes');
   await page.locator('#pretradeThemeCandidates').getByRole('button',{name:'光通信',exact:true}).click();
   assert.equal(await page.locator('#pretradeThemePicker').inputValue(),'光通信','code candidate selected deliberately');
   await page.locator('#pretradeForm [name="securityCode"]').fill('6857');

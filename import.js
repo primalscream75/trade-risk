@@ -56,7 +56,7 @@ function batchSummary(){
  const owner=state.batch&&state.accountList.find(a=>a.id===state.batch.account)?.name||'未確認口座';
  const missing=state.draft.filter(d=>ImportCore.validatePosition(d).length||(d.conflicts||[]).length||(d.needsIdentity&&!d.identityConfirmed)).length;
  const duplicate=LotCore.plan([],state.draft.filter(d=>!ImportCore.validatePosition(d).length)).issues.length;
- $('importCount').textContent=state.draft.length+'候補／要確認 '+missing+'件／重複等 '+duplicate+'件'+(state.batch?'／登録先 '+owner:'')+(state.batch&&!matches()?'／旧候補・保存不可':'')+'。候補数は実保有全件数ではありません。';
+ $('importCount').textContent=state.draft.length+'候補／必須欄・不一致等の要修正 '+missing+'件／重複等 '+duplicate+'件'+(state.batch?'／登録先 '+owner:'')+(state.batch&&!matches()?'／旧候補・保存不可':'')+'。原資料・銘柄・口座は本人確認必須。候補数は実保有全件数ではありません。';
 }
 function actionState(){ batchSummary(); $('importSave').disabled=state.saving||!matches()||!state.draft.length; $('importAddRow').disabled=state.saving; $('importParse').disabled=state.saving; $('ocrText').disabled=state.saving; $('importAccount').disabled=state.saving; for(const field of rows.querySelectorAll('input,select,button'))field.disabled=state.saving||field.dataset.key==='登録先口座'; }
 function stale(reason){if(state.saving)return;if(state.batch){state.batch.stale=true;p(reason+'。旧候補は保存不可です。内容確認後、再解析または手動追加で新しい候補を開始してください。');}actionState();}

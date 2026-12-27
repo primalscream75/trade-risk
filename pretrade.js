@@ -31,6 +31,22 @@
  let eventRecord=null;
  const eventField=form.elements.namedItem('eventStatus');
  function clearEventReview(){eventRecord=null;if(eventField)eventField.value='unknown';}
+ function renderAdditionReview(state,data,result,now){
+  const box=byId('pretradeAdditionReview');if(!box)return;
+  box.replaceChildren();box.hidden=!data.account||!String(data.securityCode||'').trim();if(box.hidden)return;
+  const a=PretradeView.additionReview(state.accounts,state.positions,data,result,now);
+  const note=(txt,cls='note')=>{const p=document.createElement('p');p.className=cls;p.textContent=txt;box.append(p);};
+  if(a.kind==='unknown'){note('同銘柄への追加か照合できません。登録コード・建玉を確認。','note warn');return;}
+  if(a.kind==='no-registered-match'){note('同銘柄の登録一致なし（実保有は未確認）。');return;}
+  if(a.kind==='registered-addition'){
+   const label=a.adverse===true?'不利な建値で追加する可能性（ナンピン要確認）':a.adverse===false?'同銘柄への追加の可能性':'同銘柄追加：予定建値未確認';
+   note(label+'｜同区分の登録 '+a.qty.toLocaleString('ja-JP')+'株・加重建値 約'+a.weightedEntry.toLocaleString('ja-JP',{maximumFractionDigits:4})+'円','note warn');
+   if(a.addedRisk!==null)note('追加分の撤退損失 '+Math.round(a.addedRisk).toLocaleString('ja-JP')+'円（既存の注文前試算と同じ値）。');
+  }else note('同銘柄の登録あり。明細・区分・登録建値を確認。','note warn');
+  if((a.otherType||0)>0||(a.otherDirection||0)>0)note('同銘柄の別区分・逆方向の登録もあります（合算・相殺しません）。');
+  note('平均建値が変わるだけでは判断できません。現在価格・実保有・追加理由は未確認。');
+  const b=document.createElement('button');b.type='button';b.textContent='ナンピン比較へ（入力は引き継がない）';b.onclick=()=>document.querySelector('[data-tab="add"]')?.click();box.append(b);
+ }
  function renderEventReview(data){
   const notice=PretradeView.eventReview(eventRecord,data.account,data.securityCode);
   if(notice.kind==='unknown')clearEventReview();
@@ -96,6 +112,7 @@
    account:data.account,entry:data.entry,stop:data.stop,qty:data.qty,direction:data.direction,theme:data.theme,lotSize:data.lotSize,shock:data.shock,gapRate:data.gapRate,lossBudget:data.lossBudget
   });
   renderTarget(data,result,targetEditing===true);
+  renderAdditionReview(state,data,result,now);
   const marketBox=byId('pretradeMarketStatus');marketBox.hidden=!data.account;
   if(data.account){const market=result.marketEvidence??PriceUpdate.summarizeMarketEvidence(selectedPositions,now);
    marketBox.textContent='現在価格・予算判定は未確認。'+market.market.label+'。登録価格 '+market.count+'件、同一予定ザラ場・5分未満 '+market.recent+'件（最新・遅延なしは未確認）。金額・上限・比較は登録値固定の参考です。';}

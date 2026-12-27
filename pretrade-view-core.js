@@ -1,5 +1,6 @@
 'use strict';
 /* One-glance decision helper. Warning states are NOT order permissions. */
+const AdditionPortfolio=typeof module!=='undefined'?require('./portfolio-core'):Portfolio;
 const PretradeView=(()=>{
  function summarize(r,margin,direction){
   if(!r||r.status==='unavailable')return {kind:'unavailable',headline:'口座情報が必要',detail:'取引口座と建玉を登録してください',canShowMax:false};
@@ -55,6 +56,44 @@ const PretradeView=(()=>{
   if(account.kind==='caution'||theme.kind==='caution')issues.push({kind:'caution',title:'損失予算の残りが少ない',next:'追加建玉の余地を確認'});
   return {account,theme,gapAccount,gapTheme,issues,top:issues[0]||{kind:'neutral',title:'登録条件による参考試算',next:'証券会社の注文条件を確認'}};
  }
+ // Registered holdings only. An order may add to a position, but this
+ // does not establish actual exposure or decide a sale/buy order.
+ function additionReview(accounts,positions,order,result,now=Date.now()){
+  const unknown={kind:'unknown',matched:null,otherDirection:null,otherType:null,weightedEntry:null,qty:null,addedRisk:null,adverse:null,currentConfirmed:false};
+  const code=x=>typeof x==='string'?x.normalize('NFKC').trim().toUpperCase():'',validCode=x=>/^(?:[0-9]{4}|[0-9]{3}[A-Z])$/.test(x);
+  if(!Array.isArray(accounts)||!Array.isArray(positions)||!order)return unknown;
+  const c=code(order.securityCode),dir=order.direction,account=accounts.filter(a=>a?.id===order.account);
+  if(!validCode(c)||!AdditionPortfolio.validAccountId(order.account)||account.length!==1||!['cash','long','short'].includes(dir))return unknown;
+  const identity=p=>{
+   const explicit=code(p.code),bracket=[...new Set([...code(p.name).matchAll(/\[([0-9]{4}|[0-9]{3}[A-Z])\]/g)].map(m=>m[1]))];
+   if(bracket.length>1||validCode(explicit)&&bracket.length&&bracket[0]!==explicit)return {known:null,hints:[explicit,...bracket]};
+   if(validCode(explicit))return {known:explicit,hints:[]};
+   if(!explicit&&bracket.length===1)return {known:bracket[0],hints:[]};
+   return {known:null,hints:bracket};
+  };
+  if(positions.some(p=>!p||typeof p!=='object'))return unknown;
+  const own=positions.filter(p=>p.account===order.account).map(p=>({p,...identity(p)}));
+  const exact=own.filter(x=>x.known===c),possible=own.filter(x=>x.known===null),same=exact.filter(x=>x.p.kind===dir),otherDirection=exact.filter(x=>['cash','long','short'].includes(x.p.kind)&&(dir==='short')!==(x.p.kind==='short')).length,otherType=exact.filter(x=>x.p.kind!==dir&&['cash','long'].includes(x.p.kind)&&['cash','long'].includes(dir)).length;
+  const ev=AdditionPortfolio.holdingEvidence(account[0],positions,now);
+  const unmatched=positions.some(p=>!AdditionPortfolio.validAccountId(p.account)||accounts.filter(a=>a?.id===p.account).length!==1);
+  const ambiguous=unmatched||ev.counts.duplicate||possible.length>0||exact.some(x=>!['cash','long','short'].includes(x.p.kind));
+  if(!exact.length)return {...unknown,kind:ambiguous?'unknown':'no-registered-match',matched:ambiguous?null:0,otherDirection:ambiguous?null:otherDirection,otherType:ambiguous?null:otherType};
+  const out={...unknown,kind:'registered-exposure',matched:ambiguous?null:same.length,otherDirection:ambiguous?null:otherDirection,otherType:ambiguous?null:otherType};
+  if(ambiguous||!same.length)return out;
+  const rows=ev.rows.filter(r=>same.some(x=>x.p===r.p));
+  // Cost-basis comparison does not assume current quote correctness:
+  // quantity and entry only, never current or market-value estimates.
+  let qty=0,total=0;for(const row of rows){
+   if(!Number.isSafeInteger(row.qty)||row.qty<=0||!Number.isFinite(row.entry)||row.entry<=0||!Number.isSafeInteger(qty+row.qty)||!Number.isFinite(total+row.qty*row.entry))return out;
+   qty+=row.qty;total+=row.qty*row.entry;
+  }
+  if(!qty||rows.length!==same.length)return out;
+  const strict=v=>typeof v==='number'?v:typeof v==='string'&&/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(v.trim())?Number(v):NaN;
+  const weightedEntry=total/qty,entry=strict(order.entry),stop=strict(order.stop),planned=strict(order.qty);
+  const adverse=Number.isFinite(entry)&&entry>0?(dir==='short'?entry>weightedEntry:entry<weightedEntry):null;
+  const loss=(dir==='short'?stop-entry:entry-stop)*planned,addedRisk=Number.isFinite(loss)&&loss>0&&entry>0&&stop>0&&Number.isSafeInteger(planned)&&planned>0&&result?.newRisk===loss&&result.status!=='invalid'&&result.status!=='unavailable'?loss:null;
+  return {...out,kind:'registered-addition',weightedEntry,qty,adverse,addedRisk};
+ }
  // Session-only event reminder. It is a user's observation, never an
  // authoritative event calendar or a substitute for the calculated budget.
  function eventIdentity(account,code){
@@ -83,6 +122,6 @@ const PretradeView=(()=>{
   if(!Number.isFinite(ratio)||ratio<=0)return {kind:'unknown',detail:'試算範囲を確認してください。'};
   return {kind:'reference',loss,reward,ratio};
  }
- return {summarize,metrics,gauge,comparison,focus,eventIdentity,eventReview,rewardScenario};
+ return {summarize,metrics,gauge,comparison,focus,eventIdentity,eventReview,rewardScenario,additionReview};
 })();
 if(typeof module!=='undefined')module.exports=PretradeView;
