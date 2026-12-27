@@ -87,14 +87,14 @@ async function importPositions(payload){
  const accepted=[];
  let rejected=0;
  for(const raw of payload){
-  if(!state.accounts.some(a=>a.id===raw.account)){rejected++;continue;}
-  const code=String(raw.code||'').toUpperCase(),kind=raw.kind;
-  const entry=Number(raw.entry),current=Number(raw.current),qty=Number(raw.qty);
-  if(!/^(\d{4}|\d{3}[A-Z])$/.test(code)||!['cash','long','short'].includes(kind)||
-     !(entry>0&&current>0&&Number.isInteger(qty)&&qty>0)){rejected++;continue;}
+  if(!raw||!Portfolio.validAccountId(raw.account)||state.accounts.filter(a=>a.id===raw.account).length!==1){rejected++;continue;}
+  if(ImportCore.validatePosition(raw).length){rejected++;continue;}
+  const code=raw.code.trim().toUpperCase(),kind=raw.kind;
+  const entry=ImportCore.strictNumber(raw.entry),current=ImportCore.strictNumber(raw.current),qty=ImportCore.strictNumber(raw.qty);
   accepted.push({account:raw.account,code,kind,entry,current,qty,lotKey:String(raw.lotKey||'').trim().slice(0,80),
     name:(String(raw.name||code).trim()+' ['+code+']').slice(0,60),theme:ThemeCore.join(raw.theme||'未分類').slice(0,240),stop:0});
  }
+ if(rejected)return {valid:false,reason:'口座・銘柄・数値が不正な候補があります。全候補を確認してください（保存なし）',inserted:0,updated:0,skipped:payload.length};
  const plan=LotCore.plan(state.positions,accepted),now=new Date().toISOString();
  let inserted=0,updated=0;
  for(const op of plan.operations){

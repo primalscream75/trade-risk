@@ -573,11 +573,50 @@ async function scenario(engine,name,url,width=390){
   assert.equal(await page.evaluate(()=>typeof window.Tesseract),'undefined','no OCR dependency loaded');
   assert.equal(await page.evaluate(()=>typeof SbiImageOcr),'undefined','paused image module not executed');
   await page.locator('#ocrText').fill('5803 現物 特定\n保有数量 200株\n取得単価 5,000円\n現在値 5,200円\n評価額 1,040,000円');
+  page.once('dialog',async d=>d.accept()); // explicit replacement of prior manual candidate
   await page.locator('#importParse').click();
   assert.equal(await page.locator('#importRows .importrow').count(),1,'local text still produces one reviewable candidate');
   assert.match(await page.locator('#importRows').innerText(),/5803/);
+
+  // No real holdings; stale candidate can never reach persistent state.
+  const importBaseline=await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('trade-risk')).map(k=>[k,localStorage.getItem(k)])));
+  const sourceText=await page.locator('#ocrText').inputValue();
+  await page.locator('#ocrText').fill('');
+  assert.equal(await page.locator('#importSave').isDisabled(),true);
+  await page.evaluate(()=>document.querySelector('#importSave').onclick());
+  page.once('dialog',d=>d.accept());
+  await page.locator('#importParse').click();
+  assert.equal(await page.locator('#importSave').isDisabled(),true,'failed parse leaves old candidates unsavable');
+  await page.locator('#ocrText').fill(sourceText);
+  page.once('dialog',d=>d.accept());
+  await page.locator('#importParse').click();
+  assert.equal(await page.locator('#importSave').isDisabled(),false);
+  await page.locator('#importAccount').selectOption('wife');
+  assert.equal(await page.locator('#importSave').isDisabled(),true,'cross-account stale candidate invalidated');
+  await page.evaluate(()=>document.querySelector('#importSave').onclick());
+  await page.locator('#importAccount').selectOption('husband');
+  assert.equal(await page.locator('#importSave').isDisabled(),true,'switching back cannot revalidate previous batch');
+  assert.deepEqual(await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('trade-risk')).map(k=>[k,localStorage.getItem(k)]))),importBaseline,'stale batch attempts preserve all stored values');
+  page.once('dialog',d=>d.accept());
+  await page.locator('#importParse').click();
+  assert.equal(await page.locator('#importSave').isDisabled(),false,'fresh explicit parse can proceed');
+  // Direct DOM mutation (no input event) is not a confirmed candidate.
+  await page.evaluate(()=>{document.querySelector('#importRows input[data-key="株数"]').value='500';});
+  await page.evaluate(()=>document.querySelector('#importSave').onclick());
+  assert.match(await page.locator('#importInfo').innerText(),/表示と編集値が一致しません/);
+  await page.locator('#importRows input[data-key="株数"]').fill('200');
+  await page.evaluate(async()=>{const original=window.confirm;window.confirm=()=>{const q=document.querySelector('#importRows input[data-key="株数"]');q.value='500';q.dispatchEvent(new Event('input',{bubbles:true}));return true;};try{await document.querySelector('#importSave').onclick();}finally{window.confirm=original;}});
+  assert.match(await page.locator('#importInfo').innerText(),/確認中に候補が変わりました/);
+  await page.evaluate(()=>{const original=window.confirm;window.confirm=()=>{document.querySelector('#ocrText').value+='別資料';return true;};try{document.querySelector('#importParse').onclick();}finally{window.confirm=original;}});
+  assert.equal(await page.locator('#importSave').isDisabled(),true,'replacement confirmation cannot relabel old source');
+  assert.deepEqual(await page.evaluate(()=>Object.fromEntries(Object.keys(localStorage).filter(k=>k.startsWith('trade-risk')).map(k=>[k,localStorage.getItem(k)]))),importBaseline,'direct/confirm-time mutation attempts do not persist anything');
   assert.deepEqual(outsideRequests,[],'paused image route and text parser make no external request');
   page.off('request',trackRequest);
+  const directBefore=await page.evaluate(()=>localStorage.getItem('trade-risk-portfolio-v1'));
+  page.once('dialog',d=>d.accept());
+  const duplicateResult=await page.evaluate(()=>TradeRiskPortfolio.importPositions([{account:'husband',code:'5803',name:'銘柄A',kind:'cash',entry:5000,current:5170,qty:100,theme:'半導体'},{account:'husband',code:'5803',name:'銘柄A',kind:'cash',entry:5000,current:5180,qty:200,theme:'半導体'}]));
+  assert.equal(duplicateResult.valid,false,'direct conflicting duplicates cannot persist first row');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('trade-risk-portfolio-v1')),directBefore,'conflicting duplicate preserves portfolio');
   // Exercise the real import event handler with synthetic OCR output, not real images.
   page.once('dialog',async d=>d.accept());
   const importedResult=await page.evaluate(()=>TradeRiskPortfolio.importPositions([{account:'husband',code:'5803',name:'銘柄A',kind:'cash',entry:5000,current:5170,qty:100,theme:'半導体'}]));

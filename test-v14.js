@@ -8,7 +8,7 @@ p=L.plan([{...sample('a','5803','2026-11-23-A'),id:'x'}],[sample()]);t(p.operati
 p=L.plan([{...sample(),id:'x'}],[sample('a','5803','2026-11-23-A')]);t(p.operations.length===0&&p.issues.length===1,'lot cannot duplicate aggregate');
 p=L.plan([{...sample('a','5803','A'),id:'x'}],[sample('a','5803','A')]);t(p.operations[0]?.type==='update','match lot');
 p=L.plan([{...sample('a','5803','A'),id:'x'}],[sample('a','5803','B')]);t(p.operations[0]?.type==='insert','new distinct lot');
-p=L.plan([],[sample(),sample()]);t(p.operations.length===1&&p.issues.length===1,'batch duplicate blocked');
+p=L.plan([],[sample(),sample()]);t(p.operations.length===0&&p.issues.length===2,'entire duplicate group blocked');
 p=L.plan([{...sample('a'),id:'x'}],[sample('b')]);t(p.operations[0]?.type==='insert','account isolation');
 p=L.plan([{...sample('a','5803','A'),id:'x'}, {...sample('a','5803','B'),id:'y'}],[sample('a','5803','C')]);t(p.operations[0]?.type==='insert','third distinct lot');
 p=L.plan([{...sample('a','5803','A'),id:'x'},{...sample('a','5803','B'),id:'y'}],[sample('a','5803')]);t(p.operations.length===0&&p.issues.length===1,'anonymous not overwrite multi');
@@ -36,3 +36,8 @@ t(!!L.manualIssue(detailed,{...sample('a','5803','A'),name:'フジクラ [5803]'
 t(!L.manualIssue(detailed,{...sample('a','5803','A'),name:'フジクラ [5803]'},'lotA'),'manual edit same lot allowed');
 t(!!L.manualIssue(detailed,{...sample('a','5803'),name:'フジクラ [5803]'}),'manual aggregate cannot overwrite existing details');
 console.log('PASS '+count+' lot-safe import checks');
+
+// Conflicting same identity must not select the first candidate; separate accounts
+// and explicit distinct lots remain independent.
+p=L.plan([],[sample('a','5803','A'),{...sample('a','5803','A'),qty:200},sample('b','5803','A'),sample('a','5803','B')]);
+t(p.operations.length===2&&p.issues.length===2&&p.operations.every(x=>x.item.account==='b'||x.item.lotKey==='B'),'conflicting duplicate whole group blocked, independent lots retained');

@@ -1,12 +1,12 @@
 'use strict';
 /* Lot-safe import planning. Pure code: no account data leaves the device. */
 const LotCore=(()=>{
- const code=p=>String(p.code||String(p.name||'').match(/\[([0-9]{4}|[0-9]{3}[A-Z])\]/)?.[1]||'').toUpperCase();
+ const code=p=>String(p.code||String(p.name||'').match(/\[([0-9]{4}|[0-9]{3}[A-Z])\]/)?.[1]||'').trim().toUpperCase();
  const lot=p=>String(p.lotKey||'').trim().normalize('NFKC');
  const key=p=>[p.account,code(p),p.kind].join('|');
  function plan(existing,incoming){
   if(!Array.isArray(existing)||!Array.isArray(incoming))throw Error('建玉形式が不正です');
-  const operations=[],issues=[],seen=new Set();
+  const operations=[],issues=[],counts=new Map();
   // Check the entire incoming batch first. An aggregate and its detail rows
   // cannot coexist, regardless of row ordering or existing portfolio state.
   const grouping=new Map();
@@ -15,6 +15,7 @@ const LotCore=(()=>{
    const id=key(item),g=grouping.get(id)||{aggregate:false,details:false};
    if(lot(item))g.details=true;else g.aggregate=true;
    grouping.set(id,g);
+   const identity=id+'|'+(lot(item)||'(aggregate)');counts.set(identity,(counts.get(identity)||0)+1);
   }
   for(const item of incoming){
    const id=key(item),lotKey=lot(item);
@@ -27,7 +28,7 @@ const LotCore=(()=>{
     continue;
    }
    const candidateKey=id+'|'+(lotKey||'(aggregate)');
-   if(seen.has(candidateKey)){issues.push({item,reason:'同じ取り込み内で重複した建玉'});continue;}seen.add(candidateKey);
+   if(counts.get(candidateKey)>1){issues.push({item,reason:'同じ取り込み内で重複した建玉。全候補保留'});continue;}
    const matches=existing.filter(x=>key(x)===id);
    if(lotKey){
     const exact=matches.filter(x=>lot(x)===lotKey);
