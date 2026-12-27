@@ -1,7 +1,7 @@
 name: Verify trade-risk
 on:
   push:
-    branches: [main]
+    branches: [main, ci/verify-rc34a-ab7bfd]
   pull_request:
     branches: [main]
   workflow_dispatch:
