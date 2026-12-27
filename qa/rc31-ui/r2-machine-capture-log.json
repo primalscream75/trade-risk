@@ -1,0 +1,74 @@
+[
+  {
+    "width": 320,
+    "times": [
+      {
+        "name": "価格時点を更新",
+        "ms": 59,
+        "taps": 1
+      },
+      {
+        "name": "価格時点を更新",
+        "ms": 31,
+        "taps": 1
+      },
+      {
+        "name": "保有縮小を試算",
+        "ms": 44,
+        "taps": 1
+      },
+      {
+        "name": "保有縮小を試算",
+        "ms": 27,
+        "taps": 1
+      },
+      {
+        "name": "撤退条件の履歴",
+        "ms": 45,
+        "taps": 1
+      }
+    ],
+    "errors": [],
+    "external": [],
+    "portfolioUnchanged": true,
+    "orderDraftUnchanged": true,
+    "priceDraftUnchanged": true,
+    "reductionDraftUnchanged": true
+  },
+  {
+    "width": 390,
+    "times": [
+      {
+        "name": "価格時点を更新",
+        "ms": 44,
+        "taps": 1
+      },
+      {
+        "name": "価格時点を更新",
+        "ms": 35,
+        "taps": 1
+      },
+      {
+        "name": "保有縮小を試算",
+        "ms": 44,
+        "taps": 1
+      },
+      {
+        "name": "保有縮小を試算",
+        "ms": 44,
+        "taps": 1
+      },
+      {
+        "name": "撤退条件の履歴",
+        "ms": 48,
+        "taps": 1
+      }
+    ],
+    "errors": [],
+    "external": [],
+    "portfolioUnchanged": true,
+    "orderDraftUnchanged": true,
+    "priceDraftUnchanged": true,
+    "reductionDraftUnchanged": true
+  }
+]
