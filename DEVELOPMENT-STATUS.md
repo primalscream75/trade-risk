@@ -1,11 +1,12 @@
 # 株トレード防衛｜開発状況・再開チェックポイント
 
-更新: 2026-12-27（JST、RC40候補凍結後）
+更新: 2026-12-28 17:15 JST（RC41-R2限定開発候補の凍結）
 GitHubを技術記録の正本とし、無料の開発環境・合成データのみで検証する。実金融情報/認証情報は公開リポジトリに置かない。本アプリは損失予算・撤退条件等の意思決定補助であり、証券会社の発注許可・余力・維持率/追証の公式判定や銘柄推奨を行わない。自動売買なし。
 
 ## 最新の基準版と候補（最初に参照）
 - **公開版**: 1.33.0 RC1、main `74e835d33129230a714ee59e4a78895e9c2036d9`（不変）。Pages・現用端末データに変更なし。
-- **開発の最新安定候補**: 1.33.1 RC40、app/test `f87c36bd832a9b68b2b76a8dd46f06acd4b442fb`、凍結記録 `a09ffedb3c0b26ba6bddcc384d89b15c1770bbdd`、[development/rc40-compact-risk-coverage](https://github.com/primalscream75/trade-risk/tree/development/rc40-compact-risk-coverage)。未公開・正式2.0未認定。下記履歴のRC25等は当時の記録で現行候補ではない。
+- **開発の最新安定候補**: 1.33.1 RC41-R2、app `ca9824d5720b708d33614d8be38bedb355798556`、test-only `8b5d30cdfc9a0ec15deb01ac1690dc8abf61a077`、[development/rc41-backup-candidate-identity-r2](https://github.com/primalscream75/trade-risk/tree/development/rc41-backup-candidate-identity-r2)。復元ファイル取り違えを防止する局所候補採用、未公開・正式2.0未認定。独立コード審査で重大欠陥なし、[CI 52246917632](https://github.com/primalscream75/trade-risk/actions/runs/52246917632) verify/mobile双方success。Chromium/WebKit320/390、PWA48資産、実2タブで実ロック待機・復元候補/4鍵保持、期間/縮小/撤退履歴両engine通過。旧CI失敗はrawのみ待つprecommit競合を特定、確定までの厳密テスト・旧assert維持。本体/公開main/Pages変更なし。実SBI CSV、iPhone操作実測・受入は未達。下記RC41 HOLDは当時CI待ちであった記録。
+- **直前の保全基準**: 1.33.1 RC40、app/test `f87c36bd832a9b68b2b76a8dd46f06acd4b442fb`、凍結記録 `a09ffedb3c0b26ba6bddcc384d89b15c1770bbdd`、[development/rc40-compact-risk-coverage](https://github.com/primalscream75/trade-risk/tree/development/rc40-compact-risk-coverage)。未公開・正式2.0未認定。下記履歴のRC25等は当時の記録で現行候補ではない。
 - 独立審査合格（Astra 6.3利用不可、利用可能なモデルによる別担当審査）。[最終専用CI 52100587025](https://github.com/primalscream75/trade-risk/actions/runs/52100587025) verify/mobile両成功：Node/静的214、Chromium・WebKitの320/390実ブラウザ、旧版→RC40の48資産PWA更新・通信断/offline・復元/複数タブ競合/rollback/期間/縮小/撤退履歴。旧assert弱体化なし。
 - [合成大量QA](https://github.com/primalscream75/trade-risk/tree/qa/rc39-bulk-ledger) 833d44ae…：4口座、40/200/500件、独立算術、買売・複数テーマ・10/20%逆行・撤退/期間・欠落重複/口座孤児・既知警告維持。[RC39→RC40実画比較・合成PNG](https://github.com/primalscream75/trade-risk/tree/qa/rc40-bulk-mobile) 197ba5bb…：200/500明細、54/114警告の全件一致、最優先38/98件・4口座・残36/96件。390×844で異口座重大警告2行、注文口座欄が初期viewport内。500件のNode集計中央値19.26〜21.69ms、実Chrome起動271.8ms/詳細202.7msはクラウド機械測定のみ（速度改善・人間操作秒数・本物の資産性能を意味しない）。
 - [実機受入資料・計17項目](https://github.com/primalscream75/trade-risk/tree/acceptance/rc28-device-kit) 69ab2258…：RC40追随。合成人工4口座＋別HTTPS originの本人専用試用を検討するが開設/公開未承認。全17実機項目未実施。
