@@ -14,8 +14,26 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
  await page.locator('[data-tab=portfolio]').click();
  const raw=()=>page.evaluate(k=>[k,'trade-risk-v01','trade-risk-revision:'+k,'trade-risk-revision:trade-risk-v01'].map(x=>localStorage.getItem(x)),key);
  const stopEdit=async value=>{await page.locator('#positionsList > .result').first().getByRole('button',{name:'編集',exact:true}).click();await page.locator('#positionForm [name=stop]').fill(String(value));await page.locator('#positionForm button.primary').click();};
- const savedCount=async n=>page.waitForFunction(({k,n})=>JSON.parse(localStorage.getItem(k))?.stopHistory?.events?.length===n,{k:key,n});
- await stopEdit(850);await savedCount(1);A.match(await page.locator('#stopHistorySaveNotice').innerText(),/緩和/);
+ const savedCount=async n=>page.waitForFunction(({k,n})=>!GuardedStorage.isBusy()&&JSON.parse(localStorage.getItem(k))?.stopHistory?.events?.length===n&&TradeRiskPortfolio.snapshot()?.stopHistory?.events?.length===n,{k:key,n});
+ // The raw/revision pair is staged before the asynchronous IndexedDB
+ // visibility fence and committed snapshot/notice. Force that interval
+ // instead of assuming raw storage already means a completed save.
+ await page.evaluate(()=>{
+  const original=StorageFence.advance;window.__stopFenceWaiting=false;
+  StorageFence.advance=async function(...args){
+   window.__stopFenceWaiting=true;
+   try{await new Promise(release=>{window.__releaseStopFence=release;});return await original.apply(this,args);}
+   finally{StorageFence.advance=original;}
+  };
+ });
+ await stopEdit(850);
+ await page.waitForFunction(()=>window.__stopFenceWaiting&&GuardedStorage.isBusy());
+ try{
+  A.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).stopHistory.events.length,key),1,'new raw is already staged');
+  A.equal(await page.evaluate(()=>TradeRiskPortfolio.snapshot()?.stopHistory?.events?.length??0),0,'committed snapshot is still old until fence completes');
+  A.equal(await page.locator('#stopHistorySaveNotice').textContent(),'','no success notice before visibility fence completes');
+ }finally{await page.evaluate(()=>window.__releaseStopFence());}
+ await savedCount(1);A.match(await page.locator('#stopHistorySaveNotice').innerText(),/緩和/);
  await page.locator('#stopHistoryPanel > summary').click();await page.locator('#stopHistoryPanel [name=historyAccount]').selectOption('a');
  A.match(await page.locator('#stopHistoryRows').innerText(),/緩和.*900円.*850円/);
  await page.locator('#stopHistoryPanel [name=historyAccount]').selectOption('b');A.doesNotMatch(await page.locator('#stopHistoryRows').innerText(),/850円/);
@@ -31,7 +49,7 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
  await page.locator('#backupFile').setInputFiles({name:'bad-synthetic.json',mimeType:'application/json',buffer:Buffer.from(bad)});await page.locator('#backupImport').click();
  await page.waitForFunction(()=>document.querySelector('#backupStatus').textContent.includes('復元できません'));A.match(await page.locator('#backupStatus').innerText(),/履歴/);A.deepEqual(await raw(),before);
  await page.locator('[data-tab=portfolio]').click();
- const accountA=page.locator('#accountsList > .result').first();await accountA.getByRole('button',{name:'削除',exact:true}).click();await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).accounts.length===1,key);
+ const accountA=page.locator('#accountsList > .result').first();await accountA.getByRole('button',{name:'削除',exact:true}).click();await page.waitForFunction(k=>!GuardedStorage.isBusy()&&JSON.parse(localStorage.getItem(k)).accounts.length===1&&TradeRiskPortfolio.snapshot().accounts.length===1,key);
  const purge=await page.evaluate(()=>TradeRiskPortfolio.snapshot());A.equal(purge.stopHistory.events.length,0);A.equal(purge.accounts[0].id,'b');
  // A coherent raw file with a corrupt history is still untrustworthy. The
  // normal account UI must remain masked and only raw recovery is available.
