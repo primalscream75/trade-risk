@@ -18,8 +18,8 @@ GitHubを技術記録の正本とし、無料の開発環境・合成データ�
 
 ### RC41-R2 試験同期修正（HOLD）
 - 原因: `GuardedStorage.write` はraw/revision更新→非同期IndexedDB fence advance→確定結果返却。portfolioの確定メモリ・履歴notice更新は結果待機後。旧試験はrawの履歴数だけ待って即noticeを読むため、WebKitで正当なprecommit窓を拾った。失敗1回の根拠はCI52139188995の直接ログ、同じ表示が後から出ることはR2実試験で確認待ち。本体を先走って変更しない。
-- R2 `development/rc41-backup-candidate-identity-r2` は旧RC41 docs `1bf93f3146e33d22a3a23c82a607a822fe60075c` 基準、本体・候補固定テスト完全同一、修正試験SHA `8b5d30cdfc9a0ec15deb01ac1690dc8abf61a077`。初回実保存のStorageFence.advanceを試験側だけ明示保留し、raw履歴1、確定snapshot履歴0、notice空、busyを断言。その後実fenceを解放し、busy解除とraw/確定snapshot両数一致を待って旧 `/緩和/` と元の口座/撤退履歴/rollback/4鍵/復元拒否/削除/異常raw遮断全assertを維持。削除後も確定snapshot待ち。構文確認済み、実行結果待ち。
-- CI専用枝 `ci/verify-rc41-backup-candidate-r2` trigger `af60399aa898894031f396fa68591323de32d299` はpush対象のみ追加。一度だけ起動、両engine全回帰の結果待ち。RC40安定候補と旧RC41失敗証拠は保全。正式公開・main/Pages変更なし。
+- R2 `development/rc41-backup-candidate-identity-r2` は旧RC41 docs `1bf93f3146e33d22a3a23c82a607a822fe60075c` 基準、本体・候補固定テスト完全同一、修正試験SHA `8b5d30cdfc9a0ec15deb01ac1690dc8abf61a077`。初回実保存のStorageFence.advanceを試験側だけ明示保留し、raw履歴1、確定snapshot履歴0、notice空、busyを断言。その後実fenceを解放し、busy解除とraw/確定snapshot両数一致を待って旧 `/緩和/` と元の口座/撤退履歴/rollback/4鍵/復元拒否/削除/異常raw遮断全assertを維持。削除後も確定snapshot待ち。構文確認済み、後記CIで両engine実行合格。
+- CI専用枝 `ci/verify-rc41-backup-candidate-r2` trigger `af60399aa898894031f396fa68591323de32d299` はpush対象のみ追加。一度だけ起動した [CI 52246917632](https://github.com/primalscream75/trade-risk/actions/runs/52246917632) verify job161568999217/mobile job161568999696両success。直接ログで新規候補固定テスト・静的214、Chromium/WebKit寄前+320/390、旧→RC41 48資産PWA、二タブの候補固定/実lock/4鍵、期間、縮小320/390、撤退履歴（両engine）すべてPASS。旧失敗個所は確定fenceを実処理で保留/解放した試験で元assert維持のまま合格。RC40安定候補と旧RC41失敗証拠は保全。正式公開・main/Pages変更なし。
 
 ## 12/27 集中開発指示の消化状況（暫定）
 「合格」は候補コードと合成/実ブラウザ試験に限る。「部分」は機能/調査は存在するが日常運用の成立未確認、「未確認」は証拠不足で加点しない。
