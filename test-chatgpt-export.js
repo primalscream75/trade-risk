@@ -56,4 +56,5 @@ const fa=X.build(freshness,fm,{purpose:'intraday',source:'demo',scope:0},now),fb
 A.equal(fa.data.accountPositionCoverage[0].oldestPriceObservedAt,null);
 A.equal(fb.data.accountPositionCoverage[0].oldestPriceObservedAt,freshness.positions[1].quoteObservedAt);
 A.ok(!JSON.stringify(fa).includes(freshness.positions[1].quoteObservedAt));
-console.log('PASS purpose scope, registered/missing evidence, privacy whitelist, exact selected lot, actual-history unavailable, text/JSON/CSV round trip, formula-like string shielding, per-account freshness/omission, duplicate-account guard');
+A.equal(X.previewFresh(now,now),true);A.equal(X.previewFresh(now,now+299999),true);A.equal(X.previewFresh(now,now+300000),false);A.equal(X.previewFresh(now,now-1),false);A.equal(X.previewFresh(NaN,now),false);
+console.log('PASS purpose scope, registered/missing evidence, privacy whitelist, exact selected lot, actual-history unavailable, text/JSON/CSV round trip, formula-like string shielding, per-account freshness/omission, 5-minute preview expiry, duplicate-account guard');
