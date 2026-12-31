@@ -3,6 +3,11 @@
 更新: 2026-12-31（RC50独立ローカルファイル統合候補）
 GitHubを技術記録の正本とし、無料の開発環境・合成データのみで検証する。実金融情報/認証情報は公開リポジトリに置かない。本アプリは損失予算・撤退条件等の意思決定補助であり、証券会社の発注許可・余力・維持率/追証の公式判定や銘柄推奨を行わない。自動売買なし。
 
+## 引継ぎ開発 RC51（ChatGPT・2026-12-31）
+- RC50合格済み親 3d78b59f358bfc422fda283a95500675837614a5 を保全。別枝で照合済み決済CSVから直接、成績・引け後/週/月のChatGPT向け出力を作成。明細件数と費用後合計、費用内訳の残差が一致した同一匿名口座のみ。費用後のみでは内訳null、二重控除なし。決済明細と往復取引・期待値を区別し、日次確定損益累積の低下額（口座DDではない）を明示。期間/銘柄の省略件数を表示。変更・画面離脱・5分期限でコピーを無効化、外部自動送信・既存4鍵の変更なし。
+- Node新コア・静的整合258・旧CSV回帰：ローカル合格。ローカルChromium起動は実行ファイル不在で不可。GitHub統合CIは別途確認。実SBI形式・全件性・実iPhone・実収益改善は未検証。公開main/Pages変更なし。
+- 次：保有明細CSVプレビュー（決済CSVから独立）、実SBI匿名列確認に向けた受入導線、分析journal追記。利用可能な範囲で継続。
+
 ## 最新の基準版と候補（最初に参照）
 - **次の高価値工程候補**：①保有明細CSVの合成・匿名列と件数/現物信用区分の照合プレビュー（決済CSVと区別、実SBI形式は未確認）、②既存合成journalへの新しい分析basis追記（既存根拠/結果不変、同一IDの別ファイル自動merge禁止）、③元資料の費用/件数/残差照合が成立した取引明細を明示選択で定量・週月ChatGPT出力に接続（実績真正性・全件性が未確認なら実収益未証明）。利用枠・戦国覇道最優先方針を維持。
 - **RC50独立統合候補** `development/rc50-integrated-local-workflows`。共通親RC47-R2確定から分離した、合格済RC49-R2 docs確定 `208af4e0fce62a3291d0756534a3e43cbb1ab9b6`をベースにRC48-R2 docs確定 `028663dce4943c3992107337c3cf7451c4d69f94`の手動合成journal UI/2 scripts/2 tests/既存feedback選択テスト/設計を融合。RC49決済合成CSV列選択・残差preview核心は変更しない。HTML各details挿入・版、58資産PWA、両機能CI、README/STATUSを統合確認。app `21d16905805c212083bc8071c2a08bd8ae1f237d`、[統合CI52908335400](https://github.com/primalscream75/trade-risk/actions/runs/52908335400) verify163799461241/mobile163799461053双方success。254静的整合/Node/旧全回帰、58資産PWA整合更新/失敗保全/offline、Chromium/WebKit 320/390の合成決済CSV・合成記録の実download/再読込/差分preview/本人確認/A-B分離/改変拒否/読込競合、ChatGPT用途別出力/期限・4鍵不変・外部通信0を実ログ直接確認。[合成UI画像](https://github.com/primalscream75/trade-risk/actions/runs/52908335400/artifacts/18306881381)（16,630,340B、2027-03-31期限）。docs確定枝 `development/rc50-integrated-local-workflows-verified`。限定統合試用候補、正式Ver2.0ではない。実iPhoneの端末保存/読込・実SBI形式・実口座・操作時間・実収益性は未検証。旧公開main HEAD `74e835d33129230a714ee59e4a78895e9c2036d9`不変。実SBI形式未確認、合成/匿名、journal合成専用、手動ローカルのみ、実取引や無断適用なし。既存4鍵・公開main/Pagesは維持。

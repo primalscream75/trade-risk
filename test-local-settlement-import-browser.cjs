@@ -18,10 +18,26 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
   A.equal(await l('demo').isDisabled(),true);A.equal(await l('file').isDisabled(),true);await l('account').selectOption('A');await l('demo').click();A.match(await l('confirmLabel').innerText(),/口座 A/);await l('confirm').check();await l('preview').click();
   A.match(await l('status').innerText(),/算術照合一致.*未保存・未適用/);
   A.match(await l('result').innerText(),/9,400 円/);
+  A.equal(await l('reviewWrap').isVisible(),true);
+  await l('reviewPurpose').selectOption('week');await l('reviewBuild').click();
+  A.match(await l('reviewResult').innerText(),/9,400 円/);
+  A.match(await l('reviewResult').innerText(),/50.0%/);
+  A.match(await l('reviewResult').innerText(),/7,900 円/);
+  const wire=await l('reviewText').inputValue(),report=JSON.parse(wire.slice(wire.indexOf('{')));
+  A.equal(report.purpose,'week');A.equal(report.summary.netYen,'9400');A.equal(report.sourceComplete,false);A.equal(report.brokerVerified,false);
+  await page.evaluate(()=>{window.__reviewCopied=null;Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__reviewCopied=text;}}});});
+  await l('reviewCopy').click();A.equal(await page.evaluate(()=>window.__reviewCopied),wire);
+  await l('reviewPurpose').selectOption('month');A.equal(await l('reviewCopy').isDisabled(),true);A.equal(await l('reviewText').inputValue(),'');
+  await l('reviewBuild').click();A.match(await l('reviewText').inputValue(),/月間レビュー/);
+  await page.clock.setFixedTime(new Date('2026-12-31T05:06:00Z'));
+  await l('reviewCopy').click();A.match(await l('reviewStatus').innerText(),/期限切れ/);A.equal(await l('reviewCopy').isDisabled(),true);
+  await page.clock.setFixedTime(new Date('2026-12-31T05:00:00Z'));
+  await l('reviewBuild').click();A.equal(await l('reviewCopy').isDisabled(),false);
+
   A.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'mobile layout no overflow');
   fs.mkdirSync('mobile-artifacts',{recursive:true});await page.screenshot({path:'mobile-artifacts/local-settlement-import-'+engine+'-'+width+'.png',fullPage:true});
   await l('to').fill('2099-01-01');await l('confirm').check();await l('preview').click();A.match(await l('status').innerText(),/未来日/);await l('to').fill('2026-12-02');await l('total').fill('9000');A.equal(await l('result').innerText(),'');
-  await l('confirm').check();await l('preview').click();A.match(await l('status').innerText(),/照合保留/);A.match(await l('result').innerText(),/400 円/);
+  await l('confirm').check();await l('preview').click();A.match(await l('status').innerText(),/照合保留/);A.match(await l('result').innerText(),/400 円/);A.equal(await l('reviewWrap').isVisible(),false);A.equal(await l('reviewText').inputValue(),'');
   await l('account').selectOption('D');A.equal(await l('mapping').isVisible(),false);A.equal(await l('result').innerText(),'');
   await l('file').setInputFiles({name:'synthetic.csv',mimeType:'text/csv',buffer:Buffer.from(S.SAMPLE)});
   await l('mapping').waitFor({state:'visible'});A.match(await l('status').innerText(),/2 明細/);
