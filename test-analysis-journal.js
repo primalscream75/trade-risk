@@ -1,0 +1,28 @@
+'use strict';
+const A=require('node:assert/strict'),J=require('./analysis-journal-core');
+(async()=>{
+const t=Date.parse('2026-12-31T14:00:00+09:00'),draft=J.makeDraft({purpose:'intraday',hypothesis:'合成仮説',conditions:'価格時点確認',decisionBasis:'合成の判断根拠',planCandidate:'合成の計画候補'},t,'si-source001');
+await A.rejects(J.confirmDraft(draft,false,t,'jr-record001'),/本人確認/);
+const j=await J.confirmDraft(draft,true,t,'jr-record001'),raw=await J.serialize(j,t),p=await J.parse(raw,t);
+A.deepEqual(p.journal,j);A.equal(p.currentApproval,false);A.equal(p.applied,false);A.equal(p.verification,'synthetic-structure-only-not-authenticity');
+A.equal(j.records[0].basis.draft.source.scope,'合成口座1（登録口座とは無関係）');A.equal(j.records[0].basis.draft.basisKind,'retrospective-synthetic-draft');
+const result={resultObservedAt:new Date(t+1000).toISOString(),actualResult:'合成結果のみ',improvementProposal:'次回合成確認'};
+await A.rejects(J.appendResult(p.journal,'jr-record001',result,false,t+2000,'ev-event0001'),/本人確認/);
+const appended=await J.appendResult(j,'jr-record001',result,true,t+2000,'ev-event0001');
+A.equal(j.records[0].events.length,0);A.deepEqual(appended.records[0].basis,j.records[0].basis);A.equal(appended.records[0].basisDigest,j.records[0].basisDigest);
+A.equal(appended.records[0].events[0].validationStatus,'synthetic-unverified');A.equal(appended.records[0].events[0].applied,false);
+A.deepEqual((await J.parse(await J.serialize(appended,t+2000),t+2000)).journal,appended);
+await A.rejects(J.appendResult(appended,'jr-record001',result,true,t+3000,'ev-event0001'),/重複|追記ID/);
+await A.rejects(J.appendResult(appended,'jr-record001',{...result,resultObservedAt:new Date(t-1).toISOString()},true,t+2000,'ev-event0002'),/時刻/);
+const duplicated=structuredClone(j);duplicated.records.push(structuredClone(j.records[0]));await A.rejects(J.validate(duplicated,t),/重複/);
+const tampered=structuredClone(j);tampered.records[0].basis.draft.decisionBasis='事後変更';await A.rejects(J.validate(tampered,t),/変更/);
+const outcomeTampered=structuredClone(appended);outcomeTampered.records[0].events[0].actualResult='改変';await A.rejects(J.validate(outcomeTampered,t+2000),/変更/);
+const claimed=structuredClone(appended);claimed.records[0].events[0].validationStatus='verified';claimed.records[0].events[0].applied=true;await A.rejects(J.validate(claimed,t+2000),/承認|検証/);
+const userClaim=structuredClone(j);userClaim.records[0].basis.reviewedByUser=true;await A.rejects(J.validate(userClaim,t),/確認/);
+const time=structuredClone(j);time.records[0].basis.draft.source.generatedAt=new Date(t+1000).toISOString();await A.rejects(J.validate(time,t+2000),/時点/);
+await A.rejects(J.parse('{"format":"trade-risk-backup","version":1,"portfolio":{}}',t),/形式/);
+await A.rejects(J.parse(raw.replace('"version": 1,','"version": 1,\n  "version": 1,'),t),/原文形式/);
+await A.rejects(J.parse(' '.repeat(J.MAX_BYTES+1),t),/容量/);
+A.deepEqual((await J.parse(raw.replace(/\n/g,'\r\n'),t)).journal,j);
+console.log('PASS independent synthetic journal file round trip, current confirmation, duplicate ID/key and modified basis/events, chronological evidence, append-only original, no verified/applied claims');
+})().catch(e=>{console.error(e);process.exitCode=1;});
