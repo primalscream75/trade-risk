@@ -6,6 +6,11 @@ const api=window.TradeChatExport,find=n=>panel.querySelector('[data-export="'+n+
 const source=find('source'),purpose=find('purpose'),scope=find('scope'),position=find('position'),format=find('format'),preview=find('preview'),status=find('status'),copy=find('copy'),generate=find('generate');
 let generated=null,selectedSnapshot=null,expiryTimer=null;
 const allowed=()=>GuardedStorage.accountDataAllowed()&&!GuardedStorage.isBusy();
+const feedbackFind=n=>panel.querySelector('[data-feedback="'+n+'"]');
+const feedbackPreview=feedbackFind('preview'),feedbackStatus=feedbackFind('status');
+function clearFeedback(){if(feedbackPreview)feedbackPreview.value='';if(feedbackStatus)feedbackStatus.textContent='';}
+feedbackFind('generate')?.addEventListener('click',()=>{clearFeedback();try{feedbackPreview.value=JSON.stringify(api.sampleFeedback(purpose.value),null,2);feedbackStatus.textContent='合成例のみ。実結果ではありません。本人未確認・未適用・未保存。';}catch(e){feedbackStatus.textContent=e.message;}});
+feedbackFind('clear')?.addEventListener('click',clearFeedback);
 function invalidate(message='選択内容を確認し、出力を作成してください。'){generated=null;if(expiryTimer!==null){clearTimeout(expiryTimer);expiryTimer=null;}preview.value='';copy.disabled=true;status.textContent=message;}
 function snapshot(){if(source.value==='demo')return api.demo(Date.now());if(!allowed())throw Error('端末内データを照合中です');return window.TradeRiskPortfolio.snapshot();}
 function option(value,label){const o=document.createElement('option');o.value=value;o.textContent=label;return o;}
@@ -20,7 +25,7 @@ invalidate();position.replaceChildren(option('','建玉を選択'));find('positi
 if(!selectedSnapshot||!scope.value)return;
 const accounts=selectedSnapshot.accounts;selectedSnapshot.positions.forEach((p,i)=>{const a=accounts.findIndex(x=>x.id===p.account);if(a<0||scope.value!=='all'&&String(a)!==scope.value)return;position.append(option(String(i),localAccountLabel(accounts[a],a)+'｜'+String(p.name||p.code||'名称不明').slice(0,80)));});
 }
-source.addEventListener('change',refresh);purpose.addEventListener('change',refreshPositions);scope.addEventListener('change',refreshPositions);
+source.addEventListener('change',()=>{clearFeedback();refresh();});purpose.addEventListener('change',()=>{clearFeedback();refreshPositions();});scope.addEventListener('change',refreshPositions);
 position.addEventListener('change',()=>invalidate());format.addEventListener('change',()=>invalidate());
 generate.addEventListener('click',()=>{invalidate();try{
 if(!scope.value)throw Error('出力する口座を選択してください');
@@ -39,9 +44,9 @@ if(generated.registered){try{if(!allowed()||JSON.stringify(snapshot())!==JSON.st
 try {if(!navigator.clipboard?.writeText)throw Error('clipboard unavailable');await navigator.clipboard.writeText(generated.value);status.textContent='コピーしました。送信先はご自身で選んでください。';}catch(e){preview.focus();preview.select();status.textContent='自動コピーできませんでした。選択した文章を端末のコピー操作でコピーしてください。';}});
 function refreshIfOpen(){if(source.value!=='registered')return;if(panel.hidden||document.hidden){dropLocalChoices();invalidate();}else refresh();}
 document.addEventListener('trade-risk-portfolio-change',refreshIfOpen);
-window.addEventListener('pagehide',()=>{if(source.value==='registered'){dropLocalChoices();invalidate('再選択してください');}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&source.value==='registered'){dropLocalChoices();invalidate('画面を離れたため再出力が必要です。');}else if(!document.hidden&&source.value==='registered'&&!selectedSnapshot&&!panel.hidden)refresh();});
+window.addEventListener('pagehide',()=>{clearFeedback();if(source.value==='registered'){dropLocalChoices();invalidate('再選択してください');}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearFeedback();if(document.hidden&&source.value==='registered'){dropLocalChoices();invalidate('画面を離れたため再出力が必要です。');}else if(!document.hidden&&source.value==='registered'&&!selectedSnapshot&&!panel.hidden)refresh();});
 window.addEventListener('storage',refreshIfOpen);
-document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.tab==='chatgptExport')refresh();else if(source.value==='registered'){dropLocalChoices();invalidate();}}));
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.tab==='chatgptExport')refresh();else{clearFeedback();if(source.value==='registered'){dropLocalChoices();invalidate();}}}));
 refresh();
 })();
