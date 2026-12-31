@@ -25,3 +25,6 @@
 - `analysis-journal-core.js`：合成のみ、独立format/version、sourceId/sourceDigest、固定basisとbasisDigest、結果eventDigest/priorDigest、厳密時刻順、現在の別確認を要求。既存ファイルの承認claimは現在の承認ではなく、parse結果はcurrentApproval false／applied false／真正性未証明。verified/applied等の自称を拒否。初期仕様の手動ファイルは当アプリが生成した整形JSON原文（CRLF/LF,BOM可）のみ。異なる形式・重複JSONキー・改変は保留し元原本保全。digestは内容の変更検知で署名・真正性保証ではない。
 - `analysis-journal-ui.js`：合成の仮説・条件・当時根拠・計画テキストをpreview、本人チェック後Blob/downloadを要求。ダウンロード成功は端末側で確認する。選択ファイルはFile.text→構造検証→未承認preview。別の本人チェックで結果を追記した新ファイルを要求、既存basis/元ファイルは変更しない。非同期選択競合はepochで古い読込結果を破棄。既存4鍵/口座・バックアップ・ルールの変更なし。実個人金融情報には触れない。
 - 合成Node回帰：JSON往復、現在確認拒否、同一ID・重複キー・改変basis/event・時間順、当時根拠の保持、外部claim拒否、容量、CRLF。ブラウザCIでは合成ファイルdownload→再読込→別ファイル取得、改変拒否・競合、保存4鍵/外部0を確認する。実iPhone端末保存、実データ、収益性未確認。
+
+## R2 独立査読対応（合成A/Bの結果取り違え禁止）
+R1ではAの結果入力が別Bファイル選択後も残り、現在のcheckboxだけでは誤追記を防げなかった。R2でファイル/記録/新規/離脱変更時にresult/improvementと追記preview・確認を消去する。本人の明示「対象と追記内容のプレビューを作成」で対象ID、分析時刻、basis/直前event digest、今回の結果時点と具体的追記内容を表示し、現在の別チェック後のみ保存。編集/選択変化時は候補・確認を無効にし、非同期競合で古い読込・古い追記が適用されないことを合成A/Bで検証する。保存ファイル名にはイベント数を含め、元原本を置換しない。手動ファイルは真正性・最新性を保証せず、別ファイル間の同一ID競合を自動マージしない。実金融・認証情報の入力禁止、合成専用。
