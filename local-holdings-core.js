@@ -8,6 +8,12 @@ const LocalHoldings=(()=>{
  const qty=s=>{if(typeof s!=='string'||!/^[1-9]\d{0,8}$/.test(s))throw Error('株数は正の整数');return BigInt(s);};
  const count=s=>{if(typeof s!=='string'||! /^(0|[1-9]\d{0,3})$/.test(s)||Number(s)>5000)throw Error('原資料の区分別件数を確認');return Number(s);};
  const str=v=>{const sign=v<0n?'-':'';if(v<0n)v=-v;return sign+(v/1000n).toString()+'.'+(v%1000n).toString().padStart(3,'0');};
+ // Source reference = gross market value (positive for short), never equity, P&L or margin.
+ function reference(v){
+  if(v===undefined||v==='')return null;
+  if(typeof v!=='string'||v.length>34||!/^(?:(?:0|[1-9]\d*)|(?:[1-9]\d{0,2}(?:,\d{3})+))(?:\.\d{1,3})?$/.test(v))throw Error('原資料の時価総額は0以上・円単位・小数3桁まで。比較できない場合は空欄にしてください');
+  const [a,b='']=v.replace(/,/g,'').split('.');return BigInt(a)*1000n+BigInt(b.padEnd(3,'0'));
+ }
  function preview(data,c){
   if(!data||!c||!['A','B','C','D'].includes(c.account)||!['aggregate','detail'].includes(c.mode)||!['demo','anonymous'].includes(c.sourceKind)||c.confirm!==true)throw Error('匿名1口座・対象範囲・明細単位を確認してください');
   const fields=[...F,...(c.mode==='detail'?['lot']:[])],idx=fields.map(k=>c.mapping?.[k]);
@@ -32,9 +38,16 @@ const LocalHoldings=(()=>{
    const s=now[r.kind];s.accepted++;s.notional+=r.current*r.qty;s.principal+=r.entry*r.qty;s.pnl+=(r.current-r.entry)*r.qty*(r.kind==='short'?-1n:1n);
    candidates.push({security:r.security,kind:r.kind,lot:r.lot,qty:r.qty.toString(),entry:str(r.entry),current:str(r.current)});
   }
-  const groups=K.map(k=>({kind:k,expected:expected[k],read:now[k].read,accepted:now[k].accepted,notionalYen:str(now[k].notional),entryNotionalYen:str(now[k].principal),unrealizedBeforeCostsYen:str(now[k].pnl)}));
-  const matched=errors.length===0&&groups.every(g=>g.read===g.expected&&g.accepted===g.expected);
-  return {schema:'trade-risk-holdings-preview-v1',account:c.account,sourceKind:c.sourceKind,mode:c.mode,matched,sourceComplete:false,brokerVerified:false,priceFreshness:'unknown',mayApply:false,rows:data.rows.length,groups,errors:errors.sort((a,b)=>a.row-b.row),candidates};
+  const groups=K.map(k=>{
+   const g=now[k],ref=reference(c.referenceNotional?.[k]),complete=errors.length===0&&g.read===expected[k]&&g.accepted===expected[k];
+   const delta=ref===null||!complete?null:g.notional-ref;
+   return {kind:k,expected:expected[k],read:g.read,accepted:g.accepted,notionalYen:str(g.notional),entryNotionalYen:str(g.principal),unrealizedBeforeCostsYen:str(g.pnl),
+    referenceYen:ref===null?null:str(ref),deltaYen:delta===null?null:str(delta),
+    valueCheck:ref===null?'missing':!complete?'incomplete':delta===0n?'equal':'different'};
+  });
+  const countMatched=errors.length===0&&groups.every(g=>g.read===g.expected&&g.accepted===g.expected);
+  const matched=countMatched&&!groups.some(g=>g.valueCheck==='different');
+  return {schema:'trade-risk-holdings-preview-v1',account:c.account,sourceKind:c.sourceKind,mode:c.mode,countMatched,matched,sourceComplete:false,brokerVerified:false,priceFreshness:'unknown',mayApply:false,rows:data.rows.length,groups,errors:errors.sort((a,b)=>a.row-b.row),candidates};
  }
  // A format profile carries column indices and category labels only. Never copies account, rows or totals.
  function makeProfile(data,c){
