@@ -96,6 +96,6 @@ const SettlementReview=(()=>{
     const holdRates=parsed.excluded>0;
     return {account,groupBy,sourceComplete:false,summary:summarize(rows,holdRates),groups:[...groups].map(([key,v])=>({key,...summarize(v,holdRates)})).sort((a,b)=>a.key.localeCompare(b.key,'ja'))};
   }
-  return {HEADER,SAMPLE,parse,analyze};
+  return {HEADER,SAMPLE,csv,parse,analyze};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=SettlementReview;

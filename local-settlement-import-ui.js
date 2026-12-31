@@ -1,0 +1,55 @@
+'use strict';
+(()=>{
+ const wrap=document.querySelector('[data-local-settlement]'), q=k=>wrap.querySelector('[data-lsi="'+k+'"]'), core=LocalSettlementImport;
+ let inspected=null,generation=0;
+ const fields={id:'決済明細ID',date:'決済日（YYYY-MM-DD）',security:'銘柄コード',side:'売買区分',net:'費用控除後損益',gross:'費用控除前損益',commission:'手数料',financing:'信用金利等',other:'その他費用'};
+ const yen=x=>x===null?'未確認':x.toLocaleString('ja-JP')+' 円';
+ function invalidate(){q('result').replaceChildren();q('status').textContent='設定を確認し、もう一度プレビューしてください。';}
+ function wipe(message){generation++;inspected=null;q('file').value='';q('map').replaceChildren();q('mapping').hidden=true;q('confirm').checked=false;for(const k of ['from','to','count','total','long','short'])q(k).value='';q('result').replaceChildren();q('status').textContent=message;}
+ function row(label,txt){const d=document.createElement('div'),s=document.createElement('span'),b=document.createElement('b');d.className='metric';s.textContent=label;b.textContent=txt;d.append(s,b);return d;}
+ function renderMap(){
+  q('map').replaceChildren();if(!inspected)return;
+  for(const key of Object.keys(fields)){
+   if(q('mode').value!=='separate'&&['gross','commission','financing','other'].includes(key))continue;
+   const label=document.createElement('label'),s=document.createElement('select');label.textContent=fields[key];s.dataset.lsiMap=key;
+   const empty=document.createElement('option');empty.value='';empty.textContent='列を選択';s.append(empty);
+   inspected.header.forEach((h,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=(i+1)+': '+h;s.append(o);});
+   label.append(s);q('map').append(label);
+  }
+ }
+ function install(text){
+  inspected=core.inspect(text);q('mapping').hidden=false;renderMap();q('status').textContent='CSV読取：'+inspected.rows.length+' 明細。見出し・費用の意味を選択し、元資料と照合してください。';
+ }
+ q('demo').onclick=()=>{
+  wipe('合成例を準備');q('mode').value='separate';q('account').value='A';q('encoding').value='utf-8';install(core.SAMPLE);
+  Object.entries({id:0,date:1,security:2,side:3,gross:4,commission:5,financing:6,other:7,net:8}).forEach(([k,v])=>wrap.querySelector('[data-lsi-map="'+k+'"]').value=String(v));
+  Object.entries({from:'2026-12-01',to:'2026-12-02',count:'2',total:'9400',long:'買',short:'売'}).forEach(([k,v])=>q(k).value=v);
+  q('status').textContent='合成例2明細・口座A。例示の設定を確認してからプレビューしてください。';
+ };
+ q('file').addEventListener('change',async()=>{
+  const file=q('file').files[0];wipe('読み込み中');if(!file)return;
+  const g=generation,encoding=q('encoding').value;
+  try{if(file.size>2000000)throw Error('200万バイトまで');const bytes=new Uint8Array(await file.arrayBuffer());if(g!==generation)return;install(core.decode(bytes,encoding));}
+  catch(e){if(g===generation){wipe('読取保留：'+e.message);}}
+ });
+ q('encoding').addEventListener('change',()=>wipe('文字コードを変更しました。ファイルを再選択してください。'));
+ q('account').addEventListener('change',()=>wipe('口座を変更しました。別口座への候補流用を防ぐため、ファイルを再選択してください。'));
+ q('mode').addEventListener('change',()=>{q('confirm').checked=false;renderMap();invalidate();});
+ q('mapping').addEventListener('input',e=>{if(e.target!==q('confirm'))q('confirm').checked=false;invalidate();});
+ q('clear').onclick=()=>wipe('入力と候補を消去しました。');
+ q('preview').onclick=()=>{
+  invalidate();
+  try{
+   const mapping={};wrap.querySelectorAll('[data-lsi-map]').forEach(s=>mapping[s.dataset.lsiMap]=s.value===''?null:Number(s.value));
+   const c={mapping,confirm:q('confirm').checked};for(const k of ['account','mode','from','to','count','total','long','short'])c[k]=q(k).value;
+   const r=core.preview(inspected,c), p=q('result');
+   p.append(row('対象口座・期間',c.account+' / '+c.from+'〜'+c.to),row('読取／元資料件数',r.total+' / '+r.expectedCount),row('計算可能／保留',r.accepted+' / '+r.excluded),row('件数残差',String(r.countResidual)),row('費用後元資料との残差',yen(r.netResidual)),row('費用内訳不一致',r.mode==='separate'?r.residualRows+' 件':'未確認（控除済みのみ）'));
+   if(r.accepted){p.append(row('計算可能明細の費用後合計',yen(r.candidateNet)));for(const record of r.candidates.slice(0,5)){p.append(row(record.date+' / '+record.security+' / '+(record.side==='long'?'買':'売'),yen(record.net)));}if(r.accepted>5)p.append(row('残りの計算可能明細',String(r.accepted-5)));}
+   for(const e of r.errors.slice(0,30)){const n=document.createElement('p');n.className='note warn';n.textContent='論理行 '+e.row+'：'+e.reason;p.append(n);}
+   if(r.errors.length>30)p.append(row('その他保留',String(r.errors.length-30)));
+   q('status').textContent=(r.arithmeticMatches?'入力した元資料との算術照合一致。':'照合保留：残差または欠落あり。')+' 実SBI定義・全件性未確認／未保存・未適用。';
+  }catch(e){q('status').textContent='プレビュー保留：'+e.message;}
+ };
+ window.addEventListener('pagehide',()=>wipe('入力を消去しました。'));
+ window.addEventListener('pageshow',e=>{if(e.persisted)wipe('入力を消去しました。');});
+})();
