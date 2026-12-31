@@ -36,6 +36,16 @@ const LocalHoldings=(()=>{
   const matched=errors.length===0&&groups.every(g=>g.read===g.expected&&g.accepted===g.expected);
   return {schema:'trade-risk-holdings-preview-v1',account:c.account,sourceKind:c.sourceKind,mode:c.mode,matched,sourceComplete:false,brokerVerified:false,priceFreshness:'unknown',mayApply:false,rows:data.rows.length,groups,errors:errors.sort((a,b)=>a.row-b.row),candidates};
  }
- return {SAMPLE,decode:Import.decode,inspect:Import.inspect,preview};
+ // A format profile carries column indices and category labels only. Never copies account, rows or totals.
+ function makeProfile(data,c){
+  const r=preview(data,c);if(!r.matched||c.sourceKind!=='anonymous')throw Error('匿名資料の件数照合後に書式を再利用できます');
+  const fields=[...F,...(c.mode==='detail'?['lot']:[])];
+  return {header:[...data.header],mode:c.mode,mapping:Object.fromEntries(fields.map(k=>[k,c.mapping[k]])),labels:Object.fromEntries(K.map(k=>[k,c.labels[k]]))};
+ }
+ function matchingProfile(data,p){
+  if(!data||!p||!Array.isArray(p.header)||p.header.length!==data.header.length||p.header.some((h,i)=>h!==data.header[i]))return false;
+  return true;
+ }
+ return {makeProfile,matchingProfile,SAMPLE,decode:Import.decode,inspect:Import.inspect,preview};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=LocalHoldings;

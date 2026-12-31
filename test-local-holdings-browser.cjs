@@ -19,6 +19,15 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
   await l('file').setInputFiles({name:'anonymous.csv',mimeType:'text/csv',buffer:Buffer.from(H.SAMPLE)});
   await page.waitForFunction(()=>document.querySelector('[data-holdings="status"]').textContent.includes('3行'));
   A.equal(await l('security').inputValue(),'');A.equal(await l('confirm').isChecked(),false);A.equal(await l('account').inputValue(),'');
+  A.equal(await l('reuseFormat').isDisabled(),true);
+  await l('account').selectOption('A');for(const [k,v] of Object.entries({security:'0',kind:'1',qty:'2',entry:'3',current:'4'}))await l(k).selectOption(v);
+  for(const [k,v] of Object.entries({cash:'現物',long:'信用買',short:'信用売'})){await l(k+'Label').fill(v);await l(k+'Count').fill('1');}
+  await l('confirm').check();await l('preview').click();A.match(await l('status').innerText(),/候補件数が一致/);
+  await l('file').setInputFiles({name:'anonymous-b.csv',mimeType:'text/csv',buffer:Buffer.from(H.SAMPLE.replace('1250.5','1300'))});
+  await l('reuseFormat').waitFor({state:'visible'});await page.waitForFunction(()=>!document.querySelector('[data-holdings="reuseFormat"]').disabled);
+  await l('reuseFormat').click();A.equal(await l('security').inputValue(),'0');A.equal(await l('cashLabel').inputValue(),'現物');A.equal(await l('account').inputValue(),'');A.equal(await l('cashCount').inputValue(),'');A.equal(await l('confirm').isChecked(),false);
+  await l('account').selectOption('B');for(const k of ['cash','long','short'])await l(k+'Count').fill('1');await l('confirm').check();await l('preview').click();A.match(await l('output').innerText(),/130000\.000/);
+  await l('file').setInputFiles({name:'different.csv',mimeType:'text/csv',buffer:Buffer.from(H.SAMPLE.replace('銘柄コード','別の列'))});await page.waitForFunction(()=>document.querySelector('[data-holdings="status"]').textContent.includes('3行'));A.equal(await l('reuseFormat').isDisabled(),true);
   await l('clear').click();A.equal(await l('preview').isDisabled(),true);
   A.deepEqual(await page.evaluate(k=>k.map(x=>localStorage.getItem(x)),keys),before);A.deepEqual(external,[]);A.deepEqual(errs,[]);await context.close();
  }

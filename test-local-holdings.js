@@ -17,4 +17,9 @@ const detail='code,kind,qty,entry,current,id\n0001,現物,100,10,12,L1\n0001,現
 const dc={...base,mode:'detail',mapping:{...base.mapping,lot:5},counts:{cash:'2',long:'0',short:'0'}};
 a.equal(run(detail,dc).matched,true);a.equal(run(detail.replace('L2','L1'),dc).matched,false);
 a.equal(run(detail.replace('L2',''),dc).matched,false);
+const input=H.inspect(H.SAMPLE),profile=H.makeProfile(input,{...base,sourceKind:'anonymous'});
+a.deepEqual(Object.keys(profile).sort(),['header','labels','mapping','mode']);a.equal(H.matchingProfile(input,profile),true);
+a.equal(H.matchingProfile(H.inspect(H.SAMPLE.replace('銘柄コード','別の列')),profile),false);
+a.throws(()=>H.makeProfile(input,base),/匿名/);
+a.throws(()=>H.makeProfile(input,{...base,sourceKind:'anonymous',counts:{...base.counts,short:'0'}}),/照合/);
 console.log('local holdings: PASS');
