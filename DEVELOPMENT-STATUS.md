@@ -4,7 +4,7 @@
 GitHubを技術記録の正本とし、無料の開発環境・合成データのみで検証する。実金融情報/認証情報は公開リポジトリに置かない。本アプリは損失予算・撤退条件等の意思決定補助であり、証券会社の発注許可・余力・維持率/追証の公式判定や銘柄推奨を行わない。自動売買なし。
 
 ## 最新の基準版と候補（最初に参照）
-- **新規開発試作**：`development/rc42-settlement-review`。RC41-R2を親とする。匿名・合成の決済明細分析を追加、既存main/Pages・現用保存口座に変更なし。純粋コアNode検証PASS（8件・口座別重複、欠落費用、厳密円整数、引用符、範囲境界等）、新規320/390 Chromium/WebKit操作試験と既存回帰CIは実行待ち。正式採用・実機・実口座・収益改善の証明は未達。詳細 [SETTLEMENT-REVIEW.md](SETTLEMENT-REVIEW.md)。
+- **新規開発試作**：`development/rc42-settlement-review`。RC41-R2を親とする。匿名・合成の決済明細分析を追加、既存main/Pages・現用保存口座に変更なし。R2で空の引用符1行を明示的な不正明細として数えるよう厳格化（単なる空行は無視）。純粋コアNode検証PASS（8件・口座別重複、欠落費用、厳密円整数、引用符、範囲境界等）、新規320/390 Chromium/WebKit操作試験と既存回帰CIは実行待ち。正式採用・実機・実口座・収益改善の証明は未達。詳細 [SETTLEMENT-REVIEW.md](SETTLEMENT-REVIEW.md)。
 - **次の工程**：匿名SBI決済明細列の定義／目視照合、時系列のプラン/決済対応と複数条件の費用・時点を分離した比較シミュレーション設計。以前のRC41-R2既存基盤を壊さない。
 - **公開版**: 1.33.0 RC1、main `74e835d33129230a714ee59e4a78895e9c2036d9`（不変）。Pages・現用端末データに変更なし。
 - **開発の最新安定候補**: 1.33.1 RC41-R2、app `ca9824d5720b708d33614d8be38bedb355798556`、test-only `8b5d30cdfc9a0ec15deb01ac1690dc8abf61a077`、[development/rc41-backup-candidate-identity-r2](https://github.com/primalscream75/trade-risk/tree/development/rc41-backup-candidate-identity-r2)。復元ファイル取り違えを防止する局所候補採用、未公開・正式2.0未認定。独立コード審査で重大欠陥なし、[CI 52246917632](https://github.com/primalscream75/trade-risk/actions/runs/52246917632) verify/mobile双方success。Chromium/WebKit320/390、PWA48資産、実2タブで実ロック待機・復元候補/4鍵保持、期間/縮小/撤退履歴両engine通過。旧CI失敗はrawのみ待つprecommit競合を特定、確定までの厳密テスト・旧assert維持。本体/公開main/Pages変更なし。実SBI CSV、iPhone操作実測・受入は未達。下記RC41 HOLDは当時CI待ちであった記録。

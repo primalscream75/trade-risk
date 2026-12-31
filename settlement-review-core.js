@@ -22,7 +22,7 @@ const SettlementReview=(()=>{
     if(!text.trim())throw Error('CSVを入力してください');
     const rows=[];let row=[],field='',quoted=false,closed=false,started=false;
     function endField(){row.push(field);field='';closed=false;started=false;}
-    function endRow(){endField();if(row.length!==1||row[0]!==''){rows.push(row);if(rows.length>MAX_ROWS+1)throw Error('CSVは5000明細まで');}row=[];}
+    function endRow(){const explicitField=started||closed||row.length!==0;endField();if(explicitField||row.length!==1||row[0]!==''){rows.push(row);if(rows.length>MAX_ROWS+1)throw Error('CSVは5000明細まで');}row=[];}
     for(let i=0;i<text.length;i++){
       const c=text[i],next=text[i+1];
       if(quoted){if(c==='"'){if(next==='"'){field+='"';i++;}else{quoted=false;closed=true;}}else field+=c;continue;}

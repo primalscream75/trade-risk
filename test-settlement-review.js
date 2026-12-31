@@ -28,6 +28,8 @@ A.equal(parse([row('x','A','1000','100','0','0','"未閉')]).valid,false);
 A.equal(parse([row('x','A','1000','100','0','0','"甲"余')]).valid,false);
 A.equal(S.parse('SBI,unknown\n1,2').total,null);
 A.equal(parse([row('x'),row('y').split(',').slice(0,-1).join(',')]).excluded,1);
+const explicitEmpty=parse([row('x'),'""']);A.equal(explicitEmpty.total,2);A.equal(explicitEmpty.excluded,1);A.equal(S.analyze(explicitEmpty).summary.winRate,null);
+const blankLine=parse([row('x'),'']);A.equal(blankLine.total,1);A.equal(blankLine.excluded,0);
 const exact=parse(Array.from({length:5000},(_,i)=>row('x'+i,'A','100000000000','100000000000','100000000000','100000000000')));
 A.equal(exact.accepted,5000);A.equal(S.analyze(exact).summary.net,-1000000000000000n);
 A.equal(parse(Array.from({length:5001},(_,i)=>row('x'+i))).valid,false);
