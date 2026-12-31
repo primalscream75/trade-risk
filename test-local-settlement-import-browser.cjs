@@ -9,18 +9,18 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
  for(const width of [320,390]){
   const context=await browser.newContext({viewport:{width,height:844},hasTouch:true,isMobile:true}),page=await context.newPage(),errs=[],external=[];
   page.on('pageerror',e=>errs.push(e.message));page.on('request',r=>{if(!r.url().startsWith(url))external.push(r.url());});
-  await page.goto(url);await page.locator('main').waitFor({state:'visible'});await page.waitForFunction(()=>!document.querySelector('main').inert);
+  await page.goto(url);await page.locator('main').waitFor({state:'visible'});await page.waitForFunction(()=>!document.querySelector('main').inert);await page.clock.setFixedTime(new Date('2026-12-31T05:00:00Z'));
   const before=await page.evaluate(k=>k.map(x=>localStorage.getItem(x)),keys);
   await page.locator('#extraTools > summary').click();await page.locator('[data-tab="tradeReview"]').click();
   A.equal(await page.locator('#tradeReview').isVisible(),true);
   const l=k=>page.locator('[data-lsi="'+k+'"]');
   await page.locator('[data-local-settlement] > summary').click();
-  await l('demo').click();await l('confirm').check();await l('preview').click();
+  A.equal(await l('demo').isDisabled(),true);A.equal(await l('file').isDisabled(),true);await l('account').selectOption('A');await l('demo').click();A.match(await l('confirmLabel').innerText(),/口座 A/);await l('confirm').check();await l('preview').click();
   A.match(await l('status').innerText(),/算術照合一致.*未保存・未適用/);
   A.match(await l('result').innerText(),/9,400 円/);
   A.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'mobile layout no overflow');
   fs.mkdirSync('mobile-artifacts',{recursive:true});await page.screenshot({path:'mobile-artifacts/local-settlement-import-'+engine+'-'+width+'.png',fullPage:true});
-  await l('total').fill('9000');A.equal(await l('result').innerText(),'');
+  await l('to').fill('2099-01-01');await l('confirm').check();await l('preview').click();A.match(await l('status').innerText(),/未来日/);await l('to').fill('2026-12-02');await l('total').fill('9000');A.equal(await l('result').innerText(),'');
   await l('confirm').check();await l('preview').click();A.match(await l('status').innerText(),/照合保留/);A.match(await l('result').innerText(),/400 円/);
   await l('account').selectOption('D');A.equal(await l('mapping').isVisible(),false);A.equal(await l('result').innerText(),'');
   await l('file').setInputFiles({name:'synthetic.csv',mimeType:'text/csv',buffer:Buffer.from(S.SAMPLE)});
@@ -29,7 +29,7 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
   await l('encoding').selectOption('shift_jis');A.equal(await l('mapping').isVisible(),false);
   await l('file').setInputFiles({name:'synthetic-invalid.csv',mimeType:'text/csv',buffer:Buffer.from([239,187,191,65])});
   await page.waitForFunction(()=>document.querySelector('[data-lsi="status"]').textContent.includes('BOM'));
-  A.equal(await l('mapping').isVisible(),false);await l('clear').click();
+  A.equal(await l('mapping').isVisible(),false);await l('clear').click();await l('account').selectOption('B');await l('demo').click();A.match(await l('confirmLabel').innerText(),/口座 B/);await page.locator('[data-tab="pretrade"]').click();await page.locator('[data-tab="tradeReview"]').click();A.equal(await l('account').inputValue(),'');A.equal(await l('mapping').isVisible(),false);
   A.deepEqual(await page.evaluate(k=>k.map(x=>localStorage.getItem(x)),keys),before,'existing account/setting values and revisions unchanged');
   A.deepEqual(external,[],'no third-party requests');A.deepEqual(errs,[]);
   await page.locator('[data-tab="pretrade"]').click();A.equal(await page.locator('#pretrade').isVisible(),true);

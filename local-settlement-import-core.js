@@ -27,7 +27,8 @@ const LocalSettlementImport=(()=>{
  function preview(data,c){
   if(!data||!c||!A.includes(c.account)||!['net','separate'].includes(c.mode))throw Error('口座・費用の意味を選択してください');
   if(c.confirm!==true)throw Error('匿名合成・対象口座・決済明細・費用の意味を確認してください');
-  if(!day(c.from)||!day(c.to)||c.from>c.to)throw Error('照合対象期間が不正');
+  if(!day(c.asOf)||!['demo','anonymous'].includes(c.sourceKind))throw Error('入力の種類・現在日付未確認');
+  if(!day(c.from)||!day(c.to)||c.from>c.to||c.to>c.asOf)throw Error('照合対象期間が不正・未来日');
   const fields=[...BASE,...(c.mode==='separate'?SEPARATE:[])], idx=fields.map(k=>c.mapping?.[k]);
   if(idx.some(i=>!Number.isInteger(i)||i<0||i>=data.header.length)||new Set(idx).size!==idx.length)throw Error('必要列を重複なしで全て明示選択してください');
   if(typeof c.long!=='string'||typeof c.short!=='string'||!c.long||!c.short||c.long===c.short)throw Error('信用買・売の元表記を明示確認してください');
@@ -55,7 +56,7 @@ const LocalSettlementImport=(()=>{
   });
   const countResidual=data.rows.length-expectedCount, netResidual=readNetCount===data.rows.length?readNet-sourceTotal:null;
   const candidateNet=candidates.reduce((s,r)=>s+r.net,0n);
-  return {account:c.account,mode:c.mode,from:c.from,to:c.to,total:data.rows.length,expectedCount,countResidual,readNetCount,netResidual,residualRows,accepted:candidates.length,excluded:errors.length,candidateNet,errors,candidates,
+  return {account:c.account,sourceKind:c.sourceKind,asOf:c.asOf,mode:c.mode,from:c.from,to:c.to,total:data.rows.length,expectedCount,countResidual,readNetCount,netResidual,residualRows,accepted:candidates.length,excluded:errors.length,candidateNet,errors,candidates,
    arithmeticMatches:!errors.length&&countResidual===0&&netResidual===0n,sourceComplete:false,brokerVerified:false,mayApply:false};
  }
  return {SAMPLE,decode,inspect,preview};

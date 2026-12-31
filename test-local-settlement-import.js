@@ -1,6 +1,6 @@
 'use strict';
 const A=require('node:assert/strict'),C=require('./local-settlement-import-core');
-const data=C.inspect(C.SAMPLE),cfg={account:'A',mode:'separate',confirm:true,from:'2026-12-01',to:'2026-12-02',count:'2',total:'9400',long:'買',short:'売',mapping:{id:0,date:1,security:2,side:3,gross:4,commission:5,financing:6,other:7,net:8}};
+const data=C.inspect(C.SAMPLE),cfg={account:'A',mode:'separate',confirm:true,sourceKind:'demo',asOf:'2026-12-31',from:'2026-12-01',to:'2026-12-02',count:'2',total:'9400',long:'買',short:'売',mapping:{id:0,date:1,security:2,side:3,gross:4,commission:5,financing:6,other:7,net:8}};
 let p=C.preview(data,cfg);A.equal(p.arithmeticMatches,true);A.equal(p.candidateNet,9400n);A.equal(p.netResidual,0n);A.equal(p.mayApply,false);A.equal(p.sourceComplete,false);A.equal(p.brokerVerified,false);A.equal(p.candidates[1].net,-7900n);
 p=C.preview(data,{...cfg,account:'D',mode:'net'});A.equal(p.candidateNet,9400n);A.equal(p.candidates[0].gross,null);A.equal(p.candidates[0].costs,null);A.equal(p.candidates.every(x=>x.account==='D'),true);
 p=C.preview(C.inspect(C.SAMPLE.replace('17300','17400')),{...cfg,total:'9500'});A.equal(p.residualRows,1);A.equal(p.arithmeticMatches,false);A.equal(p.netResidual,0n);
@@ -9,6 +9,9 @@ p=C.preview(C.inspect(C.SAMPLE.replace('17300','')),{...cfg});A.equal(p.netResid
 p=C.preview(data,{...cfg,count:'1',total:'0'});A.equal(p.countResidual,1);A.equal(p.netResidual,9400n);A.equal(p.arithmeticMatches,false);
 p=C.preview(data,{...cfg,to:'2026-12-01'});A.equal(p.excluded,1);
 A.throws(()=>C.preview(data,{...cfg,mapping:{...cfg.mapping,gross:8}}),/重複/);
+A.throws(()=>C.preview(data,{...cfg,account:''}),/口座/);
+A.throws(()=>C.preview(data,{...cfg,to:'2099-01-01'}),/未来日/);
+A.throws(()=>C.preview(data,{...cfg,asOf:'2026-11-30'}),/未来日/);
 A.throws(()=>C.preview(data,{...cfg,confirm:false}),/確認/);
 A.throws(()=>C.inspect('id,id\n1,2'),/重複/);
 A.throws(()=>C.inspect('id,date\n1'),/列数/);
