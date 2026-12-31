@@ -1,7 +1,7 @@
 name: Verify trade-risk
 on:
   push:
-    branches: [main, development/rc42-settlement-review, development/rc43-opportunity-replay, development/rc45-integrated-export, development/rc46-local-csv-export, development/rc47-analysis-feedback-draft, development/rc49-local-settlement-import, development/rc49-local-settlement-import-r2]
+    branches: [main, development/rc42-settlement-review, development/rc43-opportunity-replay, development/rc45-integrated-export, development/rc46-local-csv-export, development/rc47-analysis-feedback-draft, development/rc49-local-settlement-import, development/rc49-local-settlement-import-r2, development/rc50-integrated-local-workflows]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -23,7 +23,7 @@ jobs:
       - name: Core regression tests
         run: |
           set -e
-          for file in test-sbi-parser.js test-sbi-price.js test-sbi-roi.js test-import.js test-backup.js test-backup-candidate.js test-backup-restore.js test-v13.js test-v14.js test-v16.js test-cash.js test-draft.js test-four-accounts.js test-margin-gate.js test-home.js test-pretrade.js test-pretrade-view.js test-pretrade-adjust.js test-pretrade-quick.js test-pretrade-margin.js test-pretrade-stress.js test-sbi-compare.js test-sbi-reconcile.js test-ocr-freshness.js test-price-update.js test-quote-provenance.js test-credit-coverage.js test-storage-guard.js test-storage-isolation.js test-multi-theme.js test-period-loss-core.js test-period-loss-integration.js test-holding-reduction-core.js test-stop-history-core.js test-stop-history-integration.js test-settlement-review.js test-opportunity-replay.js test-chatgpt-export.js test-local-settlement-import.js test-integrity.js; do
+          for file in test-sbi-parser.js test-sbi-price.js test-sbi-roi.js test-import.js test-backup.js test-backup-candidate.js test-backup-restore.js test-v13.js test-v14.js test-v16.js test-cash.js test-draft.js test-four-accounts.js test-margin-gate.js test-home.js test-pretrade.js test-pretrade-view.js test-pretrade-adjust.js test-pretrade-quick.js test-pretrade-margin.js test-pretrade-stress.js test-sbi-compare.js test-sbi-reconcile.js test-ocr-freshness.js test-price-update.js test-quote-provenance.js test-credit-coverage.js test-storage-guard.js test-storage-isolation.js test-multi-theme.js test-period-loss-core.js test-period-loss-integration.js test-holding-reduction-core.js test-stop-history-core.js test-stop-history-integration.js test-settlement-review.js test-opportunity-replay.js test-chatgpt-export.js test-local-settlement-import.js test-analysis-journal.js test-integrity.js; do
             if [ -f "$file" ]; then node "$file"; fi
           done
 
@@ -77,6 +77,10 @@ jobs:
         run: |
           node test-local-settlement-import-browser.cjs
           ENGINE=webkit node test-local-settlement-import-browser.cjs
+      - name: Independent synthetic journal download and reload
+        run: |
+          node test-analysis-journal-browser.cjs
+          ENGINE=webkit node test-analysis-journal-browser.cjs
       - name: Upload synthetic mobile screenshots
         if: always()
         uses: actions/upload-artifact@v4
