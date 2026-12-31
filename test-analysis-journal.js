@@ -14,6 +14,16 @@ A.equal(appended.records[0].events[0].validationStatus,'synthetic-unverified');A
 A.deepEqual((await J.parse(await J.serialize(appended,t+2000),t+2000)).journal,appended);
 await A.rejects(J.appendResult(appended,'jr-record001',result,true,t+3000,'ev-event0001'),/重複|追記ID/);
 await A.rejects(J.appendResult(appended,'jr-record001',{...result,resultObservedAt:new Date(t-1).toISOString()},true,t+2000,'ev-event0002'),/時刻/);
+const newDraft=J.makeDraft({purpose:'week',hypothesis:'次の合成仮説',conditions:'新条件',decisionBasis:'新根拠',planCandidate:'新計画'},t+3000,'si-source002');
+await A.rejects(J.appendBasis(appended,newDraft,false,t+3000,'jr-record002'),/本人確認/);
+const multi=await J.appendBasis(appended,newDraft,true,t+3000,'jr-record002');
+A.equal(multi.records.length,2);A.deepEqual(multi.records[0],appended.records[0]);A.equal(appended.records.length,1);A.equal(multi.records[1].basis.draft.purpose,'week');A.equal(multi.records[1].events.length,0);
+await A.rejects(J.appendBasis(multi,newDraft,true,t+3000,'jr-record003'),/元入力ID.*重複/);
+await A.rejects(J.appendBasis(appended,newDraft,true,t+3000,'jr-record001'),/記録ID重複/);
+await A.rejects(J.appendBasis(appended,newDraft,true,t+2000,'jr-record002'),/時点|時刻/);
+const mResult=await J.appendResult(multi,'jr-record002',{...result,resultObservedAt:new Date(t+4000).toISOString()},true,t+5000,'ev-event0003');
+A.deepEqual(mResult.records[0],appended.records[0]);A.equal(mResult.records[1].events.length,1);
+A.deepEqual((await J.parse(await J.serialize(mResult,t+5000),t+5000)).journal,mResult);
 const duplicated=structuredClone(j);duplicated.records.push(structuredClone(j.records[0]));await A.rejects(J.validate(duplicated,t),/重複/);
 const tampered=structuredClone(j);tampered.records[0].basis.draft.decisionBasis='事後変更';await A.rejects(J.validate(tampered,t),/変更/);
 const outcomeTampered=structuredClone(appended);outcomeTampered.records[0].events[0].actualResult='改変';await A.rejects(J.validate(outcomeTampered,t+2000),/変更/);

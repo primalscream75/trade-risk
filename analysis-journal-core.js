@@ -41,6 +41,13 @@ async function confirmDraft(d,confirmed,now=Date.now(),recordId=newId('jr')){
  const basis={draft:clone(d),createdAt:iso(now),sourceDigest:await digest(d.source),confirmationClaim:'prior-file-save-claim-not-current-approval',applied:false};
  const journal={format,version,records:[{recordId,basis,basisDigest:await digest({recordId,basis}),events:[]}]};await validate(journal,now);return journal;
 }
+// Add a fresh basis without mutating or replacing any existing record or result.
+async function appendBasis(j,d,confirmed,now=Date.now(),recordId=newId('jr')){
+ if(confirmed!==true)fail('現在の本人確認が必要です');
+ await validate(j,now);if(j.records.length>=MAX_RECORDS)fail('記録件数の上限に達しました');
+ const addition=await confirmDraft(d,true,now,recordId),copy=clone(j);
+ copy.records.push(addition.records[0]);await validate(copy,now);return copy;
+}
 async function appendResult(j,recordId,fields,confirmed,now=Date.now(),eventId=newId('ev')){
  if(confirmed!==true)fail('現在の本人確認が必要です');await validate(j,now);
  const copy=clone(j),r=copy.records.find(x=>x.recordId===recordId);if(!r||!id(eventId,'ev'))fail('対象記録を選択してください');
@@ -54,5 +61,5 @@ async function parse(raw,now=Date.now()){
  if(JSON.stringify(data,null,2)!==normalized)fail('振り返り記録の原文形式が不正・変更されています。元ファイルを保全してください');
  await validate(data,now);return {journal:data,currentApproval:false,applied:false,verification:'synthetic-structure-only-not-authenticity'};
 }
-return {makeDraft,confirmDraft,appendResult,serialize,parse,validate,MAX_BYTES};
+return {makeDraft,confirmDraft,appendBasis,appendResult,serialize,parse,validate,MAX_BYTES};
 });

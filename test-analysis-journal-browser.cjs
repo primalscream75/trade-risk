@@ -38,6 +38,17 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
   await page.waitForFunction(()=>window.slowReadDone===true);await page.waitForFunction(()=>document.querySelector('[data-journal="status"]').textContent.includes('現在の本人確認は未実施'));
   A.deepEqual(JSON.parse(await q('preview').inputValue()),bJournal);A.equal(await q('append').isDisabled(),true);A.equal(await q('result').inputValue(),'');A.equal(await q('improvement').inputValue(),'');A.equal(await q('appendPreview').inputValue(),'');
   await page.evaluate(()=>{File.prototype.text=window.fileTextOriginal;delete window.fileTextOriginal;});
+  // Append a new independent analysis to the loaded file without replacing existing records.
+  A.equal(await q('prepareAdditional').isEnabled(),true);
+  await q('hypothesis').fill('追加の合成仮説');await q('conditions').fill('追加条件');await q('basis').fill('追加根拠');await q('plan').fill('追加計画');
+  await q('prepareAdditional').click();const extra=JSON.parse(await q('preview').inputValue());A.equal(extra.appendToExisting,true);A.equal(extra.existingRecordCount,1);A.equal(extra.existingBasisDigests[0],bJournal.records[0].basisDigest);
+  await q('confirm').check();await q('conditions').fill('変更された条件');A.equal(await q('save').isDisabled(),true);A.deepEqual(JSON.parse(await q('preview').inputValue()),bJournal);
+  await q('prepareAdditional').click();await q('confirm').check();
+  const nextDownload=page.waitForEvent('download');await q('save').click();const d3=await nextDownload;const multi=(await J.parse(fs.readFileSync(await d3.path(),'utf8'))).journal;
+  A.equal(multi.records.length,2);A.deepEqual(multi.records[0],bJournal.records[0]);A.equal(multi.records[1].basis.draft.conditions,'変更された条件');A.equal(multi.records[1].events.length,0);
+  A.match(await q('journalStats').innerText(),/2件の分析.*結果未記録 2件/);
+  A.equal(await q('record').inputValue(),'');A.equal(await q('prepareAppend').isDisabled(),true);
+  await q('record').selectOption(multi.records[1].recordId);await q('result').fill('新規分析の結果');await q('improvement').fill('新規分析の改善');await q('prepareAppend').click();A.equal(JSON.parse(await q('appendPreview').inputValue()).targetRecordId,multi.records[1].recordId);
   A.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   fs.mkdirSync('mobile-artifacts',{recursive:true});await page.screenshot({path:'mobile-artifacts/analysis-journal-'+engine+'-'+width+'.png',fullPage:true});
   A.deepEqual(await page.evaluate(k=>k.map(x=>localStorage.getItem(x)),keys),before,'manual journal untouched all storage keys and revisions');A.deepEqual(external,[]);A.deepEqual(errs,[]);
