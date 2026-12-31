@@ -38,20 +38,22 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
   const registeredBefore=await page.evaluate(k=>k.map(x=>localStorage.getItem(x)),keys);
   await page.locator('#extraTools > summary').click();await page.locator('[data-tab="chatgptExport"]').click();
   await page.evaluate(()=>{window.mockCopies=[];Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async x=>{window.mockCopies.push(x);}}});});
-  await q('source').selectOption('registered');await q('purpose').selectOption('intraday');await q('scope').selectOption('0');await q('format').selectOption('json');await q('generate').click();
+  await q('source').selectOption('registered');A.match(await q('scope').locator('option[value="0"]').innerText(),/秘密合成口座A（出力は匿名）/);A.match(await q('scope').locator('option[value="1"]').innerText(),/秘密合成口座B/);await q('purpose').selectOption('intraday');await q('scope').selectOption('0');await q('format').selectOption('json');await q('generate').click();
   const reg0=await q('preview').inputValue();A.match(reg0,/合成登録A/);A.doesNotMatch(reg0,/合成登録B|秘密合成口座|mock-private-lot/);
   A.deepEqual(await page.evaluate(()=>window.mockCopies),[],'generation does not write clipboard');
   await q('copy').click();A.deepEqual(await page.evaluate(()=>window.mockCopies),[reg0],'explicit copy only');
   await q('scope').selectOption('1');A.equal(await q('preview').inputValue(),'');A.equal(await q('copy').isDisabled(),true);
-  await q('generate').click();const reg1=await q('preview').inputValue();A.match(reg1,/合成登録B/);A.doesNotMatch(reg1,/合成登録A/);
+  await q('generate').click();const reg1=await q('preview').inputValue();A.match(reg1,/合成登録B/);A.doesNotMatch(reg1,/合成登録A/);A.equal(JSON.parse(reg1).data.accountPositionCoverage[0].account,'口座2');A.equal(JSON.parse(reg1).data.accountPositionCoverage.length,1);
   A.deepEqual(await page.evaluate(()=>window.mockCopies),[reg0],'account switch and generation never auto-copy');
+  await q('format').selectOption('csv');A.equal(await q('copy').isDisabled(),true);A.equal(await q('preview').inputValue(),'');await q('generate').click();const csv=await q('preview').inputValue();A.match(csv,/"json_pointer","value_type","value"/);A.match(csv,/合成登録B/);A.doesNotMatch(csv,/合成登録A|秘密合成口座|mock-private-lot/);A.match(csv,/accountPositionCoverage/);A.deepEqual(await page.evaluate(()=>window.mockCopies),[reg0]);await q('copy').click();A.deepEqual(await page.evaluate(()=>window.mockCopies),[reg0,csv]);
+  await page.screenshot({path:'mobile-artifacts/chatgpt-export-csv-'+engine+'-'+width+'.png',fullPage:true});
   await page.evaluate(()=>document.dispatchEvent(new Event('trade-risk-portfolio-change')));A.equal(await q('preview').inputValue(),'');A.equal(await q('copy').isDisabled(),true);
   await q('scope').selectOption('0');await q('generate').click();A.equal(await q('copy').isEnabled(),true);
   await page.locator('[data-tab="pretrade"]').click();A.equal(await q('copy').isDisabled(),true);A.equal(await q('preview').inputValue(),'');
   A.deepEqual(await page.evaluate(k=>k.map(x=>localStorage.getItem(x)),keys),registeredBefore,'registered export leaves all four storage keys unchanged');
-  A.deepEqual(await page.evaluate(()=>window.mockCopies),[reg0]);A.deepEqual(external,[]);A.deepEqual(errs,[]);
+  A.deepEqual(await page.evaluate(()=>window.mockCopies),[reg0,csv]);A.equal(await q('scope').locator('option').count(),1,'local account labels cleared on tab departure');A.deepEqual(external,[]);A.deepEqual(errs,[]);
   await context.close();
  }
- console.log('PASS ChatGPT export UI '+engine+' 320/390 preview/copy fallback, purpose separation, scope selection, storage isolation, no external requests');
+ console.log('PASS ChatGPT export UI '+engine+' 320/390 preview/copy fallback, purpose-scoped typed CSV, local account names never copied, scope selection/invalidation, storage isolation, no external requests');
  }finally{if(browser)await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

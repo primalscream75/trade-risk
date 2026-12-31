@@ -7,3 +7,9 @@
 - 既存計算値は RiskDashboard.overview を再利用。金額は登録上の参考値。不足時に現在安全とは出力しない。実価格、照合、実口座網羅性、費用、取引全件は未確認。10%逆行仮定、接近2%仮定を出力に記載。
 - 週/月の成績は将来の匿名実CSV仕様確認後、適正な期間/費用/全件照合に接続する。今回未達。CSV出力、ChatGPT案の取込・確認画面、アプリ外の投資プロジェクト自動連携も未実装。既存公開版/main/現用データ変更なし。No automated trades.
 - 検証: Nodeによる実Dashboardモデルとの合成テスト成功。独立査読指摘の50件上限での危険欠落を修正し、51件末尾に到達建玉を置いた反例、空白口座IDを拒否する反例もPASS。。RC44-R2 app 2ef8cddae6896f682d33715c83314ed8e25f7392、[CI 52904165053](https://github.com/primalscream75/trade-risk/actions/runs/52904165053) verify163785842451/mobile163785842041双方success。実Chromium/WebKit 320/390画面、保存4鍵不変、外部通信なし、コピー拒否時の手動選択、合成登録の口座切替/編集無効化と明示コピーのみ、既存PWA 52資産更新/回帰成功。合成PNGは[artifact](https://github.com/primalscream75/trade-risk/actions/runs/52904165053/artifacts/18304563806)（2027-03-31期限）。RC45統合 app 4dabbeda1faf9ede5eee26da771fa4120b9dbd7d の [CI52904641595](https://github.com/primalscream75/trade-risk/actions/runs/52904641595) verify/mobile双方success。54資産PWA、RC42/RC43/RC44-R2の全回帰、2種ブラウザ320/390合成UI、4鍵保全・外部0を実ログ確認。 [合成UI画像](https://github.com/primalscream75/trade-risk/actions/runs/52904641595/artifacts/18305696171)（2027-03-31期限）。実iPhone、実SBIデータ、実際の操作時間・収益改善は未検証。
+
+## RC46 用途別CSVとローカル口座選択
+- 端末内の登録口座を選ぶ欄には本人の登録名を表示し、出力は従来通り匿名連番のみ。異常/重複IDの選択不可、画面離脱時はローカル選択肢・生成済み出力をクリア。コピー内容は生成プレビュー確認後のみ。
+- CSVは用途別の同じホワイトリスト出力を長形式（`json_pointer,value_type,value`、UTF-8、CRLF、全セル引用・引用符二重化）で表現。JSON Pointerで項目の位置を保持し、object/array/null/boolean/number/string型を区別。式に見える文字列・先頭制御文字・アポストロフィ・全角符号等は検出してアポストロフィを先頭付与し、型`string-protected`とする。機械処理する場合のみ、式を実行しない検証済みパーサが`string-protected`の先頭付与文字を除去する。CSVを表計算で開くときはデータとして扱い保護記号を消さない。全環境の式・プロンプト注入防止を保証しない。負数は実数型として保持。
+- 場中の表示上限では危険優先に加え、選択した各口座の登録件数・収録件数・未収録危険内訳・最古の確認価格時点・確認状態を明示。別口座のラベル・値は単口座出力に含めない。週/月の実損益は引き続き不明。
+- 合成Node検証で全6用途JSON↔CSV復元一致、危険文字列7種類、数値負損益、単口座鮮度、未収録件数、旧反例PASS。CIブラウザ検証、PWA/旧回帰はpush後に記録。実iPhone・実SBI・実収益性・操作時間は未確認。

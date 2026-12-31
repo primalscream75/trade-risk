@@ -1,7 +1,7 @@
 name: Verify trade-risk
 on:
   push:
-    branches: [main, development/rc42-settlement-review, development/rc43-opportunity-replay, development/rc45-integrated-export]
+    branches: [main, development/rc42-settlement-review, development/rc43-opportunity-replay, development/rc45-integrated-export, development/rc46-local-csv-export]
   pull_request:
     branches: [main]
   workflow_dispatch:

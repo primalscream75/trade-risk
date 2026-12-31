@@ -41,4 +41,19 @@ A.equal(capped.data.positions.length,50);A.equal(capped.data.positions[0].regist
 const malformed=structuredClone(s);malformed.accounts[0].id=' bad ';malformed.positions[0].account=' bad ';const badM=D.overview(malformed,{threshold:2},now);
 A.throws(()=>X.build(malformed,badM,{purpose:'morning',source:'registered',scope:0},now),/照合/);
 A.equal(X.build(malformed,badM,{purpose:'morning',source:'registered',scope:'all'},now).scope.excludedInvalidAccountCount,1);
-console.log('PASS purpose scope, registered/missing evidence, privacy whitelist, exact selected lot, actual-history unavailable, text/JSON and duplicate-account guard');
+// CSV is a typed long-form encoding of exactly the already-scoped output.
+function parseCsv(raw){const rows=[];let row=[],field='',quoted=false;for(let i=0;i<raw.length;i++){const ch=raw[i];if(quoted){if(ch==='"'){if(raw[i+1]==='"'){field+='"';i++;}else quoted=false;}else field+=ch;}else if(ch==='"'){quoted=true;}else if(ch===','){row.push(field);field='';}else if(ch==='\r'&&raw[i+1]==='\n'){row.push(field);rows.push(row);row=[];field='';i++;}else throw Error('invalid CSV outside quoted field');}A.equal(quoted,false);A.equal(row.length,0);return rows;}
+function reconstruct(raw){const rows=parseCsv(raw);A.deepEqual(rows.shift(),['json_pointer','value_type','value']);let root;for(const [path,type,v] of rows){let x;if(type==='object')x={};else if(type==='array')x=[];else if(type==='null')x=null;else if(type==='number')x=Number(v);else if(type==='boolean')x=v==='true';else if(type==='string-protected'){A.equal(v[0],"'");x=v.slice(1);}else if(type==='string')x=v;else throw Error('unknown type');if(path===''){root=x;continue;}const parts=path.slice(1).split('/').map(k=>k.replace(/~1/g,'/').replace(/~0/g,'~'));let node=root;for(const p of parts.slice(0,-1))node=node[p];Object.defineProperty(node,parts.at(-1),{value:x,writable:true,enumerable:true,configurable:true});}return root;}
+for(const purpose of Object.keys(X.labels)){const out=build(purpose,0,0),csv=X.serialize(out,'csv');A.deepEqual(reconstruct(csv),out);for(const tok of ['private-account-','secret-token','raw-lot-secret','other-private-security','demo-a','demo-b'])A.ok(!csv.includes(tok),tok);}
+const malicious={schemaVersion:'trade-risk/chatgpt-export/v1',data:{'/~':["=HYPERLINK(\"https://unsafe.invalid\")"," +A1","\t@SUM(1,2)","＝1+2","-2+3","'literal","\u200b=1","numeric",  -200, null, {}, []]}};
+const raw=X.serialize(malicious,'csv'),rows=parseCsv(raw);A.deepEqual(reconstruct(raw),malicious);
+for(let i=0;i<7;i++){const row=rows.find(r=>r[0]==='/data/~1~0/'+i);A.equal(row[1],'string-protected');A.equal(row[2][0],"'");}
+A.deepEqual(rows.find(r=>r[0]==='/data/~1~0/8'),['/data/~1~0/8','number','-200']);
+A.equal(selected.data.accountPositionCoverage.length,1);A.equal(selected.data.accountPositionCoverage[0].account,'口座1');
+A.equal(capped.data.accountPositionCoverage[0].registeredPositions,51);A.equal(capped.data.accountPositionCoverage[0].omittedPositions,1);A.equal(capped.data.accountPositionCoverage[0].omittedByPriority.reached,0);
+const freshness=structuredClone(s);freshness.positions[1].quoteObservedAt=new Date(now-60000).toISOString();freshness.positions[1].quoteSource='manual-confirmation';const fm=D.overview(freshness,{threshold:2},now);
+const fa=X.build(freshness,fm,{purpose:'intraday',source:'demo',scope:0},now),fb=X.build(freshness,fm,{purpose:'intraday',source:'demo',scope:1},now);
+A.equal(fa.data.accountPositionCoverage[0].oldestPriceObservedAt,null);
+A.equal(fb.data.accountPositionCoverage[0].oldestPriceObservedAt,freshness.positions[1].quoteObservedAt);
+A.ok(!JSON.stringify(fa).includes(freshness.positions[1].quoteObservedAt));
+console.log('PASS purpose scope, registered/missing evidence, privacy whitelist, exact selected lot, actual-history unavailable, text/JSON/CSV round trip, formula-like string shielding, per-account freshness/omission, duplicate-account guard');

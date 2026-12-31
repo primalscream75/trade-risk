@@ -1,9 +1,11 @@
 # 株トレード防衛｜開発状況・再開チェックポイント
 
-更新: 2026-12-31（13:43改訂指示、RC45統合候補）
+更新: 2026-12-31（13:43改訂指示、RC46用途別CSV試作）
 GitHubを技術記録の正本とし、無料の開発環境・合成データのみで検証する。実金融情報/認証情報は公開リポジトリに置かない。本アプリは損失予算・撤退条件等の意思決定補助であり、証券会社の発注許可・余力・維持率/追証の公式判定や銘柄推奨を行わない。自動売買なし。
 
 ## 最新の基準版と候補（最初に参照）
+- **RC46限定試作** `development/rc46-local-csv-export` は合格済RC45-verifiedを親に、端末内の口座名表示による選択識別、出力は匿名のまま、用途別型付きCSV（数式風文字列の保護、注入防止は非保証）、口座別鮮度/未収録内訳を追加。Node全6用途の復元/保護・別口座非漏洩・危険切捨て反例PASS。CI/ブラウザはpush後確認、実iPhone・実SBI・実収益性未確認。公開main/Pagesは維持。設計 [CHATGPT-EXPORT.md](CHATGPT-EXPORT.md)。
+- **次工程の安全な取込仕様**：[SBI-CSV-IMPORT-PLAN.md](SBI-CSV-IMPORT-PLAN.md)（実SBIフォーマット未照合、合成投入・未保存プレビュー・4口座隔離の設計のみ）。必要な匿名ヘッダ、実価格時点/全件性/費用の確認を得てから実取込を実装。
 - **RC45統合候補** `development/rc45-integrated-export`。RC43-verified docs `061ddcc76dc9dd17aaafde2e961c129896ef03b6`を親に、RC44-R2合格済みの用途別連携4ファイル＋HTMLナビ/section/script、PWA資産、CI、文書を融合。合成定量比較を維持し、AI定性分析は既存投資projectで実施。app `4dabbeda1faf9ede5eee26da771fa4120b9dbd7d`、[統合CI52904641595](https://github.com/primalscream75/trade-risk/actions/runs/52904641595) verify163787406797/mobile163787407223双方success。実ログで旧公開1.33.0→54資産PWAの整合更新、失敗時保全、保存4鍵、旧全回帰、Chromium/WebKit 320/390の合成決済/収益比較/ChatGPT連携、明示copy/切替無効化・外部通信0を直接確認。[合成UI画像](https://github.com/primalscream75/trade-risk/actions/runs/52904641595/artifacts/18305696171)（2027-03-31期限）。docs-only確定枝 `development/rc45-integrated-export-verified`。限定試用候補（実iPhone・実SBI・操作時間・収益性未検証）、正式Ver2.0ではない。公開main/Pages不変（main 74e835d33129230a714ee59e4a78895e9c2036d9）。
 - **RC44-R2連携の元候補** `development/rc44-chatgpt-export` app `2ef8cddae6896f682d33715c83314ed8e25f7392`。[CI52904165053](https://github.com/primalscream75/trade-risk/actions/runs/52904165053) verify163785842451/mobile163785842041 success。6用途（朝戦略/場中/個別/引け後/週/月）、匿名口座の明示選択、生成・確認後のみコピー、JSON/文章、未確認/鮮度/欠落を明示。独立査読の51件末尾損切到達反例は危険優先・未収録内訳、口座ID検証は既存Portfolioと一致、自由名称は未信頼/注入防御非保証。実ブラウザChromium/WebKit 320/390、copy拒否、合成登録口座切替・変更無効化、明示copyのみ、外部通信0、保存4鍵不変、52資産PWA更新/旧回帰PASS。合成PNG [artifact](https://github.com/primalscream75/trade-risk/actions/runs/52904165053/artifacts/18304563806)。実iPhone、実口座、収益改善・操作時間は未検証。週/月の成績は不明のまま。CSV/実SBI匿名列の照合、本人確認付き計画取り込み、入力自動化が残課題。次工程は端末内でのみ口座名を選択欄に表示し誤選択を減らす、出力は匿名のまま。ユーザーの現用実データでの確認・送信は未実施。[CHATGPT-EXPORT.md](CHATGPT-EXPORT.md)。
 - **最優先改訂 13:43**：アプリは記録・リスク計算・定量検証。既存ChatGPT投資projectが市場/ニュース/銘柄/戦略・原因分析/ルール改善を担当し、重複AI機能禁止。目的別の最小データ抽出→本人操作でコピー（朝戦略・場中・個別銘柄・引け後・週/月成績）、時刻・確認状況・欠落を含むJSON/テキスト/CSV、将来の本人確認後のみ計画取込を最優先。個人金融情報の外部自動送信なし。データ取得/入力自動化35%、定量25%、連携20%、UI15%、保守5%。
