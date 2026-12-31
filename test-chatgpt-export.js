@@ -32,4 +32,13 @@ for(const purpose of Object.keys(X.labels)){const out=build(purpose,0,0),raw=X.s
 const dupe=structuredClone(s);dupe.accounts.push({...dupe.accounts[0]});const dm=D.overview(dupe,{threshold:2},now);
 A.throws(()=>X.build(dupe,dm,{purpose:'morning',source:'registered',scope:0},now),/照合/);
 A.equal(X.build(dupe,dm,{purpose:'morning',source:'registered',scope:'all'},now).scope.excludedInvalidAccountCount,2);
+const many=structuredClone(s);
+many.positions=Array.from({length:51},(_,i)=>({id:'mock-'+i,account:'demo-a',name:'mock-position-'+i,kind:'cash',entry:1000,current:i===50?900:980,stop:950,qty:100,theme:'合成'}));
+const huge=D.overview(many,{threshold:2},now);huge.proximity.rows.sort((a,b)=>(a.registeredReached===true?1:0)-(b.registeredReached===true?1:0));
+A.equal(huge.proximity.rows.at(-1).registeredReached,true,'danger deliberately at final index');
+const capped=X.build(many,huge,{purpose:'intraday',source:'demo',scope:0},now);
+A.equal(capped.data.positions.length,50);A.equal(capped.data.positions[0].registeredStopReached,true);A.equal(capped.data.omittedPositions,1);A.equal(capped.data.omittedPriorityCounts.reached,0);
+const malformed=structuredClone(s);malformed.accounts[0].id=' bad ';malformed.positions[0].account=' bad ';const badM=D.overview(malformed,{threshold:2},now);
+A.throws(()=>X.build(malformed,badM,{purpose:'morning',source:'registered',scope:0},now),/照合/);
+A.equal(X.build(malformed,badM,{purpose:'morning',source:'registered',scope:'all'},now).scope.excludedInvalidAccountCount,1);
 console.log('PASS purpose scope, registered/missing evidence, privacy whitelist, exact selected lot, actual-history unavailable, text/JSON and duplicate-account guard');
