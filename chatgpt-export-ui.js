@@ -1,0 +1,42 @@
+/* User must select source/scope and generate, then explicitly copy preview. No network/storage writes. */
+(function(){
+'use strict';
+const panel=document.getElementById('chatgptExport');if(!panel)return;
+const api=window.TradeChatExport,find=n=>panel.querySelector('[data-export="'+n+'"]');
+const source=find('source'),purpose=find('purpose'),scope=find('scope'),position=find('position'),format=find('format'),preview=find('preview'),status=find('status'),copy=find('copy'),generate=find('generate');
+let generated=null,selectedSnapshot=null;
+const allowed=()=>GuardedStorage.accountDataAllowed()&&!GuardedStorage.isBusy();
+function invalidate(message='選択内容を確認し、出力を作成してください。'){generated=null;preview.value='';copy.disabled=true;status.textContent=message;}
+function snapshot(){if(source.value==='demo')return api.demo(Date.now());if(!allowed())throw Error('端末内データを照合中です');return window.TradeRiskPortfolio.snapshot();}
+function option(value,label){const o=document.createElement('option');o.value=value;o.textContent=label;return o;}
+function refresh(){
+invalidate();scope.replaceChildren(option('','対象を選択'));position.replaceChildren(option('','建玉を選択'));selectedSnapshot=null;
+try {selectedSnapshot=snapshot();scope.append(option('all','登録全口座'));selectedSnapshot.accounts.forEach((a,i)=>scope.append(option(String(i),'口座'+(i+1)+(source.value==='demo'?'（合成）':''))));}catch(e){status.textContent=e.message;}
+if(source.value==='demo')scope.value='all';refreshPositions();}
+function refreshPositions(){
+invalidate();position.replaceChildren(option('','建玉を選択'));find('positionWrap').hidden=purpose.value!=='security';
+if(!selectedSnapshot||!scope.value)return;
+const accounts=selectedSnapshot.accounts;selectedSnapshot.positions.forEach((p,i)=>{const a=accounts.findIndex(x=>x.id===p.account);if(a<0||scope.value!=='all'&&String(a)!==scope.value)return;position.append(option(String(i),'口座'+(a+1)+'｜'+String(p.name||p.code||'名称不明').slice(0,80)));});
+}
+source.addEventListener('change',refresh);purpose.addEventListener('change',refreshPositions);scope.addEventListener('change',refreshPositions);
+position.addEventListener('change',()=>invalidate());format.addEventListener('change',()=>invalidate());
+generate.addEventListener('click',()=>{invalidate();try{
+if(!scope.value)throw Error('出力する口座を選択してください');
+if(purpose.value==='security'&&!position.value)throw Error('対象建玉を選択してください');
+const fresh=snapshot();if(source.value==='registered'&&JSON.stringify(fresh)!==JSON.stringify(selectedSnapshot)){refresh();throw Error('登録内容が変わりました。再選択してください');}
+const now=Date.now();const model=RiskDashboard.overview(fresh,{shock:10,collateralShock:10,threshold:2,expectedAccounts:4},now);
+const data=api.build(fresh,model,{purpose:purpose.value,source:source.value,scope:scope.value==='all'?'all':Number(scope.value),positionIndex:position.value===''?-1:Number(position.value)},now);
+preview.value=api.serialize(data,format.value);generated={value:preview.value,registered:source.value==='registered'};copy.disabled=false;
+status.textContent='プレビューを確認してからコピーしてください。まだ外部送信していません。';
+}catch(e){status.textContent=e.message;preview.value='';}});
+copy.addEventListener('click',async()=>{
+if(!generated||preview.value!==generated.value)return;
+if(generated.registered){try{if(!allowed()||JSON.stringify(snapshot())!==JSON.stringify(selectedSnapshot)){invalidate('登録内容が変わったため再出力してください');return;}}catch(e){invalidate('登録内容を照合できません。再出力してください');return;}}
+try {if(!navigator.clipboard?.writeText)throw Error('clipboard unavailable');await navigator.clipboard.writeText(generated.value);status.textContent='コピーしました。送信先はご自身で選んでください。';}catch(e){preview.focus();preview.select();status.textContent='自動コピーできませんでした。選択した文章を端末のコピー操作でコピーしてください。';}});
+document.addEventListener('trade-risk-portfolio-change',()=>{if(source.value==='registered')refresh();});
+window.addEventListener('pagehide',()=>{if(source.value==='registered'){selectedSnapshot=null;position.replaceChildren(option('','建玉を選択'));invalidate('再選択してください');}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&source.value==='registered'){selectedSnapshot=null;position.replaceChildren(option('','建玉を選択'));invalidate('画面を離れたため再出力が必要です。');}else if(!document.hidden&&source.value==='registered'&&!selectedSnapshot&&!panel.hidden)refresh();});
+window.addEventListener('storage',()=>{if(source.value==='registered')refresh();});
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.tab==='chatgptExport')refresh();else if(source.value==='registered'){selectedSnapshot=null;position.replaceChildren(option('','建玉を選択'));invalidate();}}));
+refresh();
+})();
