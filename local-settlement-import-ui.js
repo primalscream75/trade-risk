@@ -28,9 +28,9 @@
   dropReviewOutput();
   try{
    const r=reviewCurrent(),purpose=q('reviewPurpose').value,report=SettlementWorkflow.build(r,purpose),s=report.summary,now=Date.now(),wire=SettlementWorkflow.text(r,purpose,now),p=q('reviewResult');
-   p.append(row('対象・期間',report.account+' / '+report.from+'〜'+report.to),row('費用後損益（入力標本）',amount(s.netYen)),row('勝・負・損益0（決済明細）',s.wins+' / '+s.losses+' / '+s.flat),row('勝率（決済明細）',rate(s.winRate)),row('平均利益／平均損失',mean(s.avgWinYen)+' / '+mean(s.avgLossYen)),row('過去平均損益／明細',mean(s.avgNetPerSettlementYen)),row('PF（利益計／損失計）',s.profitFactor===null?'未判定':s.profitFactor.toFixed(2)),row('費用内訳の合計',amount(s.costsYen)),row('日別確定損益累積の低下額',amount(report.observedDailyRealizedDrawdownYen)));
+   p.append(row('分析の基準日（取込終了日）',report.scope.anchorDate),row('対象口座・分析した範囲',report.account+' / '+report.from+'〜'+report.to),row('対象期間の費用後損益',amount(s.netYen)),row('対象の決済明細',s.n+'件（範囲外 '+report.scope.outsidePeriodCount+'件を除外）'),row('取込全期間の照合用合計（対象成績とは別）',report.inputRange.from+'〜'+report.inputRange.to+' / '+amount(r.candidateNet)),row('資料の開始日',report.scope.inputStartsAfterRequested?'対象期間の先頭 '+report.scope.requestedFrom+' から '+report.from+' の前日まで資料外。全期間の成績は不明。':'指定範囲を含む（資料の完全性は未確認）'),row('勝・負・損益0（決済明細）',s.wins+' / '+s.losses+' / '+s.flat),row('勝率（決済明細）',rate(s.winRate)),row('平均利益／平均損失',mean(s.avgWinYen)+' / '+mean(s.avgLossYen)),row('過去平均損益／明細',mean(s.avgNetPerSettlementYen)),row('PF（利益計／損失計）',s.profitFactor===null?'未判定':s.profitFactor.toFixed(2)),row('費用内訳の合計',amount(s.costsYen)),row('日別確定損益累積の低下額',amount(report.observedDailyRealizedDrawdownYen)));
    for(const x of report.periods.slice(-6))p.append(row(x.key+'（'+x.n+'明細）',amount(x.netYen)));
-   const note=document.createElement('p');note.className='note';note.textContent='決済明細の記述統計。実取引の期待値・口座の最大ドローダウンではありません。表示は直近6期間、出力は最大31期間。全期間の合計は保持します。';p.append(note);
+   const note=document.createElement('p');note.className='note';note.textContent='決済明細の記述統計。実取引の期待値・口座の最大ドローダウンではありません。表示は直近6期間、出力は最大31期間。対象外の取引金額はコピーに含めません。';p.append(note);
    q('reviewText').value=wire;review={verified,purpose,wire,now};q('reviewCopy').disabled=false;q('reviewStatus').textContent='未送信。5分以内にプレビューを確認して、必要な場合だけコピーしてください。';
   }catch(e){q('reviewStatus').textContent='集計保留：'+e.message;}
  };

@@ -19,7 +19,11 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
   A.match(await l('status').innerText(),/算術照合一致.*未保存・未適用/);
   A.match(await l('result').innerText(),/9,400 円/);
   A.equal(await l('reviewWrap').isVisible(),true);
-  await l('reviewPurpose').selectOption('week');await l('reviewBuild').click();
+  await l('reviewPurpose').selectOption('close');await l('reviewBuild').click();
+  const dayWire=await l('reviewText').inputValue(),day=JSON.parse(dayWire.slice(dayWire.indexOf('{')));
+  A.equal(day.summary.netYen,'-7900');A.equal(day.scope.outsidePeriodCount,1);A.ok(!dayWire.includes('17300')&&!dayWire.includes('9400'));
+  A.match(await l('reviewResult').innerText(),/取込全期間の照合用合計/);A.match(await l('reviewResult').innerText(),/対象期間の費用後損益/);
+  await l('reviewPurpose').selectOption('week');A.equal(await l('reviewText').inputValue(),'');await l('reviewBuild').click();
   A.match(await l('reviewResult').innerText(),/9,400 円/);
   A.match(await l('reviewResult').innerText(),/50.0%/);
   A.match(await l('reviewResult').innerText(),/7,900 円/);
@@ -36,6 +40,7 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
 
   A.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'mobile layout no overflow');
   fs.mkdirSync('mobile-artifacts',{recursive:true});await page.screenshot({path:'mobile-artifacts/local-settlement-import-'+engine+'-'+width+'.png',fullPage:true});
+  await l('to').fill('2026-12-03');await l('confirm').check();await l('preview').click();await l('reviewPurpose').selectOption('close');await l('reviewBuild').click();A.match(await l('reviewStatus').innerText(),/明細がありません/);A.equal(await l('reviewCopy').isDisabled(),true);A.equal(await l('reviewText').inputValue(),'');
   await l('to').fill('2099-01-01');await l('confirm').check();await l('preview').click();A.match(await l('status').innerText(),/未来日/);await l('to').fill('2026-12-02');await l('total').fill('9000');A.equal(await l('result').innerText(),'');
   await l('confirm').check();await l('preview').click();A.match(await l('status').innerText(),/照合保留/);A.match(await l('result').innerText(),/400 円/);A.equal(await l('reviewWrap').isVisible(),false);A.equal(await l('reviewText').inputValue(),'');
   await l('account').selectOption('D');A.equal(await l('mapping').isVisible(),false);A.equal(await l('result').innerText(),'');

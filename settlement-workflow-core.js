@@ -4,7 +4,7 @@
 const SettlementWorkflow=(()=>{
  const MAX=100000000000n;
  const A=['A','B','C','D'];
- const purposes={close:'引け後の振り返り（16:00）',week:'週間レビュー',month:'月間レビュー'};
+ const purposes={close:'引け後の振り返り（16:00）',week:'週間レビュー',month:'月間レビュー',range:'取込全期間の比較（明示選択）'};
  const day=s=>typeof s==='string'&&/^20\d{2}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+'T00:00:00Z'))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
  const money=v=>typeof v==='bigint'&&v>=-MAX&&v<=MAX;
  function validate(r){
@@ -43,24 +43,31 @@ const SettlementWorkflow=(()=>{
  }
  function build(r,purpose){
   if(!Object.hasOwn(purposes,purpose))throw Error('分析用途を選択してください。');
-  const rows=validate(r),summary=summarize(rows,r.mode);
+  // Reconcile the *whole* input before separating time periods. Do not borrow later rows or claim zero on no observations.
+  const allRows=validate(r), requestedFrom=purpose==='close'?r.to:purpose==='week'?monday(r.to):purpose==='month'?r.to.slice(0,7)+'-01':r.from;
+  const from=requestedFrom>r.from?requestedFrom:r.from;
+  const rows=allRows.filter(x=>x.date>=from&&x.date<=r.to);
+  if(!rows.length)throw Error('対象期間 '+from+'〜'+r.to+' に決済明細がありません。取引なし・損益0円とは判定できません。全取込期間と終了日を確認してください。');
+  const scope={anchorDate:r.to,anchorMeaning:'selected-import-end-date-not-necessarily-today',requestedFrom,through:r.to,availableFrom:from,
+   inputStartsAfterRequested:r.from>requestedFrom,recordsIncluded:rows.length,outsidePeriodCount:allRows.length-rows.length};
+  const summary=summarize(rows,r.mode);
   const byDay=groups(rows,x=>x.date,r.mode);
   let cumulative=0n,peak=0n,dd=0n;
   for(const d of byDay){cumulative+=BigInt(d.netYen);if(cumulative>peak)peak=cumulative;const decline=peak-cumulative;if(decline>dd)dd=decline;}
-  const periodGroup=purpose==='close'?'day':purpose==='week'?'monday-week':'calendar-month';
-  const intervals=purpose==='close'?byDay:groups(rows,x=>purpose==='week'?monday(x.date):x.date.slice(0,7),r.mode);
+  const periodGroup=(purpose==='close'||purpose==='range')?'day':purpose==='week'?'monday-week':'calendar-month';
+  const intervals=periodGroup==='day'?byDay:groups(rows,x=>purpose==='week'?monday(x.date):x.date.slice(0,7),r.mode);
   const sides=groups(rows,x=>x.side,r.mode);
   const securities=groups(rows,x=>x.security,r.mode).sort((a,b)=>{const abs=s=>{const n=BigInt(s.netYen);return n<0n?-n:n;};return abs(a)>abs(b)?-1:abs(a)<abs(b)?1:a.key.localeCompare(b.key);});
-  return {format:'trade-risk-settlement-analysis-v1',purpose,account:r.account,sourceKind:r.sourceKind,from:r.from,to:r.to,asOf:r.asOf,
+  return {format:'trade-risk-settlement-analysis-v2',purpose,account:r.account,sourceKind:r.sourceKind,from,to:r.to,asOf:r.asOf,scope,inputRange:{from:r.from,to:r.to},
    feeMode:r.mode,arithmeticMatches:true,brokerVerified:false,sourceComplete:false,unit:'settlement-row-not-round-trip-trade',summary,
    observedDailyRealizedDrawdownYen:String(dd),periodGroup,periods:intervals.slice(-31),omittedPeriods:Math.max(0,intervals.length-31),
    sides,securities:securities.slice(0,20),omittedSecurities:Math.max(0,securities.length-20),
-   limitations:['同一匿名口座・入力資料のみ。算術照合一致は証券会社の真正性・全件性を保証しない。','決済明細単位。分割決済は別明細になり得る。勝率・過去平均は取引手法の期待値ではない。','費用控除後・税引前という本人指定の定義。費用内訳未確認時はnull。','日別確定損益累積のピークからの低下額。含み損益・資産移動・場中の口座ドローダウンは未計測。','手法・テーマ・地合い・見送り・約定後の値動きは未連携。収益改善の実証なし。']};
+   limitations:['同一匿名口座・入力資料・表示対象期間のみ。基準日は指定された取込終了日で今日とは限らない。算術照合一致は証券会社の真正性・全件性を保証しない。','決済明細単位。分割決済は別明細になり得る。勝率・過去平均は取引手法の期待値ではない。','費用控除後・税引前という本人指定の定義。費用内訳未確認時はnull。','日別確定損益累積のピークからの低下額。含み損益・資産移動・場中の口座ドローダウンは未計測。','手法・テーマ・地合い・見送り・約定後の値動きは未連携。収益改善の実証なし。']};
  }
  function text(r,purpose,now=Date.now()){
   if(!Number.isFinite(now))throw Error('出力時刻を確認してください。');
   const report=build(r,purpose);report.generatedAt=new Date(now).toISOString();
-  return '株トレード防衛｜'+purposes[purpose]+'\n'+(report.sourceKind==='demo'?'合成例（実績ではありません）。':'本人選択の匿名資料（全件性・真正性は未確認）。')+'\n以下の集計対象・明細数・制約を確認し、利益・損失の傾向、追加確認が必要なデータ、検証可能な改善仮説を整理してください。欠落・小標本から因果や期待値を断定せず、既存の投資プロジェクトのルールを参照してください。\n'+JSON.stringify(report,null,2);
+  return '株トレード防衛｜'+purposes[purpose]+'\n'+(report.sourceKind==='demo'?'合成例（実績ではありません）。':'本人選択の匿名資料（全件性・真正性は未確認）。')+'\n範囲外の明細・未収録期間を推定せず、基準日と資料の範囲を明記してください。以下の集計対象・明細数・制約を確認し、利益・損失の傾向、追加確認が必要なデータ、検証可能な改善仮説を整理してください。欠落・小標本から因果や期待値を断定せず、既存の投資プロジェクトのルールを参照してください。\n'+JSON.stringify(report,null,2);
  }
  return {build,text};
 })();

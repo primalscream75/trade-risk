@@ -1,7 +1,7 @@
 name: Verify trade-risk
 on:
   push:
-    branches: [main, development/rc42-settlement-review, development/rc43-opportunity-replay, development/rc45-integrated-export, development/rc46-local-csv-export, development/rc47-analysis-feedback-draft, development/rc49-local-settlement-import, development/rc49-local-settlement-import-r2, development/rc50-integrated-local-workflows, development/rc51-settlement-performance-handoff, development/rc52-local-holdings-preview, development/rc53-journal-continuity, development/rc54-holdings-format-reuse, development/rc55-holdings-value-reconcile]
+    branches: [main, development/rc42-settlement-review, development/rc43-opportunity-replay, development/rc45-integrated-export, development/rc46-local-csv-export, development/rc47-analysis-feedback-draft, development/rc49-local-settlement-import, development/rc49-local-settlement-import-r2, development/rc50-integrated-local-workflows, development/rc51-settlement-performance-handoff, development/rc52-local-holdings-preview, development/rc53-journal-continuity, development/rc54-holdings-format-reuse, development/rc55-holdings-value-reconcile, development/rc56-review-period-scope]
   pull_request:
     branches: [main]
   workflow_dispatch:
