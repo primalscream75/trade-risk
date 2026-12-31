@@ -1,0 +1,41 @@
+'use strict';
+// One anonymous account, explicit source semantics, preview only.
+const LocalHoldings=(()=>{
+ const Import=typeof module==='object'&&module.exports?require('./local-settlement-import-core'):LocalSettlementImport;
+ const K=['cash','long','short'], F=['security','kind','qty','entry','current'];
+ const SAMPLE='銘柄コード,種類,株数,取得単価,評価単価\n0001,現物,100,1200.5,1250.5\n0002,信用買,200,1500,1450\n0003,信用売,300,700,680';
+ const money=s=>{if(typeof s!=='string'||!/^(0|[1-9]\d{0,7})(\.\d{1,3})?$/.test(s))throw Error('価格は正の円数値（小数3桁まで）');const [a,b='']=s.split('.');const v=BigInt(a)*1000n+BigInt(b.padEnd(3,'0'));if(v<=0n)throw Error('価格は正の数値');return v;};
+ const qty=s=>{if(typeof s!=='string'||!/^[1-9]\d{0,8}$/.test(s))throw Error('株数は正の整数');return BigInt(s);};
+ const count=s=>{if(typeof s!=='string'||! /^(0|[1-9]\d{0,3})$/.test(s)||Number(s)>5000)throw Error('原資料の区分別件数を確認');return Number(s);};
+ const str=v=>{const sign=v<0n?'-':'';if(v<0n)v=-v;return sign+(v/1000n).toString()+'.'+(v%1000n).toString().padStart(3,'0');};
+ function preview(data,c){
+  if(!data||!c||!['A','B','C','D'].includes(c.account)||!['aggregate','detail'].includes(c.mode)||!['demo','anonymous'].includes(c.sourceKind)||c.confirm!==true)throw Error('匿名1口座・対象範囲・明細単位を確認してください');
+  const fields=[...F,...(c.mode==='detail'?['lot']:[])],idx=fields.map(k=>c.mapping?.[k]);
+  if(idx.some(i=>!Number.isInteger(i)||i<0||i>=data.header.length)||new Set(idx).size!==idx.length)throw Error('必要列を重複なく選択してください');
+  const labels=K.map(k=>c.labels?.[k]);if(labels.some(v=>typeof v!=='string'||!v.trim())||new Set(labels).size!==3)throw Error('現物・信用買・信用売の元表記を区別してください');
+  const expected=Object.fromEntries(K.map(k=>[k,count(c.counts?.[k])]));
+  const now=Object.fromEntries(K.map(k=>[k,{read:0,accepted:0,notional:0n,principal:0n,pnl:0n}]));
+  const errors=[],parsed=[],seen=new Map();
+  for(let i=0;i<data.rows.length;i++){
+   const get=k=>data.rows[i][c.mapping[k]];
+   try{
+    const security=get('security'),kind=K[labels.indexOf(get('kind'))];if(!kind)throw Error('未確認の売買区分');now[kind].read++;
+    if(!/^[0-9A-Z]{4}$/.test(security))throw Error('銘柄コード不正');
+    const lot=c.mode==='detail'?get('lot'):null;if(c.mode==='detail'&&!/^[A-Za-z0-9_-]{1,80}$/.test(lot))throw Error('原資料の明細IDが必要');
+    const key=JSON.stringify([security,kind,lot]);seen.set(key,(seen.get(key)||0)+1);
+    const q=qty(get('qty')),entry=money(get('entry')),current=money(get('current'));
+    parsed.push({row:i+2,key,security,kind,lot,qty:q,entry,current});
+   }catch(e){errors.push({row:i+2,reason:e.message});}
+  }
+  const candidates=[];
+  for(const r of parsed){if(seen.get(r.key)!==1){errors.push({row:r.row,reason:'同一銘柄・区分・明細ID重複（全該当行保留）'});continue;}
+   const s=now[r.kind];s.accepted++;s.notional+=r.current*r.qty;s.principal+=r.entry*r.qty;s.pnl+=(r.current-r.entry)*r.qty*(r.kind==='short'?-1n:1n);
+   candidates.push({security:r.security,kind:r.kind,lot:r.lot,qty:r.qty.toString(),entry:str(r.entry),current:str(r.current)});
+  }
+  const groups=K.map(k=>({kind:k,expected:expected[k],read:now[k].read,accepted:now[k].accepted,notionalYen:str(now[k].notional),entryNotionalYen:str(now[k].principal),unrealizedBeforeCostsYen:str(now[k].pnl)}));
+  const matched=errors.length===0&&groups.every(g=>g.read===g.expected&&g.accepted===g.expected);
+  return {schema:'trade-risk-holdings-preview-v1',account:c.account,sourceKind:c.sourceKind,mode:c.mode,matched,sourceComplete:false,brokerVerified:false,priceFreshness:'unknown',mayApply:false,rows:data.rows.length,groups,errors:errors.sort((a,b)=>a.row-b.row),candidates};
+ }
+ return {SAMPLE,decode:Import.decode,inspect:Import.inspect,preview};
+})();
+if(typeof module!=='undefined'&&module.exports)module.exports=LocalHoldings;
