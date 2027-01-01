@@ -1,7 +1,7 @@
 name: Verify trade-risk
 on:
   push:
-    branches: [main, development/rc42-settlement-review, development/rc43-opportunity-replay, development/rc45-integrated-export, development/rc46-local-csv-export, development/rc47-analysis-feedback-draft, development/rc49-local-settlement-import, development/rc49-local-settlement-import-r2, development/rc50-integrated-local-workflows, development/rc51-settlement-performance-handoff, development/rc52-local-holdings-preview, development/rc53-journal-continuity, development/rc54-holdings-format-reuse, development/rc55-holdings-value-reconcile, development/rc56-review-period-scope, development/rc57-ver3-plan-workflow, development/rc58-ver3-episode-workflow, development/rc59-csv-header-format, development/rc60-five-screen-navigation, development/rc61-today-action-summary, development/rc62-pretrade-budget-decision, development/rc63-muse-conformance-kit, development/rc64-order-decision-flow, development/rc65-plan-history-restore, development/rc66-candidate-decision-log, development/rc67-holding-plan-reference, development/rc68-execution-ledger-preview, development/rc69-execution-plan-reference, development/rc70-execution-scale]
+    branches: [main, development/rc42-settlement-review, development/rc43-opportunity-replay, development/rc45-integrated-export, development/rc46-local-csv-export, development/rc47-analysis-feedback-draft, development/rc49-local-settlement-import, development/rc49-local-settlement-import-r2, development/rc50-integrated-local-workflows, development/rc51-settlement-performance-handoff, development/rc52-local-holdings-preview, development/rc53-journal-continuity, development/rc54-holdings-format-reuse, development/rc55-holdings-value-reconcile, development/rc56-review-period-scope, development/rc57-ver3-plan-workflow, development/rc58-ver3-episode-workflow, development/rc59-csv-header-format, development/rc60-five-screen-navigation, development/rc61-today-action-summary, development/rc62-pretrade-budget-decision, development/rc63-muse-conformance-kit, development/rc64-order-decision-flow, development/rc65-plan-history-restore, development/rc66-candidate-decision-log, development/rc67-holding-plan-reference, development/rc68-execution-ledger-preview, development/rc69-execution-plan-reference, development/rc70-execution-scale, development/rc71-execution-format-reuse]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -141,6 +141,10 @@ jobs:
         run: |
           node test-execution-scale-browser.cjs
           ENGINE=webkit node test-execution-scale-browser.cjs
+      - name: Exact same execution CSV format candidate reuse and independent source confirmation
+        run: |
+          node test-execution-format-browser.cjs
+          ENGINE=webkit node test-execution-format-browser.cjs
       - name: Upload synthetic mobile screenshots
         if: always()
         uses: actions/upload-artifact@v4

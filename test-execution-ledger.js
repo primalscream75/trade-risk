@@ -14,3 +14,15 @@ A.equal(E.decode(new Uint8Array(Buffer.concat([Buffer.from([239,187,191]),Buffer
 A.equal(E.decode(new Uint8Array([0x96,0xbc]),'shift_jis'),'名');A.throws(()=>E.decode(new Uint8Array([0x96]),'shift_jis'));
 A.throws(()=>E.inspect('id,id\na,b'));A.throws(()=>E.inspect('id,a\nx'));
 console.log('PASS execution ledger: same-order separate fills, exact quantity/amount/fee, source hold, account isolation, JST/UTC, unsupported scope, all-or-none');
+{
+ const data=E.inspect(E.SAMPLE),{report,profile}=E.previewWithProfile(data,c,'utf-8',now);
+ A.ok(report.arithmeticMatches);A.deepEqual(Object.keys(profile).sort(),['encoding','header','mapping']);A.deepEqual(profile.mapping,c.mapping);A.ok(E.matchingProfile(data,profile,'utf-8'));
+ A.equal(E.matchingProfile(data,profile,'shift_jis'),false);A.equal(E.matchingProfile(E.inspect(E.SAMPLE.replace('約定ID','別約定ID')),profile,'utf-8'),false);
+ const swapped=E.SAMPLE.replace('注文ID,約定ID','約定ID,注文ID');A.equal(E.matchingProfile(E.inspect(swapped),profile,'utf-8'),false);
+ A.equal(E.matchingProfile(data,{...profile,mapping:{...profile.mapping,fee:8}},'utf-8'),false);
+ const b=E.previewWithProfile(data,{...c,account:'B'},'utf-8',now);A.equal(b.report.account,'B');A.deepEqual(b.profile,profile);
+ A.equal(E.previewWithProfile(data,{...c,qty:'399'},'utf-8',now).profile,null);
+ A.equal(E.previewWithProfile(E.inspect(E.SAMPLE.replace('fill2','fill1')),c,'utf-8',now).profile,null);
+ A.throws(()=>E.previewWithProfile(data,{...c,confirm:false},'utf-8',now));A.throws(()=>E.previewWithProfile(data,c,'other',now));
+ console.log('PASS confirmed exact-header/encoding-only profile, independent accounts, invalid/duplicate rejects');
+}

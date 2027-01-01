@@ -44,6 +44,22 @@ const ExecutionLedger=(()=>{
   const count=BigInt(data.rows.length),complete=errors.length===0&&count===expected.count&&qty===expected.qty&&amount===expected.amount&&fee===expected.fee;
   return {account:c.account,readCount:Number(count),orderCount:complete?orders.size:null,qty:complete?qty.toString():null,grossYen:complete?fmt(amount):null,declaredFeeYen:complete?fmt(fee):null,arithmeticMatches:complete,errors,countMatches:count===expected.count,qtyMatches:errors.length===0&&qty===expected.qty,amountMatches:errors.length===0&&amount===expected.amount,feeMatches:errors.length===0&&fee===expected.fee,rows:complete?rows:[],brokerVerified:false,sourceComplete:false,feeComplete:false,mayApply:false,realizedNetPnl:null,planLink:null};
  }
- return {F,SAMPLE,decode:I.decode,inspect:I.inspect,preview};
+ // Like RC54 local holdings, compare decoded header tokens exactly in
+ // original order. The interpreter choice is an extra condition. No
+ // external input or source values participate in the reusable profile.
+ function matchingProfile(data,p,encoding){
+  if(!p||!['utf-8','shift_jis'].includes(encoding)||p.encoding!==encoding||!p.mapping||!Array.isArray(data?.header))return false;
+  const H=typeof module==='object'&&module.exports?require('./local-holdings-core'):LocalHoldings;
+  if(!H.matchingProfile(data,p))return false;
+  const idx=F.map(k=>p.mapping[k]);
+  return Object.keys(p.mapping).length===F.length&&idx.every(i=>Number.isInteger(i)&&i>=0&&i<data.header.length)&&new Set(idx).size===F.length;
+ }
+ function previewWithProfile(data,c,encoding,now=Date.now()){
+  const report=preview(data,c,now);
+  if(!['utf-8','shift_jis'].includes(encoding))throw Error('解釈文字コード未確認');
+  const profile=report.arithmeticMatches?{header:[...data.header],encoding,mapping:Object.fromEntries(F.map(k=>[k,c.mapping[k]]))}:null;
+  return {report,profile};
+ }
+ return {F,SAMPLE,decode:I.decode,inspect:I.inspect,preview,matchingProfile,previewWithProfile};
 })();
 if(typeof module==='object'&&module.exports)module.exports=ExecutionLedger;

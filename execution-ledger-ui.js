@@ -2,7 +2,7 @@
 const ExecutionLedgerUI=(()=>{
  function init(currentPlans){
  const wrap=document.querySelector('[data-execution-ledger]'),q=k=>wrap.querySelector('[data-el="'+k+'"]'),E=ExecutionLedger;
- if(!wrap)return;let input=null,generation=0,preview=null,comparison=null,timer=null,orderCache=[];
+ if(!wrap)return;let input=null,generation=0,preview=null,comparison=null,timer=null,orderCache=[],profile=null,sourceInput=null,inputEncoding=null,reading=false,canReuse=false;
  const C=ExecutionPlanCompare;
  const labels={orderId:'注文ID',executionId:'約定ID',time:'約定日時（UTC/JST）',code:'銘柄コード',product:'商品区分',action:'取引区分',side:'売買',qty:'株数',price:'約定単価（円）',fee:'明示費用（円）'};
  function row(l,v){const d=document.createElement('div'),s=document.createElement('span'),b=document.createElement('b');d.className='metric';s.textContent=l;b.textContent=v;d.append(s,b);return d;}
@@ -33,28 +33,41 @@ const ExecutionLedgerUI=(()=>{
   const detail=document.createElement('p');detail.className='note';detail.textContent='平均＝提供全fillの数量×単価合計÷数量。小数4桁四捨五入（方向は丸め前の厳密差）'+(o.roundedAverage?'・端数丸めあり':'・表示精度内')+'。費用は別、同時刻順序・全件性・実約定との対応・当初の注文数は未確認。'+(o.atRegistrationTie?' 元登録と最初の約定が同時刻で順序不明。':'')+' 実績・保有・注文へ結合しません。';p.append(detail);q('comparisonStatus').textContent='架空の登録値を並べた参照比較のみ。';note.scrollIntoView({block:'nearest'});checkComparison();
  };
  window.addEventListener('trade-risk-plan-records-changed',()=>{if(preview?.arithmeticMatches)selectPlans();});
- window.addEventListener('storage',()=>clearComparison('別タブの登録変更。再比較してください。'));
- function invalidate(){clearComparison('',true);preview=null;q('result').replaceChildren();q('status').textContent='照合条件を確認して再表示してください。';}
+ window.addEventListener('storage',()=>{leave();q('status').textContent='別タブの登録変更。列候補と一時資料を消去しました。再確認してください。';});
+ function updateFormat(){
+  const available=canReuse&&sourceInput==='file'&&E.matchingProfile(input,profile,inputEncoding);
+  q('reuseFormat').disabled=!available;
+  q('formatInfo').textContent=available?'同じ見出し・列順・選択文字コードです。前回の列候補だけ反映できます。列の意味は未確認、毎回照合してください。':profile?'前回照合済みの列候補をこの画面内だけ保持。今回の承認は別に必要です。':'列候補なし。10列を元資料から明示選択してください。';
+ }
+ function invalidate(){clearComparison('',true);preview=null;q('result').replaceChildren();q('status').textContent='照合条件を確認して再表示してください。';updateFormat();}
  function controls(){const a=['A','B','C','D'].includes(q('account').value);q('file').disabled=!a||!q('synthetic').checked;q('demo').disabled=!a;}
- function wipe(message){clearComparison('',true);generation++;input=null;preview=null;q('file').value='';q('map').replaceChildren();q('mapping').hidden=true;q('confirm').checked=false;for(const k of ['from','to','count','qty','amount','fee'])q(k).value='';q('result').replaceChildren();q('status').textContent=message;controls();}
- function install(text){
-  input=E.inspect(text);q('mapping').hidden=false;q('map').replaceChildren();
+ function wipe(message,keepProfile=false){if(!keepProfile||reading)profile=null;reading=false;canReuse=false;sourceInput=null;inputEncoding=null;clearComparison('',true);generation++;input=null;preview=null;q('file').value='';q('map').replaceChildren();q('mapping').hidden=true;q('confirm').checked=false;for(const k of ['from','to','count','qty','amount','fee'])q(k).value='';q('result').replaceChildren();q('status').textContent=message;controls();updateFormat();}
+ function install(text,kind,encoding){
+  input=E.inspect(text);sourceInput=kind;inputEncoding=encoding;canReuse=kind==='file'&&E.matchingProfile(input,profile,encoding);if(!canReuse)profile=null;q('mapping').hidden=false;q('map').replaceChildren();
   for(const k of E.F){const label=document.createElement('label'),s=document.createElement('select');label.textContent=labels[k];s.dataset.elMap=k;const opt=document.createElement('option');opt.value='';opt.textContent='列を選択';s.append(opt);input.header.forEach((h,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=(i+1)+': '+h;s.append(o);});label.append(s);q('map').append(label);}
-  q('status').textContent='架空CSV '+input.rows.length+' 件。列、定義、照合資料を確認してください。';
+  q('status').textContent='架空CSV '+input.rows.length+' 件。列、定義、照合資料を確認してください。';updateFormat();
  }
  function config(){const c={sourceKind:q('synthetic').checked?'synthetic':'',confirm:q('confirm').checked,mapping:{}};for(const k of ['account','from','to','count','qty','amount','fee'])c[k]=q(k).value;wrap.querySelectorAll('[data-el-map]').forEach(s=>c.mapping[s.dataset.elMap]=s.value===''?null:Number(s.value));return c;}
- q('account').onchange=()=>{q('synthetic').checked=false;wipe('口座を変更しました。架空資料を再選択してください。');};
- q('synthetic').onchange=()=>wipe('架空資料のみを選択してください。');
+ q('account').onchange=()=>{q('synthetic').checked=false;wipe('口座を変更しました。架空資料を再選択してください。',true);};
+ q('synthetic').onchange=()=>wipe('架空資料のみを選択してください。',q('synthetic').checked);
  q('encoding').onchange=()=>wipe('文字コードを変更しました。再選択してください。');
  q('clear').onclick=()=>wipe('入力と一時候補を消去しました。');
- q('demo').onclick=()=>{wipe('架空例');q('synthetic').checked=true;q('encoding').value='utf-8';controls();install(E.SAMPLE);E.F.forEach((k,i)=>wrap.querySelector('[data-el-map="'+k+'"]').value=String(i));Object.entries({from:'2026-12-01',to:'2026-12-01',count:'3',qty:'400',amount:'405262.5',fee:'40'}).forEach(([k,v])=>q(k).value=v);};
- q('file').onchange=async()=>{const f=q('file').files[0];wipe('読み込み中');if(!f||q('file').disabled)return;const g=generation,encoding=q('encoding').value;try{if(f.size>2000000)throw Error('200万バイト上限');const b=new Uint8Array(await f.arrayBuffer());if(g!==generation||q('file').disabled||!wrap.open||document.hidden||document.querySelector('#import').hidden)return;install(E.decode(b,encoding));}catch(e){if(g===generation)wipe('読取保留：'+e.message);}};
- q('mapping').addEventListener('input',e=>{if(e.target!==q('confirm'))q('confirm').checked=false;invalidate();});
+ q('demo').onclick=()=>{wipe('架空例');q('synthetic').checked=true;q('encoding').value='utf-8';controls();install(E.SAMPLE,'demo','utf-8');E.F.forEach((k,i)=>wrap.querySelector('[data-el-map="'+k+'"]').value=String(i));Object.entries({from:'2026-12-01',to:'2026-12-01',count:'3',qty:'400',amount:'405262.5',fee:'40'}).forEach(([k,v])=>q(k).value=v);};
+ q('file').onchange=async()=>{const f=q('file').files[0];wipe('読み込み中',true);if(!f||q('file').disabled){profile=null;updateFormat();return;}const g=generation,encoding=q('encoding').value;reading=true;try{if(f.size>2000000)throw Error('200万バイト上限');const b=new Uint8Array(await f.arrayBuffer());if(g!==generation||q('file').disabled||!wrap.open||document.hidden||document.querySelector('#import').hidden)return;reading=false;install(E.decode(b,encoding),'file',encoding);}catch(e){if(g===generation)wipe('読取保留：'+e.message);}finally{if(g===generation)reading=false;}};
+ q('reuseFormat').onclick=()=>{
+  if(!canReuse||sourceInput!=='file'||!E.matchingProfile(input,profile,inputEncoding)||q('encoding').value!==inputEncoding||!wrap.open||document.hidden||document.querySelector('#import').hidden){profile=null;canReuse=false;updateFormat();return;}
+  for(const k of E.F)wrap.querySelector('[data-el-map="'+k+'"]').value=String(profile.mapping[k]);
+  canReuse=false;q('confirm').checked=false;invalidate();q('status').textContent='前回の列候補10列のみ反映。今回の口座・期間・元資料の値と列の意味を確認して照合してください。';
+ };
+
+ q('mapping').addEventListener('input',e=>{if(e.target.matches('[data-el-map]')){profile=null;canReuse=false;}if(e.target!==q('confirm'))q('confirm').checked=false;invalidate();});
  q('preview').onclick=()=>{
   invalidate();
   try{
    if(document.hidden||!wrap.open||document.querySelector('#import').hidden)throw Error('表示中に再確認してください');
-   const r=E.preview(input,config(),Date.now()),p=q('result');preview=r;
+   const c=config(),now=Date.now(),p=q('result');let r;
+   if(sourceInput==='file'&&inputEncoding===q('encoding').value){const v=E.previewWithProfile(input,c,inputEncoding,now);r=v.report;profile=v.profile;}else{r=E.preview(input,c,now);profile=null;}
+   canReuse=false;updateFormat();preview=r;
    p.append(row('架空口座・件数',r.account+' / '+r.readCount),row('元資料との件数／数量／代金／明示費用', [r.countMatches,r.qtyMatches,r.amountMatches,r.feeMatches].map(x=>x?'一致':'保留').join(' / ')));
    if(r.arithmeticMatches){prepareComparison();p.append(row('注文ID数／約定ID数',r.orderCount+' / '+r.readCount),row('約定株数合計',r.qty+' 株'),row('数量×約定単価の合計（費用別）',r.grossYen+' 円'),row('明示費用合計（総費用未確認）',r.declaredFeeYen+' 円'));
     const d=document.createElement('details'),s=document.createElement('summary');s.textContent='全件照合候補の明細（'+r.rows.length+'件）';d.append(s);
@@ -66,11 +79,11 @@ const ExecutionLedgerUI=(()=>{
     prev.onclick=()=>{if(pageIndex>0){pageIndex--;renderPage();}};next.onclick=()=>{if((pageIndex+1)*pageSize<r.rows.length){pageIndex++;renderPage();}};renderPage();p.append(d);
    }else {for(const e of r.errors.slice(0,20))p.append(row('論理行 '+e.row,e.reason));if(r.errors.length>20)p.append(row('その他保留',String(r.errors.length-20)));}
    q('status').textContent=r.arithmeticMatches?'算術照合一致（架空の候補のみ）。全件性・真正性・費用完全性・同時刻順序は未確認。実損益・計画・建玉へ結合しません。':'全件保留：不一致または不正な資料です。台帳候補は作成しません。';
-  }catch(e){q('status').textContent='全件保留：'+e.message;}
+  }catch(e){profile=null;canReuse=false;updateFormat();q('status').textContent='全件保留：'+e.message;}
  };
  function leave(){q('synthetic').checked=false;q('account').value='';wipe('入力を消去しました。口座・架空資料を選び直してください。');}
  new MutationObserver(()=>{if(document.querySelector('#import').hidden)leave();}).observe(document.querySelector('#import'),{attributes:true,attributeFilter:['hidden']});
- wrap.addEventListener('toggle',()=>{if(!wrap.open)leave();});document.addEventListener('visibilitychange',()=>{if(document.hidden)leave();});window.addEventListener('pagehide',leave);window.addEventListener('pageshow',e=>{if(e.persisted)leave();});controls();
+ wrap.addEventListener('toggle',()=>{if(!wrap.open)leave();});document.addEventListener('visibilitychange',()=>{if(document.hidden)leave();});window.addEventListener('pagehide',leave);window.addEventListener('pageshow',e=>{if(e.persisted)leave();});controls();updateFormat();
  }
  return {init};
 })();
