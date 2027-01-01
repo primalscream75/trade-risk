@@ -15,3 +15,5 @@
 
 ## 検証
 Node `test-candidate-log.js`、実Chromium/WebKit `test-candidate-log-browser.cjs`、旧全回帰/PWA CI。合成候補A?1/B?1、外部宣言の架空保留1、後日訂正1、実績A/B/C/D未確認。旧版/期限/現在確認時刻/JST日跨ぎ/原版衝突/復元競合/非表示/4鍵・外部通信/episode結果前後一致を試験。evidence/rc66/の画面は合成のみ。実SBI、実iPhone、実発注/決済、見送りの実際の結果、実利益向上、Muse実相互往復は未検証。
+
+CI53165774310（verify164636338976・mobile_smoke164636339387）両成功（Chromium/WebKit/PWA既存全回帰）、独立査読限定合成試用支持・重大残存なし。追加Nodeストレス100判断履歴232,744 bytes復元、301追記拒否、固定予約IDの匿名件数出力もID/時刻を反射しない。正式実績・実口座・実iPhone運用は検証していない。
