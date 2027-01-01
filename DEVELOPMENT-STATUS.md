@@ -1,5 +1,8 @@
 # 株トレード防衛｜開発状況・再開チェックポイント
 
+## Ver.3 2027-01-01 19:47（最優先の新指示）
+- RC56検証済候補・公開main/Pagesは変えない。従来の「実SBI資料が来るまで独立追加は行わない」は改訂。実SBI受入を最優先としながら、Muse/ChatGPTとの計画取込→注文前→保有→実績→出力の縦断スライスを合成で実装する。最新の[方針](PRODUCT-DIRECTION.md)、[棚卸・SBI受入](VER3-INVENTORY.md)、[暫定連携仕様案](EXCHANGE-CONTRACT-DRAFT.md)。仕様はMuseと照合するまで暫定。コード担当は独立RC57枝、実データや本番保存/外部送信なし。未実装と実機未検証を区別。
+
 ## 現行の独立統合試用候補：RC56（CI結果確定・公開前）
 - ソース [RC56 `00c916235267c71354fea8737cd2089c475fb391`](https://github.com/primalscream75/trade-risk/commit/00c916235267c71354fea8737cd2089c475fb391)／[Actions 52961931945](https://github.com/primalscream75/trade-risk/actions/runs/52961931945): verify（job 163976620638）：success、mobile_smoke（job 163976621068）：success。静的・Nodeの既存全回帰、Chromium/WebKitの320・390幅で指定日−7,900円と全資料＋9,400円の分離、対象なしでコピー不可、週/月選択・5分期限・合成口座の保存不変と外部リクエストなしを含めて確認（実端末ではない）。RC55の口座別金額照合・PWAのオフライン更新保全も同じCIで回帰確認。
 - 現用mainの確認時SHA `74e835d33129230a714ee59e4a78895e9c2036d9`。main/Pagesに変更なし。この記録枝はRC56と同じアプリファイルで、開発状況と試験目標の文書だけを更新。現在の改善は金額/期間の取り違え防止であり、実SBI様式・実iPhone・実操作時間・実際の損失防止／収益改善はすべて未検証。正式2.0ではない。
