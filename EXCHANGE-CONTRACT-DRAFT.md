@@ -30,3 +30,6 @@ planId/revisionはfillId/settlementId/tradeEpisodeIdと別。局所口座内ID�
 ```
 100株@1000、100株@990の合成約定。先入先出と費用総100円を仮に明示し、先の100株@1050決済の費用後+4,900円。残100株は未実現、一連取引は未完了、勝率に1勝を足さない。別口座の同銘柄・同じfillIdは別。実SBI費用の意味/約定順未確認なら保留。これは説明例で実効果ではない。
 異常例：期限切れ、分析日時未来、時差欠落、データ基準が分析後、信用売のstop<entry、0/負価格/桁超過、先頭ゼロ脱落、欠損code、未知schema、同planId版で内容違い、改訂履歴欠落、別口座・別銘柄紐付、重複約定/決済、未確認費用・時刻、過剰決済、未完了を勝率に算入、B見送りを実現利益に算入。すべて拒否/未判定、同内容の再読込は冪等。具体的な版・実コードは実装とMuse双方のレビューに合わせ更新。
+
+## 既存の共通データ仕様との互換（2027-01-01 確認）
+共有知識の「AI共通データ仕様書 Ver.1」（2026-10-03更新）に従う。原本変更禁止、再取得分は別原本、派生は再生成、空欄不明≠0、名義情報を分析に持ち込まず account_id を使用。既存tickerは文字列、execution_idは約定ID、trade_idは一連取引ID、trade_journalはtrade_idで結合。暫定のaccountRef/security.code/fillId/tradeEpisodeIdをそれぞれの既存キーにローカルで明示対応し、planId/revision/settlementIdを追加、既存キーを書き換えない。分析元出力にaccount_idの本人性や口座割当を任せない。保有スナップショットのas_of_datetime/captured_at/received_at/processed_at/source_type/coverage(full,partial,unknown)/verification_status/supersedesを維持。ファイル更新日≠データ時点、撮影送信時刻≠約定時刻、部分画面から未表示を売却と判断しない。rawを上書きしない・旧時点の安全判定を更新しない。計画のvalid_until/statusと候補判定は既存の市場値管理に対応。実際のMuseの出力形式は未確認であり正式版にはしない。
