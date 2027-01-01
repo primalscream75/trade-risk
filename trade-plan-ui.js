@@ -30,7 +30,7 @@
   q('record').replaceChildren(new Option('登録計画を選択',''));
   for(const r of records){const p=r.plan;q('record').append(new Option(p.planId+' / 改訂'+p.revision+' / '+p.security.code+' '+p.security.name,TradePlanCore.identity(p)));}
   q('record').value=selected||'';q('download').disabled=!records.length;refreshApply();
-  q('count').textContent=records.length+'版をこのセッションに保持（再読込で消去。独立JSONから本人確認して復元可能）。';
+  q('count').textContent=records.length+'版をこのセッションに保持（再読込で消去）。';
   window.dispatchEvent(new Event('trade-risk-plan-records-changed'));
  }
  q('raw').addEventListener('input',()=>{clearHistory();readVersion++;clearApproval();status('入力内容が変わりました。プレビューを作成してください。');});
