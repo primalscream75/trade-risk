@@ -1,0 +1,41 @@
+{
+  "schema": "trade-risk-plan-v0.1",
+  "classification": "synthetic",
+  "planId": "demo-1798800900000",
+  "revision": 1,
+  "previousRevision": null,
+  "source": {
+    "kind": "chatgpt",
+    "modelVersion": "demo-v1"
+  },
+  "analysisAt": "2027-01-01T10:54:00.000Z",
+  "dataAsOf": "2027-01-01T10:53:00.000Z",
+  "expiresAt": "2027-01-01T11:55:00.000Z",
+  "currency": "JPY",
+  "security": {
+    "code": "0000",
+    "name": "架空銘柄"
+  },
+  "direction": "long",
+  "style": "day",
+  "theme": [
+    "検証"
+  ],
+  "method": "合成デモ",
+  "market": null,
+  "entry": {
+    "price": "1000",
+    "condition": "架空の条件が成立した場合のみ"
+  },
+  "exit": {
+    "stop": "950",
+    "targets": [
+      "1100"
+    ]
+  },
+  "rationale": "合成例。実取引・分析結果ではない。",
+  "holdingPeriod": "当日",
+  "invalidation": "架空の撤退条件",
+  "events": null,
+  "confidence": null
+}
