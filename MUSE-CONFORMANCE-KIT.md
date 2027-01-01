@@ -62,3 +62,7 @@ node tools/muse-conformance/verify.js result tools/muse-conformance/fixtures/pla
 | 任意の分析記録参照 | journalRecordId | 任意・IDまたはnull、実参照未検証 |
 
 受信wireに外部口座ID・株数・予算・注文指示を入れない。結果wireは `trade-risk-episode-demo-v0.3-interop` の専用合成出力。原計画の任意ID/自由文/元価格/分析元メタデータを返さず、固定試験ID・版と架空明細だけを返す。実計画・実結果の共通仕様としては未確定。個人金融情報、実約定、MFE/MAE、実銘柄、費用/時点の真正性・完了取引単位の実データ照合と収益改善、実iPhoneは未確認。
+
+
+## 検証確定（防衛側のみ）
+RC63 code `b418478acc0173bfb8ec39efaba1a14cbcdfd6a1`、[CI 53151296290](https://github.com/primalscream75/trade-risk/actions/runs/53151296290) verify 164590852124 / mobile_smoke 164590851818 両成功、独立査読限定C側合成試用支持。本人手動共有用 `Muse-Handoff-Conformance-Kit-RC63.zip` (91,203 bytes、SHA256 `5e27d4612403c7f059d64b24dbb53989a1d3b8d61283196ffbac158ff529c918`) を展開してNode検証済。Muse実アプリ/24項目原本未閲覧、双方同一ファイルの受信/結果返却を実施していない。実SBI、実iPhone、実収益、正式仕様確定は未達。公開main/Pages変更なし。

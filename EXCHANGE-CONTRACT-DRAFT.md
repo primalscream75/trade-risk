@@ -50,3 +50,5 @@ RC59の書式レポート schema=trade-risk-csv-header-report-v0.1 は連携取�
 
 ## RC63 実wireでの合成相互適合試験（暫定・双方未成立）
 実際の防衛受信wireは `trade-risk-plan-v0.1`（抽象概念schemaと別）。[実wireの対応表・予約計画/期待結果・手順](MUSE-CONFORMANCE-KIT.md) を追加。予約ID interop-test-001/改訂1の完全一致した固定合成例だけ、同ID/版を保持する `trade-risk-episode-demo-v0.3-interop` 結果を返す。一般合成計画は `demo-plan` 匿名参照、任意ID/自由文/元価格は反射しない。Muse側の実フィールド名/原本24項目および同一ファイル往復は未確認、正式共通仕様に固定しない。合成checkerは双方の証明ではなく入力/結果の整合のみ。
+
+- RC63 code `b418478acc0173bfb8ec39efaba1a14cbcdfd6a1` [CI 53151296290](https://github.com/primalscream75/trade-risk/actions/runs/53151296290) verify/mobile_smoke両成功、独立査読限定C側合成キット支持。共有ZIPは本人が手動で渡すための固定fixture/checkerで、SHA256 `5e27d4612403c7f059d64b24dbb53989a1d3b8d61283196ffbac158ff529c918`。Muse実仕様原本未確認・双方の実アプリ同一ファイル往復未達。正式共通仕様、実運用合格、外部自動送信、実データの利用ではない。
