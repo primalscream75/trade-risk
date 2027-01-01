@@ -39,6 +39,23 @@ const PretradePeriodCap=(()=>{
   const missing=!model?.valid||model.accountId!==accountId||rows.length===0||rows.some(s=>s.kind==='unconfigured'||s.normal===null||s.gap===null)||traditionalNormal===null||oldGap===null;
   return {rows,knownCount:known.length,configuredCount:configured.length,traditionalNormal,traditionalGap:oldGap,referenceNormal:minimum('normal',traditionalNormal),referenceGap:minimum('gap',oldGap),allBudgetGatesKnown:!missing,confirmation:allowed,neverOrder:true};
  }
- return {assess};
+ // The individual order budget concerns this order only. Reuse the
+ // existing standalone calculator result, never subtract existing reserves
+ // again or add independent caps together.
+ function orderDecision(period,individual,raw,qty){
+  const configured=raw!==null&&raw!==undefined&&String(raw).trim()!=='';
+  const valid=configured&&/^\d+(?:\.\d+)?$/.test(String(raw))&&individual?.status==='standalone'&&integer(individual.standaloneCap);
+  const individualKind=!configured?'unconfigured':valid?'registered-input':'invalid';
+  const individualNormal=valid?individual.standaloneCap:null,individualGap=valid&&integer(individual.standaloneGapCap)?individual.standaloneGapCap:null;
+  const min=(...values)=>{const v=values.filter(x=>integer(x));return v.length?Math.min(...v):null;};
+  const normal=min(period?.referenceNormal,individualNormal),gap=min(period?.referenceGap,individualGap);
+  const allKnown=period?.allBudgetGatesKnown===true&&valid&&individualGap!==null&&normal!==null&&gap!==null;
+  const requested=Number(qty),canReduce=q=>allKnown&&integer(requested,1)&&integer(q,1)&&q<requested;
+  return {individualKind,individualNormal,individualGap,budget:valid?individual.lossBudget:null,
+   individualNormalExceeded:valid?individual.standaloneExceeds:null,individualGapExceeded:valid?individual.standaloneGapExceeds:null,
+   referenceNormal:normal,referenceGap:gap,allKnown,applyNormal:canReduce(normal)?normal:null,applyGap:canReduce(gap)?gap:null,
+   zero:normal===0||gap===0,neverOrder:true};
+ }
+ return {assess,orderDecision};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=PretradePeriodCap;

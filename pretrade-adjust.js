@@ -20,11 +20,19 @@ const PretradeAdjust=(()=>{
    limiting:r.themeUpperQty<r.accountUpperQty?'theme':r.accountUpperQty<r.themeUpperQty?'account':'both',
    disclaimer:'損失予算だけの理論値です。信用余力、担保、追証、流動性、価格ギャップ、SBI規制を考慮していません。'};
  }
+ function constraintCaps(r,gap){
+  const b=budgets(r),per=r?.exactRisk?.normalPer;
+  if(!r?.complete||!b||b.some(x=>!x)||!gap?.exact||!per)return [];
+  return b.map((x,i)=>{
+   const limit={numerator:BigInt(x.n),denominator:BigInt(x.d)},prior=BigInt(x.known);
+   return {label:i===0?'口座':x.name,normal:money.capRational(limit,prior,BigInt(per),1n,r.lotSize),gap:money.capRational(limit,prior,BigInt(gap.exact.n),BigInt(gap.exact.d),r.lotSize)};
+  });
+ }
  function gapCap(r,requestedQty,gap){
   const qty=Number(requestedQty),lot=r?.lotSize;
   if(!r?.complete||!integer(qty)||qty===0||!integer(lot)||lot===0||qty%lot!==0)return null;
   if(![r.newRisk,r.existingRisk,r.themeRisk,r.budget,r.themeBudget,gap?.loss].every(Number.isFinite)||r.newRisk<=0||gap.loss<r.newRisk||r.existingRisk<0||r.themeRisk<0||r.budget<=0||r.themeBudget<=0)return null;
-  if(r.exactRisk){const b=budgets(r);if(!b||b.some(x=>!x)||!gap?.exact)return null;const caps=b.map(x=>money.capRational({numerator:BigInt(x.n),denominator:BigInt(x.d)},BigInt(x.known),BigInt(gap.exact.n),BigInt(gap.exact.d),lot));return caps.every(x=>x!==null)?Math.min(...caps):null;}
+  if(r.exactRisk){const caps=constraintCaps(r,gap).map(x=>x.gap);return caps.length&&caps.every(x=>x!==null)?Math.min(...caps):null;}
   const per=gap.loss/qty, remaining=Math.max(0,Math.min(r.budget-r.existingRisk,r.themeBudget-r.themeRisk));
   let cap=Math.floor(remaining/per/lot)*lot;
   if(!integer(cap))return null;
@@ -47,6 +55,7 @@ const PretradeAdjust=(()=>{
    return {qty:q,loss,account,theme,gapLoss,gapOver,over:exactOver===null?(r.exactRisk?null:account>100||theme>100):exactOver,current:q===qty};
   });
  }
- return {reduce,scenarios,gapCap,exactGapOver};
+ return {reduce,scenarios,gapCap,exactGapOver,constraintCaps};
 })();
 if(typeof module!=='undefined')module.exports=PretradeAdjust;
+

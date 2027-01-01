@@ -58,3 +58,7 @@ code `97c3193fbb7816002c5bf7d42d7d16c7c239bd7b` / [CI 53145274430](https://githu
 [MUSE-CONFORMANCE-KIT](MUSE-CONFORMANCE-KIT.md)。実wire v0.1・固定ID/版・合成タイプを揃え、固定計画と期待結果・異常例・機械checkerを整備。固定合成専用v0.3-interop結果は同一予約IDを返し、一般plan任意IDは従来匿名化。固定clock/実動的合成例分離、本人確認UIから出力した結果byteと期待値一致（Chromium320/390/400）、4鍵不変、通信0。Muse側報告の24項目原本と双方同一ファイル往復は未確認、checker bilateralVerified=false。実データ・実口座・実iPhone・収益効果未検証、正式運用や共通仕様固定ではない。
 
 - code `b418478acc0173bfb8ec39efaba1a14cbcdfd6a1` [CI 53151296290](https://github.com/primalscream75/trade-risk/actions/runs/53151296290) verify 164590852124 / mobile_smoke 164590851818 両成功。独立レビュー支持、防衛側限定。共有用ZIP 91,203 bytes、SHA256 `5e27d4612403c7f059d64b24dbb53989a1d3b8d61283196ffbac158ff529c918`。本人の手動共有を想定し、Muse側原本仕様は未閲覧・実双方の同一ファイル往復は未達。固定時点と現在時刻の動的例の区別、実時刻期限切れ拒否、実SBI/iPhone/実収益未検証、公開main/Pages維持。
+
+
+## RC64追記（未公開・CI確認待ち）
+- §6 個別許容額・期間・口座/テーマの独立制約を同じ登録値上で比較、確認済ゲートを通過した参考株数のみ本人再試算。未知・未設定・ゼロ・口座変更・日跨ぎを制御。見送りは新規追加の仮定損失差額、既存縮小は既存機能への入口。実SBI/iPhone・運用時間・収益改善未検証。旧RC63の相互試験kit（双方同一ファイル往復は未成立）を保持。
