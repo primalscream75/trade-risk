@@ -1,5 +1,10 @@
 # 株トレード防衛｜開発状況・再開チェックポイント
 
+## RC61 ローカルPC用合成試用パッケージ（公開版変更なし）
+- 固定元commit `41b52dba9f0819dae497f3fbf009aaec856ed735` の静的PWA実行資産69個を全てGit blob SHA照合。ZIP 665,355bytes、SHA256 `0fcfa045423f24d58345775f87561cdd5146ce964574a8b5ddd1ccda2eb29f53`。69 app+4 launch/docs/manifestのみ、個人情報・鍵・開発用不要物なし。[利用・再現手順](LOCAL-TRIAL.md)。
+- 既存Python3.8以上が必要。Windows上の導入状況は未確認、未導入なら起動不可で自動追加導入/管理者権限/設定変更なし。127.0.0.1:48761固定・他端末接続/LAN公開なし。公開Pagesと別origin・同一ローカルoriginの試用保存/キャッシュは残り得る。iPhone向け実機試用版ではない。
+- ZIP再展開した実Linuxサーバー＋Chromium390で全69HTTP資産/SHA一致、ポート衝突と安全終了、Host/Origin/任意ファイル拒否、合成plan/成績、PWA69キャッシュ/オフライン試算を確認。通常アプリの404・外部通信・CSP・JSエラー0。Windowsネイティブ/iPhone/実データ/収益効果は未確認。正式公開・現用Pagesに変更なし。
+
 ## RC61 今日の確認要約（未公開、CI両成功）
 - code `4e23a5c0ab7e6f0925e8606d289dd6ee2961e575` [CI 53139940535](https://github.com/primalscream75/trade-risk/actions/runs/53139940535) verify 164555171136・mobile_smoke 164555171393両成功。独立Astra6.2コード・390px実画査読：欠損をゼロ・予算内にせず、確定損失期間残額と純実現損益を区別、最古時点と不明数の意味が保全されている。重大残存指摘なし、限定試用を支持。現行『本日1/4 今週1/4』は確認済の母数を短く明確にする余地、重要リスク数値は下方に移った。10秒達成は主張しない。口座実績・SBI実形式・実iPhone・収益改善は依然未評価。
 - RC60の最終文書 `088bdf1d965bc43fb2abb71b52b4096a912d5b76` 継承、RC60 [CI 53138433860](https://github.com/primalscream75/trade-risk/actions/runs/53138433860) 両成功。独立設計レビュー支持、実データの欠損を実績0円と扱わない。
