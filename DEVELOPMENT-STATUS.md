@@ -1,7 +1,7 @@
 # 株トレード防衛｜開発状況・再開チェックポイント
 
-## RC59 CSV匿名書式の端末内採取（verify成功・mobile検証中、未公開）
-- コード `27327c61567c54b8c1ddd6d023fce45a3339290f` [CI 53137469563](https://github.com/primalscream75/trade-risk/actions/runs/53137469563) verify 成功（164547484790）、mobile_smoke（164547484489）確認中。独立Astra6.2査読で重大残存なし、匿名書式採取の限定試用を支持。 [390px合成実画](evidence/rc59/csv-format-390.png)。[SBI公式仕様差・実受入ゲート](SBI-REAL-ACCEPTANCE.md)。次の主要5画面の設計 [UI-VER3-NAVIGATION.md](UI-VER3-NAVIGATION.md)（未実装）。
+## RC59 CSV匿名書式の端末内採取（CI両成功、未公開）
+- コード `27327c61567c54b8c1ddd6d023fce45a3339290f` [CI 53137469563](https://github.com/primalscream75/trade-risk/actions/runs/53137469563) verify 成功（164547484790）、mobile_smoke（164547484489）成功。独立Astra6.2査読で重大残存なし、匿名書式採取の限定試用を支持。 [390px合成実画](evidence/rc59/csv-format-390.png)。[SBI公式仕様差・実受入ゲート](SBI-REAL-ACCEPTANCE.md)。次の主要5画面の設計 [UI-VER3-NAVIGATION.md](UI-VER3-NAVIGATION.md)（未実装）。
 - RC58 R2 `54b26d9a7f14e963e2a5591546d4fa6b0e32db9d` [CI 53130981821](https://github.com/primalscream75/trade-risk/actions/runs/53130981821) verify/mobile_smoke両成功。main/Pages無変更。
 - 既存の保有CSVと決済CSVの取込は元見出し/明細を端末内で保持、匿名の書式レビュー用出力はなかった。新しい明細取込の折り畳みUIは先頭32KiBの最初のCSVレコードのみ黒白の厳格解析。UTF8/Shift_JIS選択解釈（自動判別やSBI真正性を主張せず）、BOM・固定候補語彙の列順・列数・重複だけを返す。unknownは復元不可。原文、ファイル名/サイズ/ハッシュ、行数、値、例、口座ID/金額なし。全JSON明示確認→copy/download、再選択・文字コード変更・画面切替・非表示・競合で消去。既存CSV取込への自動適用なし、行内容妥当性・完全性未確認。
 - Node正常異常、Chromium320/390実操作（架空機密風ヘッダ・ファイル名・値の不出力、exact preview=copy/保存、改変拒否、再選択、画面切替/競合、4既存鍵実値不変、外部通信0）合格。SBI実書式、実iPhone、収益・操作秒数未確認。次は本人が固定語彙JSONを確認して必要な範囲だけ手動共有し、曖昧な列は本人が意味を確認する。匿名結果だけで実CSV対応を確定しない。
