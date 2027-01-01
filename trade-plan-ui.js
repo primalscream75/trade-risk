@@ -49,8 +49,8 @@
   try{
    if(!current||q('raw').value!==previewRaw||q('preview').value!==JSON.stringify(current.plan,null,2))throw Error('内容が変わりました。再プレビューしてください。');
    const r=TradePlanCore.register(q('raw').value,records,current.canonical,q('confirm').checked);
-   records=r.records;refreshRecords(TradePlanCore.identity(r.record.plan));clearApproval();
-   status(r.status==='duplicate'?'同じ版はすでに登録済み。重複登録していません。':'本人確認済みの候補をこのセッションに登録しました。注文条件・口座データは変更していません。');
+   records=r.records;const expiredPrevious=r.status==='new'&&window.TradeRiskOnPlanRegistered?.(r.record)===true;refreshRecords(TradePlanCore.identity(r.record.plan));clearApproval();
+   status(r.status==='duplicate'?'同じ版はすでに登録済み。重複登録していません。':expiredPrevious?'新版の候補を登録し、転記済みの旧版の一時欄だけ解除しました。新版は未転記です。保存済み予算・口座データは不変です。':'本人確認済みの候補をこのセッションに登録しました。注文条件・口座データは変更していません。');
   }catch(e){clearApproval();status(e.message);}
  });
  q('record').addEventListener('change',refreshApply);

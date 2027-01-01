@@ -153,7 +153,7 @@ const TradePlanCore=(()=>{
   if(p.classification==='synthetic'&&account)fail('合成例は口座なしの簡易試算に限定します。');
   if(typeof account!=='string')fail('端末内の口座選択を確認してください。');
   if(target!==null&&!p.exit.targets.includes(target))fail('本人が選択した利確候補を確認してください。');
-  return {identity:identity(p),expiresAt:p.expiresAt,classification:p.classification,account,securityCode:p.security.code,direction:p.direction,entry:p.entry.price,stop:p.exit.stop,theme:p.theme.join('、'),target,condition:p.entry.condition,invalidation:p.invalidation};
+  return {identity:identity(p),planId:p.planId,revision:p.revision,analysisAt:p.analysisAt,dataAsOf:p.dataAsOf,expiresAt:p.expiresAt,classification:p.classification,account,securityCode:p.security.code,direction:p.direction,entry:p.entry.price,stop:p.exit.stop,theme:p.theme.join('、'),target,condition:p.entry.condition,invalidation:p.invalidation};
  }
  function snapshot(records,now=Date.now()){
   return JSON.stringify({schema:'trade-risk-plan-session-v0.1',exportedAt:new Date(now).toISOString(),scope:'unverified-local-plan-records-only',records},null,2)+'\n';

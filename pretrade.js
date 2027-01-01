@@ -11,12 +11,18 @@
  const planStatus=document.querySelector('[data-plan-applied]');
  function setPlanStatus(text){if(planStatus){planStatus.hidden=!text;planStatus.textContent=text||'';}}
  function detachPlan(message){activePlan=null;setPlanStatus(message);}
+ function clearLinkedDraft(){
+  if(!activePlan)return;
+  const d=activePlan,f=name=>String(form.elements.namedItem(name)?.value??'');
+  if(f('account')!==d.account||f('securityCode')!==d.securityCode||f('direction')!==d.direction||f('entry')!==d.entry||f('stop')!==d.stop||f('theme')!==d.theme)return;
+  for(const name of ['securityCode','entry','stop','theme','qty','lossBudget'])form.elements.namedItem(name).value='';
+  clearTarget();clearEventReview();discardBrokerConfirmation();comparisonOpen=false;
+ }
  function checkPlanLink(){
   if(!activePlan)return;
   const d=activePlan,f=name=>String(form.elements.namedItem(name)?.value??'');
   if(Date.now()>=Date.parse(d.expiresAt)){
-   const sameIdentity=f('account')===d.account&&f('securityCode')===d.securityCode&&f('direction')===d.direction&&f('entry')===d.entry&&f('stop')===d.stop&&f('theme')===d.theme;
-   if(sameIdentity){for(const name of ['securityCode','entry','stop','theme','qty','lossBudget'])form.elements.namedItem(name).value='';clearTarget();clearEventReview();discardBrokerConfirmation();comparisonOpen=false;}
+   clearLinkedDraft();
    detachPlan('計画の有効期限が切れました。一時試算は解除されました。');return;
   }
   if(f('account')!==d.account||f('securityCode')!==d.securityCode||f('direction')!==d.direction||f('entry')!==d.entry||f('stop')!==d.stop||f('theme')!==d.theme||f('plannedTarget')!==(d.target||''))detachPlan('登録計画の条件または口座が変わりました。以降は本人の手動試算で、計画どおりの実績ではありません。');
@@ -32,9 +38,17 @@
   for(const [name,value] of Object.entries({securityCode:d.securityCode,direction:d.direction,entry:d.entry,stop:d.stop,theme:d.theme}))form.elements.namedItem(name).value=value;
   for(const id of ['pretradeThemePicker','pretradeQtyPicker'])byId(id).value='';
   if(d.target!==null){targetField.value=d.target;targetRecord={price:Number(d.target),identity:targetIdentity(Object.fromEntries(new FormData(form)))};}
-  activePlan=d;setPlanStatus((d.classification==='synthetic'?'合成例：':'外部候補・未確認：')+d.identity+'　期限 '+d.expiresAt+'。成立条件・価格の真正性・約定・決済は未確認。株数と許容損失を本人が入力してください。');
+  activePlan=d;setPlanStatus((d.classification==='synthetic'?'合成例：':'外部候補・未確認：')+d.identity+'　基準 '+d.dataAsOf+' ／ 分析 '+d.analysisAt+' ／ 期限 '+d.expiresAt+'（UTC）。期限内でも価格の鮮度・真正性・成立条件・約定・決済は未確認。株数と許容損失を本人が入力してください。');
   inputStarted=stamp();calculate();
  };
+ // A newly confirmed revision never applies itself. If an older revision
+ // is still linked, discard that one temporary draft, preserving the chosen
+ // account and all persisted settings. Otherwise leave manual drafts alone.
+ window.TradeRiskOnPlanRegistered=record=>{
+  if(!activePlan||record?.plan?.planId!==activePlan.planId||record.plan.revision<=activePlan.revision)return false;
+  clearLinkedDraft();detachPlan('同じ計画の新版が登録されたため、旧版の一時試算を解除しました。最新版は未転記です。条件と口座を再確認してください。');calculate();return true;
+ };
+
 
  let targetRecord=null;
  const targetField=form.elements.namedItem('plannedTarget');
@@ -486,3 +500,4 @@
  document.addEventListener('trade-risk-portfolio-change',refreshAccounts);
  refreshAccounts();
 })();
+
