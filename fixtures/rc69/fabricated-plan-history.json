@@ -1,0 +1,54 @@
+{
+  "schema": "trade-risk-plan-session-v0.1",
+  "exportedAt": "2026-12-01T00:00:00.100Z",
+  "scope": "unverified-local-plan-records-only",
+  "records": [
+    {
+      "plan": {
+        "schema": "trade-risk-plan-v0.1",
+        "classification": "external-unverified",
+        "planId": "rc69-fabricated-001",
+        "revision": 1,
+        "previousRevision": null,
+        "source": {
+          "kind": "chatgpt",
+          "modelVersion": "demo-v1"
+        },
+        "analysisAt": "2026-11-30T23:59:00.000Z",
+        "dataAsOf": "2026-11-30T23:58:00.000Z",
+        "expiresAt": "2026-12-01T01:00:00.000Z",
+        "currency": "JPY",
+        "security": {
+          "code": "0001",
+          "name": "架空比較用"
+        },
+        "direction": "long",
+        "style": "day",
+        "theme": [
+          "検証"
+        ],
+        "method": "合成デモ",
+        "market": null,
+        "entry": {
+          "price": "1000",
+          "condition": "架空の条件が成立した場合のみ"
+        },
+        "exit": {
+          "stop": "950",
+          "targets": [
+            "1100"
+          ]
+        },
+        "rationale": "完全な架空の比較資料。実銘柄・実取引ではありません。",
+        "holdingPeriod": "当日",
+        "invalidation": "架空の撤退条件",
+        "events": null,
+        "confidence": null
+      },
+      "registeredAt": "2026-12-01T00:00:00.000Z",
+      "executionStatus": "unverified",
+      "fills": null,
+      "settlements": null
+    }
+  ]
+}

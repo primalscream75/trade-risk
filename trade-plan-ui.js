@@ -119,4 +119,5 @@
  refreshRecords('');
  CandidateLogUI.init(panel,()=>records);
  HoldingPlanCompareUI.init(()=>records);
+ document.addEventListener('DOMContentLoaded',()=>ExecutionLedgerUI.init(()=>records),{once:true});
 })();
