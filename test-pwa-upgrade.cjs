@@ -73,6 +73,7 @@ const server=http.createServer((req,res)=>{
   assert.deepEqual(await p.evaluate(keys=>keys.map(k=>localStorage.getItem(k)),keys),storage,'settings+portfolio exact retained');
   await context.setOffline(true);await p.reload({waitUntil:'load'});
   assert.ok((await p.locator('header small').textContent()).includes(targetVersion),'candidate offline version');
+  await p.locator('[data-tab="pretrade"]').click();
   await p.locator('#pretradeForm [name="account"]').selectOption('fixture');
   await p.locator('[data-direction-pick="cash"]').click();
   await p.locator('#pretradeThemePicker').selectOption('検証');
@@ -90,3 +91,4 @@ const server=http.createServer((req,res)=>{
   console.log('PASS coherent 1.33.0 → '+targetVersion+' update, '+expectedAssets.length+' exact cached assets, failed-install preservation, all-tabs close, raw storage retention, offline guard');
  }finally{console.log('SERVER REQUESTS',JSON.stringify(events.filter(e=>['index.html','pretrade-core.js','sw.js'].includes(e.f))));if(browser)await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
+

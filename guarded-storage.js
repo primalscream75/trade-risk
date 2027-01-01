@@ -11,6 +11,17 @@ const GuardedStorage=(()=>{
   const banner=el('storageConflict'),msg=el('storageConflictText'),reload=el('storageConflictReload'),main=document.querySelector('main');
   if(main){main.inert=initializing||busy||blocked.has(P)||critical;main.hidden=initializing||blocked.has(P)||critical;}
   for(const b of document.querySelectorAll('[data-tab]'))if(['portfolio','import','home','dashboard','stress'].includes(b.dataset.tab)){b.hidden=!canWrite();b.disabled=!canWrite();}
+  // Today needs a verified account view; when this browser cannot guard
+  // storage, retain the previous standalone order reference instead.
+  const active=document.querySelector('[data-tab].active');
+  if(active?.disabled){
+   const fallback=document.querySelector('[data-tab="pretrade"]');
+   if(fallback?.onclick)fallback.click();
+   else if(fallback){
+    document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b===fallback);if(b===fallback)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
+    document.querySelectorAll('section').forEach(s=>s.hidden=s.id!=='pretrade');
+   }
+  }
   if(!banner||!msg)return;
   const problem=initializing||critical||blocked.size||!canWrite();
   banner.hidden=!problem;
@@ -97,3 +108,4 @@ const GuardedStorage=(()=>{
  show();
  return {P,S,read,readConsistent,recoveryRaw,accountDataAllowed,blockPortfolio,write,writePrepared,isBlocked,setBusy,isBusy:()=>busy||initializing};
 })();
+

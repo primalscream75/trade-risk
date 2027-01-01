@@ -38,7 +38,8 @@ check(src.indexOf('pretrade-view-core.js')<src.indexOf('pretrade.js'),'verdict m
 check(src.indexOf('sbi-compare.js')<src.indexOf('pretrade.js'),'SBI comparison available before UI');
 check(html.includes('id="pretradeThemes"'),'pretrade theme suggestions wired');
 check(html.includes('class="pretrade-advanced"'),'advanced fields collapsed');
-check(html.includes('data-tab="pretrade" class="active"'),'pretrade stays first');
+check(html.includes('data-tab="dashboard" class="active" aria-current="page"'),'Today dashboard starts active');
+check(html.match(/<nav[^>]*>[\s\S]*?<\/nav>/)?.[0].match(/data-tab=/g)?.length===5,'five major navigation entries');
 check(html.includes('id="extraTools"'),'secondary navigation is collapsible');
 check(src.indexOf('pretrade-adjust.js')<src.indexOf('pretrade.js'),'share adjustment model loaded before order view');
 check(html.includes('class="risk-adjust"')||html.includes('risk-adjust{'),'risk reduction mobile styling exists');
@@ -49,3 +50,4 @@ check(creditEditSource.includes("invalidateReconciliation(a.id);a.margin=num(raw
 check(creditEditSource.indexOf('Portfolio.money.storableMoney(raw.effective')>=0&&creditEditSource.indexOf('Portfolio.money.storableMoney(raw.effective')<creditEditSource.indexOf('invalidateReconciliation(a.id);a.margin=num(raw'),'margin raw precision validation precedes historical marker invalidation and commit');
 check(creditEditSource.includes("source:'manual-comparison'};\n  delete a.creditHistoryRequired;"),'only successful explicit comparison removes historical marker');
 console.log('PASS '+total+' release/static integrity checks');
+

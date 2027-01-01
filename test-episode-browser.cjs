@@ -63,7 +63,7 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
   const ext=JSON.parse(raw);ext.planId='external-test';ext.classification='external-unverified';ext.security={code:'0123',name:'匿名例'};
   await q('raw').fill(JSON.stringify(ext));await q('makePreview').click();await q('confirm').check();await q('register').click();await e('previewButton').click();A.match(await e('status').innerText(),/合成計画のみ/);
   A.deepEqual(await page.evaluate(k=>k.map(x=>localStorage.getItem(x)),keys),before);
-  await page.reload();await page.locator('main').waitFor({state:'visible'});await page.waitForFunction(()=>!document.querySelector('main').inert);await page.locator('[data-trade-plan] > summary').click();A.match(await q('count').innerText(),/0版/);
+  await page.reload();await page.locator('main').waitFor({state:'visible'});await page.waitForFunction(()=>!document.querySelector('main').inert);await page.locator('[data-tab="pretrade"]').click();await page.locator('[data-trade-plan] > summary').click();A.match(await q('count').innerText(),/0版/);
   A.deepEqual(await page.evaluate(k=>k.map(x=>localStorage.getItem(x)),keys),before);
   A.deepEqual(errors,[]);A.deepEqual(external,[]);A.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
   await context.close();

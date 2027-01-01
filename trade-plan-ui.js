@@ -78,7 +78,9 @@
   const a=document.createElement('a');a.href=url;a.download='trade-risk-plan-session-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
   status('独立JSONの端末内ダウンロードを要求しました。保存先と内容をご確認ください（この試作での再読込は未実装）。');
  });
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){clearApproval();refreshApply();}});
+ for(const b of document.querySelectorAll('[data-tab]'))b.addEventListener('click',()=>{readVersion++;clearApproval();refreshApply();});
+ panel.addEventListener('toggle',()=>{if(!panel.open){readVersion++;clearApproval();refreshApply();}});
+ document.addEventListener('visibilitychange',()=>{readVersion++;clearApproval();refreshApply();});
  window.addEventListener('pageshow',e=>{if(e.persisted){clearApproval();refreshApply();}});
  refreshRecords('');
 })();

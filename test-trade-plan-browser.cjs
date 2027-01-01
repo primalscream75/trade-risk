@@ -70,7 +70,7 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
   A.equal(await f('entry').inputValue(),'1010');A.equal(await f('stop').inputValue(),'1060');
   await f('account').selectOption('');A.equal(await f('entry').inputValue(),'');A.equal(await f('qty').inputValue(),'');A.equal(await f('securityCode').inputValue(),'');A.match(await page.locator('[data-plan-applied]').innerText(),/手動試算/);
   A.deepEqual(await page.evaluate(k=>k.map(x=>localStorage.getItem(x)),keys),before);
-  await page.reload();await page.locator('main').waitFor({state:'visible'});await page.waitForFunction(()=>!document.querySelector('main').inert);await page.locator('[data-trade-plan] > summary').click();A.match(await q('count').innerText(),/0版/);
+  await page.reload();await page.locator('main').waitFor({state:'visible'});await page.waitForFunction(()=>!document.querySelector('main').inert);await page.locator('[data-tab="pretrade"]').click();await page.locator('[data-trade-plan] > summary').click();A.match(await q('count').innerText(),/0版/);
   A.deepEqual(await page.evaluate(k=>k.map(x=>localStorage.getItem(x)),keys),before);
   A.deepEqual(errors,[]);A.deepEqual(external,[]);A.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
   await context.close();

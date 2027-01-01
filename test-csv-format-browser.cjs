@@ -22,7 +22,7 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('trade-risk-v01')||'{}').assets==='1200000'&&!!localStorage.getItem('trade-risk-revision:trade-risk-v01')&&!GuardedStorage.isBusy());
   await page.locator('[data-tab="pretrade"]').click();
   const before=await page.evaluate(k=>k.map(x=>localStorage.getItem(x)),keys);A.ok(before.every(x=>x!==null));
-  await page.locator('[data-tab="import"]').click();
+  if(!await page.locator('[data-tab="import"]').isVisible())await page.locator('#extraTools > summary').click();await page.locator('[data-tab="import"]').click();
   await page.locator('[data-csv-format]>summary').click();
   const q=n=>page.locator('[data-csvfmt="'+n+'"]');
   const csv=Buffer.from('銘柄コード,口座名:PRIVATE-NAME,株数,"PRIVATE,HEADER",手数料\r\n0001,PRIVATE_DATA,100,xxx,987654321');
@@ -42,11 +42,11 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
   await q('file').setInputFiles({name:'private.csv',mimeType:'text/csv',buffer:Buffer.from('96c195bf8352815b83682c8a9490940d0a','hex')});
   await page.waitForFunction(()=>!!document.querySelector('[data-csvfmt="preview"]').value);
   r=JSON.parse(await q('preview').inputValue());A.deepEqual(r.columnKinds,['security-code','shares']);A.equal(r.encodingInterpretation,'shift_jis');
-  await q('confirm').check();await page.locator('[data-tab="portfolio"]').click();await page.locator('[data-tab="import"]').click();A.equal(await q('copy').isDisabled(),true);A.equal(await q('preview').inputValue(),'');
+  await q('confirm').check();await page.locator('[data-tab="portfolio"]').click();if(!await page.locator('[data-tab="import"]').isVisible())await page.locator('#extraTools > summary').click();await page.locator('[data-tab="import"]').click();A.equal(await q('copy').isDisabled(),true);A.equal(await q('preview').inputValue(),'');
   // Asynchronous stale file read cannot render after switching away.
   await page.evaluate(()=>{window.__oldRead=Blob.prototype.arrayBuffer;Blob.prototype.arrayBuffer=function(){return new Promise(resolve=>setTimeout(()=>resolve(window.__oldRead.call(this)),500));};});
   await q('file').setInputFiles({name:'private-race.csv',mimeType:'text/csv',buffer:Buffer.from('96c195bf8352815b83682c8a9490940d0a','hex')});
-  await page.locator('[data-tab="portfolio"]').click();await page.locator('[data-tab="import"]').click();
+  await page.locator('[data-tab="portfolio"]').click();if(!await page.locator('[data-tab="import"]').isVisible())await page.locator('#extraTools > summary').click();await page.locator('[data-tab="import"]').click();
   await page.waitForTimeout(650);A.equal(await q('preview').inputValue(),'');A.equal(await q('download').isDisabled(),true);
   await page.evaluate(()=>{Blob.prototype.arrayBuffer=window.__oldRead;delete window.__oldRead;});
   // Invalid header and encoding mismatch never disclose error source content.

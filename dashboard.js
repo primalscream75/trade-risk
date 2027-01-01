@@ -56,11 +56,13 @@
    return;
   }
   box.append(el('h3',model.issues.length?'まず確認：'+model.issues.length+'項目':'登録値による参考（実口座未確認）'));
+  // Today starts here: place the highest ranked existing issue above figures.
+  const firstIssue=model.issues[0];if(firstIssue)box.append(el('p',firstIssue.account+'：'+firstIssue.label,firstIssue.rank<=1?'warn':'note'));
   metric(box,'全口座（登録） / 建玉',r.byAccount.length+'口座 / '+r.positionCount+'件');
   metric(box,'撤退損失の参考合計',fmt(r.totalRisk)+(model.allRegisteredComplete?'（登録値）':'（未確認あり）'),!model.allRegisteredComplete);
   metric(box,r.shock+'%同時逆行の参考損失',fmt(r.totalStress)+(model.allRegisteredComplete?'（登録値）':'（未確認あり）'),true);
   metric(box,'撤退突破・接近・価格等未確認',model.proximity.rows.filter(p=>p.registeredReached).length+' / '+(model.proximity.configured?model.proximity.counts.near+'':'幅未設定')+' / '+model.proximity.counts.unknown+'件',model.proximity.counts.unknown>0||model.proximity.rows.some(p=>p.registeredReached));
-  for(const issue of model.issues.slice(0,compact?3:8))box.append(el('p',issue.account+'：'+issue.label,issue.rank<=1?'warn':'note'));
+  for(const issue of model.issues.slice(1,compact?3:8))box.append(el('p',issue.account+'：'+issue.label,issue.rank<=1?'warn':'note'));
   if(model.issues.length>(compact?3:8)){
    const more=el('details'),head=el('summary','残り '+(model.issues.length-(compact?3:8))+'項目をすべて見る');more.dataset.warningList='yes';more.open=warningsOpen;more.append(head);
    for(const issue of model.issues.slice(compact?3:8))more.append(el('p',issue.account+'：'+issue.label,issue.rank<=1?'warn':'note'));
@@ -191,3 +193,4 @@
  // Re-evaluate the opening/session context and ledger date, without changing inputs.
  let clockKey='';setInterval(()=>{if(!document.hidden){const k=PeriodLossCore.dateJST(Date.now())+'|'+PriceUpdate.marketContext().kind;const state=window.TradeRiskPortfolio?.snapshot?.();const pruned=holdingEvents.size>0&&state&&pruneHoldingEvents(state);if(k!==clockKey||pruned){clockKey=k;render();}}},60000);window.TradeRiskDashboard={render};render();
 })();
+

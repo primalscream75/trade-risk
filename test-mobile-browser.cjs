@@ -33,8 +33,11 @@ async function scenario(engine,name,url,width=390){
   const page=await context.newPage();
   page.on('pageerror',e=>errors.push(name+': '+e.message));
   await page.goto(url,{waitUntil:'load'});
+  await page.waitForSelector('#dashboardPriority h3');
+  assert.equal(await page.locator('section#dashboard').isVisible(),true,'Today dashboard is startup screen');
+  await page.locator('[data-tab="pretrade"]').click();
   await page.waitForSelector('#pretradeResult h3');
-  assert.equal(await page.locator('section#pretrade').isVisible(),true,'pretrade is startup screen');
+  assert.equal(await page.locator('section#pretrade').isVisible(),true,'pretrade is reachable in one action');
   assert.equal(await page.locator('#bulkPriceTime').inputValue(),'','persisted legacy observation time is not hydrated');
   assert.equal(await page.locator('#openingRiskOverview').isVisible(),true,'all-account priority visible immediately without replacing quick order screen');
   const entryViewport=await page.locator('#pretradeForm [name="account"]').boundingBox();
@@ -252,14 +255,18 @@ async function scenario(engine,name,url,width=390){
   await page.locator('#pretradeForm [name="entry"]').fill('5000');
   await page.locator('[data-stop-percent="5"]').click();
   assert.equal(await page.locator('#pretradeForm [name="stop"]').inputValue(),'5250','sell stop above entry');
+  if(!await page.locator('[data-tab="home"]').isVisible())await page.locator('#extraTools > summary').click();
   await page.locator('[data-tab="home"]').click();
   assert.equal(await page.locator('section#home').isVisible(),true,'navigation to home works');
   await page.locator('[data-tab="pretrade"]').click();
   assert.equal(await page.locator('section#pretrade').isVisible(),true,'navigation back works');
+  if(await page.locator('#extraTools').evaluate(x=>x.open))await page.locator('#extraTools > summary').click();
   await page.locator('#extraTools summary').click();
+  if(!await page.locator('[data-tab="position"]').isVisible())await page.locator('#extraTools > summary').click();
   await page.locator('[data-tab="position"]').click();
   assert.equal(await page.locator('section#position').isVisible(),true,'secondary navigation works');
   assert.equal(await page.locator('#extraTools').evaluate(x=>x.open),true,'secondary menu stays open');
+  if(!await page.locator('[data-tab="add"]').isVisible())await page.locator('#extraTools > summary').click();
   await page.locator('[data-tab="add"]').click();
   await page.locator('#adirection').selectOption('buy');
   for(const [id,value] of [['ap','100'],['aq','100'],['bp','90'],['bq','100'],['astop','80']])await page.locator('#'+id).fill(value);
@@ -322,6 +329,7 @@ async function scenario(engine,name,url,width=390){
    if(!StopHistoryIntegration.onPortfolioChange(original,data).valid)throw Error('synthetic history setup failed');if(!(await GuardedStorage.write({'trade-risk-portfolio-v1':JSON.stringify(data)})).valid)throw Error('synthetic fixture setup failed');
   });
   await page.reload({waitUntil:'load'});
+  await page.locator('[data-tab="pretrade"]').click();
   await page.locator('#pretradeForm [name="account"]').selectOption('husband');
   await page.locator('#pretradeThemePicker').selectOption('半導体');
   await page.locator('#pretradeForm input[name="entry"]').fill('5000');
@@ -343,6 +351,7 @@ async function scenario(engine,name,url,width=390){
    if(!StopHistoryIntegration.onPortfolioChange(original,data).valid)throw Error('synthetic history setup failed');if(!(await GuardedStorage.write({'trade-risk-portfolio-v1':JSON.stringify(data)})).valid)throw Error('synthetic fixture setup failed');
   });
   await page.reload({waitUntil:'load'});
+  await page.locator('[data-tab="pretrade"]').click();
   await page.locator('#pretradeForm [name="account"]').selectOption('husband');
   await page.locator('[data-direction-pick="cash"]').click();
   await page.locator('#pretradeThemePicker').selectOption('半導体');
@@ -395,8 +404,10 @@ async function scenario(engine,name,url,width=390){
     return saved.dashboardShock==='10'&&!Object.hasOwn(saved,'dashboardStopDistance')&&!Object.hasOwn(saved,'bulkPriceTime')&&localStorage.getItem('trade-risk-revision:trade-risk-v01')!==previous&&!GuardedStorage.isBusy();
   },revision11);
   // Keep the transient threshold populated across other tab operations and reload.
+  if(!await page.locator('[data-tab="home"]').isVisible())await page.locator('#extraTools > summary').click();
   await page.locator('[data-tab="home"]').click();
   assert.ok((await page.locator('#homeIssues').innerText()).includes('信用建玉が未登録'),'home shows missing credit issue');
+  if(!await page.locator('[data-tab="stress"]').isVisible())await page.locator('#extraTools > summary').click();
   await page.locator('[data-tab="stress"]').click();
   await page.locator('#stressAccount').selectOption('husband');
   await page.waitForFunction(()=>!GuardedStorage.isBusy());
@@ -412,6 +423,7 @@ async function scenario(engine,name,url,width=390){
   });
   await page.reload({waitUntil:'load'});
   assert.equal(await page.locator('#dashboardStopDistance').inputValue(),'','transient threshold not hydrated after first reload');
+  await page.locator('[data-tab="pretrade"]').click();
   await page.locator('#pretradeForm [name="account"]').selectOption('husband');
   await page.locator('[data-direction-pick="cash"]').click();
   await page.locator('#pretradeThemePicker').selectOption('半導体');
@@ -465,6 +477,7 @@ async function scenario(engine,name,url,width=390){
   await page.locator('[data-stop-percent="3"]').click();
   assert.equal(await page.locator('#pretradeResult h3').textContent(),'情報不足で未判定');
   if(!await page.locator('#extraTools').evaluate(x=>x.open))await page.locator('#extraTools > summary').click();
+  if(!await page.locator('[data-tab="stress"]').isVisible())await page.locator('#extraTools > summary').click();
   await page.locator('[data-tab="stress"]').click();
   await page.locator('#stressAccount').selectOption('husband');
   for(const [name,val] of Object.entries({effective:50000,principal:0,collateral:0,threshold:20}))await page.locator('#marginForm [name="'+name+'"]').fill(String(val));
@@ -498,6 +511,7 @@ async function scenario(engine,name,url,width=390){
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('trade-risk-portfolio-v1')).positions.find(p=>p.account==='husband').quoteSource==='manual-confirmation'&&!GuardedStorage.isBusy());
   assert.equal(await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('trade-risk-portfolio-v1'));return Portfolio.creditReconciliation(s.accounts.find(a=>a.id==='husband'),s.positions).valid;}),false,'fresh price alone after old restore cannot clear credit requirement');
   if(!await page.locator('#extraTools').evaluate(x=>x.open))await page.locator('#extraTools > summary').click();
+  if(!await page.locator('[data-tab="stress"]').isVisible())await page.locator('#extraTools > summary').click();
   await page.locator('[data-tab="stress"]').click();
   await page.locator('#stressAccount').selectOption('husband');
   for(const [name,val] of Object.entries({effective:50000,principal:0,collateral:0,threshold:20}))await page.locator('#marginForm [name="'+name+'"]').fill(String(val));
@@ -663,6 +677,7 @@ async function scenario(engine,name,url,width=390){
   // Candidate intentionally blocks the old remote OCR loader until an offline
   // audited bundle exists. Local text and manual draft routes still work.
   const outsideRequests=[];const trackRequest=r=>{if(!r.url().startsWith(url))outsideRequests.push(r.url());};page.on('request',trackRequest);
+  if(!await page.locator('[data-tab="import"]').isVisible())await page.locator('#extraTools > summary').click();
   await page.locator('[data-tab="import"]').click();
   assert.equal(await page.locator('#importFiles').isDisabled(),true);
   assert.equal(await page.locator('#importScan').isDisabled(),true);
@@ -867,6 +882,7 @@ async function scenario(engine,name,url,width=390){
    await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
    await context.setOffline(true);
    await page.reload({waitUntil:'load'});
+   await page.locator('[data-tab="pretrade"]').click();
    await page.locator('#pretradeForm input[name="entry"]').fill('5000');
    await page.locator('#pretradeQtyPicker').selectOption('100');
    await page.locator('[data-stop-percent="7"]').click();
@@ -892,6 +908,7 @@ async function coverageScenario(engine,name,url){
   page.on('pageerror',e=>errors.push(name+' coverage: '+e.message));
   await page.clock.install({time:base});
   await page.goto(url,{waitUntil:'load'});
+  await page.locator('[data-tab="pretrade"]').click();
   await page.waitForSelector('#openingRiskOverview h3');
   assert.match(await page.locator('#openingRiskOverview').innerText(),/4口座 \/ 3件/);
   assert.match(await page.locator('#openingRiskOverview').innerText(),/撤退突破相当/);
@@ -1045,3 +1062,4 @@ async function coverageScenario(engine,name,url){
  }finally{await browser.close();}
 }
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port+'/';try{await coverageScenario(chromium,'chromium',url);await coverageScenario(webkit,'webkit',url);await scenario(chromium,'chromium-390',url,390);await scenario(webkit,'webkit-390',url,390);await scenario(chromium,'chromium-320',url,320);await scenario(webkit,'webkit-320',url,320);assert.deepEqual(errors,[],'no unhandled JS page errors');console.log('PASS mobile smoke verification');}finally{server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+

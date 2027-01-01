@@ -1,5 +1,11 @@
 # 株トレード防衛｜開発状況・再開チェックポイント
 
+## RC60 5画面の導線再設計（未公開・CI確認待ち）
+- RC59 [CI 53137469563](https://github.com/primalscream75/trade-risk/actions/runs/53137469563) verify 164547484790・mobile_smoke 164547484489とも成功。独立レビュー重大指摘なし、合成・匿名仕様採取の限定試用。RC60はdoc親 `dfa9b91ba1431404b9bf674f18ed8ae00fee64eb` のコードを継承。
+- 起動『今日』=全口座dashboard、5主入口と関連操作5グループ（残8section）。最高順位の既存警告を数値の前に移す。保全非対応ブラウザの注文前単体参考fallback、従来の保存/ロック/不整合非表示維持。計画受付の未確定承認も画面切替/折畳み/非表示で失効。全計算・警告・13section・個々のdata-tab clickを維持。
+- 合成Chromium 320/390/400で全13sectionへ実操作、active/aria-current一つ、主5入口の44px以上、キーボード、横溢れなし、全4保存鍵実値不変、通信0、保全非対応fallback。固定時刻・同4口座/3建玉（撤退到達・古い値・撤退欠落・0件口座）のRC59/60 dashboard直下全テキスト集合一致（警告と数値の変化なし、順序のみ）。旧起動compactでも警告0操作、詳細は1操作（ショートカット）/2操作（既存メニュー）→0。成績・連携は2→1、注文前は0→1。実iPhoneの10秒/60秒、実データ・収益性・人の理解度は未確認。
+- 比較証跡（架空fixture）：[旧起動](evidence/rc60/rc59-start-390.png)、[旧詳細](evidence/rc60/rc59-dashboard-390.png)、[新起動](evidence/rc60/rc60-start-390.png)、[新注文前](evidence/rc60/rc60-order-390.png)。実Chromium既存mobile smoke coverage/320/390、RC57 plan、RC58 episode、RC59 CSV、期間損失/2タブ疎通成功。旧起動の前提のみ新設仕様と明示クリックへ変更し旧安全性assertionsは維持。CIのChromium/WebKit全回帰とPWA更新結果は未確定。次は実端末確認、実SBIの匿名書式・受入の検証とユーザー入力負担の測定。
+
 ## RC59 CSV匿名書式の端末内採取（verify成功・mobile検証中、未公開）
 - コード `27327c61567c54b8c1ddd6d023fce45a3339290f` [CI 53137469563](https://github.com/primalscream75/trade-risk/actions/runs/53137469563) verify 成功（164547484790）、mobile_smoke（164547484489）確認中。独立Astra6.2査読で重大残存なし、匿名書式採取の限定試用を支持。 [390px合成実画](evidence/rc59/csv-format-390.png)。[SBI公式仕様差・実受入ゲート](SBI-REAL-ACCEPTANCE.md)。次の主要5画面の設計 [UI-VER3-NAVIGATION.md](UI-VER3-NAVIGATION.md)（未実装）。
 - RC58 R2 `54b26d9a7f14e963e2a5591546d4fa6b0e32db9d` [CI 53130981821](https://github.com/primalscream75/trade-risk/actions/runs/53130981821) verify/mobile_smoke両成功。main/Pages無変更。
