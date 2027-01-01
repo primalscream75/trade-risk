@@ -7,6 +7,35 @@
  let inputStarted=null;
  let lastMeasured=null;
  let comparisonOpen=false,expiryTimer;
+ let activePlan=null;
+ const planStatus=document.querySelector('[data-plan-applied]');
+ function setPlanStatus(text){if(planStatus){planStatus.hidden=!text;planStatus.textContent=text||'';}}
+ function detachPlan(message){activePlan=null;setPlanStatus(message);}
+ function checkPlanLink(){
+  if(!activePlan)return;
+  const d=activePlan,f=name=>String(form.elements.namedItem(name)?.value??'');
+  if(Date.now()>=Date.parse(d.expiresAt)){
+   const sameIdentity=f('account')===d.account&&f('securityCode')===d.securityCode&&f('direction')===d.direction&&f('entry')===d.entry&&f('stop')===d.stop&&f('theme')===d.theme;
+   if(sameIdentity){for(const name of ['securityCode','entry','stop','theme','qty','lossBudget'])form.elements.namedItem(name).value='';clearTarget();clearEventReview();discardBrokerConfirmation();comparisonOpen=false;}
+   detachPlan('計画の有効期限が切れました。一時試算は解除されました。');return;
+  }
+  if(f('account')!==d.account||f('securityCode')!==d.securityCode||f('direction')!==d.direction||f('entry')!==d.entry||f('stop')!==d.stop||f('theme')!==d.theme||f('plannedTarget')!==(d.target||''))detachPlan('登録計画の条件または口座が変わりました。以降は本人の手動試算で、計画どおりの実績ではありません。');
+ }
+ // Only called after an explicit session-plan approval; never persists any
+ // field or changes a saved account, risk budget, broker confirmation or order.
+ window.TradeRiskApplyPlan=(record,expectedAccount,target)=>{
+  const account=form.elements.namedItem('account').value;
+  if(account!==expectedAccount)throw Error('口座選択が変わりました。再確認してください。');
+  const d=TradePlanCore.toPretrade(record,account,target,Date.now());
+  clearTarget();clearEventReview();discardBrokerConfirmation();comparisonOpen=false;
+  for(const name of ['qty','lossBudget'])form.elements.namedItem(name).value='';
+  for(const [name,value] of Object.entries({securityCode:d.securityCode,direction:d.direction,entry:d.entry,stop:d.stop,theme:d.theme}))form.elements.namedItem(name).value=value;
+  for(const id of ['pretradeThemePicker','pretradeQtyPicker'])byId(id).value='';
+  if(d.target!==null){targetField.value=d.target;targetRecord={price:Number(d.target),identity:targetIdentity(Object.fromEntries(new FormData(form)))};}
+  activePlan=d;setPlanStatus((d.classification==='synthetic'?'合成例：':'外部候補・未確認：')+d.identity+'　期限 '+d.expiresAt+'。成立条件・価格の真正性・約定・決済は未確認。株数と許容損失を本人が入力してください。');
+  inputStarted=stamp();calculate();
+ };
+
  let targetRecord=null;
  const targetField=form.elements.namedItem('plannedTarget');
  function targetIdentity(data){return JSON.stringify([PretradeView.eventIdentity(data.account,data.securityCode),data.direction,String(data.entry||''),PeriodLossCore.dateJST(Date.now())]);}
@@ -92,6 +121,7 @@
   if(basis)basis.value='unknown';
  }
  function newOrder(){
+  detachPlan('');
   clearEventReview();clearTarget();comparisonOpen=false;
   form.elements.namedItem('lossBudget').value='';
   for(const field of PretradeQuick.FOR_NEW_TRADE){
@@ -121,11 +151,12 @@
   calculate();
  }
  function calculate(targetEditing=false){
+  checkPlanLink();
   const state=window.TradeRiskPortfolio?.snapshot?.();if(!state)return;
   out.replaceChildren();
   const data=Object.fromEntries(new FormData(form));
-  clearTimeout(expiryTimer);const selectedPositions=state.positions.filter(p=>p.account===data.account),now=Date.now(),deadlines=[Portfolio.evidenceExpiry(state.accounts.filter(a=>a.id===data.account),selectedPositions,now),PriceUpdate.nextMarketDeadline(selectedPositions,now)].filter(t=>t!==null);
-  if(deadlines.length)expiryTimer=setTimeout(calculate,Math.max(1,Math.min(...deadlines)-Date.now()+1));
+  clearTimeout(expiryTimer);const selectedPositions=state.positions.filter(p=>p.account===data.account),now=Date.now(),deadlines=[Portfolio.evidenceExpiry(state.accounts.filter(a=>a.id===data.account),selectedPositions,now),PriceUpdate.nextMarketDeadline(selectedPositions,now),activePlan?Date.parse(activePlan.expiresAt):null].filter(t=>t!==null);
+  if(deadlines.length)expiryTimer=setTimeout(calculate,Math.min(2147483647,Math.max(1,Math.min(...deadlines)-Date.now()+1)));
   renderEventReview(data);
   byId('standaloneBudgetPanel').hidden=!!data.account;
   form.querySelector('.pretrade-verify').hidden=!data.account;
