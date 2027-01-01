@@ -1,7 +1,7 @@
 # 株トレード防衛｜開発状況・再開チェックポイント
 
-## RC57 R2 Ver.3 初期連携統合候補（CI最終確認中）
-- RC57 R2 code `23c6389728f3c61c0d8e7a4ad0ce1cbdde5128c2`、[CI 53128732084](https://github.com/primalscream75/trade-risk/actions/runs/53128732084) verify success、mobile_smoke進行中（結果未確定）。RC56 main/Pages保護。分析元暫定JSONの受信→厳格preview→明示登録→明示注文前転記（数量/口座は端末側で選択）、既存計算を流用、セッション記録を独立JSONとして書出し。JSONに口座/数量/予算/未知キー・重複キー拒否。外部未確認は真正性、価格鮮度、成立、実績未確認。実注文、自動送信、実保存4鍵変更なし。
+## RC57 R2 Ver.3 初期連携統合候補（CI結果確定・公開前）
+- RC57 R2 code `23c6389728f3c61c0d8e7a4ad0ce1cbdde5128c2`、[CI 53128732084](https://github.com/primalscream75/trade-risk/actions/runs/53128732084) verify（164520167987）・mobile_smoke（164520168260）とも success。RC56 main/Pages保護。分析元暫定JSONの受信→厳格preview→明示登録→明示注文前転記（数量/口座は端末側で選択）、既存計算を流用、セッション記録を独立JSONとして書出し。JSONに口座/数量/予算/未知キー・重複キー拒否。外部未確認は真正性、価格鮮度、成立、実績未確認。実注文、自動送信、実保存4鍵変更なし。
 - 独立Astra6.2設計・品質査読で rev1転記後rev2登録の旧値残留、価格の基準日時表示不足を検出→R2で同計画改訂時の一時欄解除、旧版再適用不可、新版は本人操作でのみ転記、データ基準/分析時点/期限・未検証を明示。実ブラウザChromium320/390で改訂/口座変更/期限失効/合成口座拒否、架空信用売の5,000円注文単体参考、登録済架空口座0件を保有なしと断定しない、4鍵不変、外部通信なしの実操作を確認。実iPhone未確認。既存一般保存の一時注文欄除外修正、現設定は保持。
 - 実画（全て架空データ、実取引ではない）：[入口](evidence/rc57/plan-collapsed-390.png)、[暫定計画](evidence/rc57/plan-preview-390.png)、[参考計算](evidence/rc57/plan-pretrade-390.png)。UIは縦に長く、10秒/60秒実用目標・5画面再構成未達。
 - [RC58 R2独立合成proof](https://github.com/primalscream75/trade-risk/blob/development/rc58-episode-link-proof/RC58-EPISODE-PROOF.md) commit ddf11539445def872a0d249bccecaba8977b67a5。実際RC57 demo registerとRC56照合済合成決済を明示リンク。部分決済+4,900（残100）を完了勝率に含めず、別口座同ID、完了−4,100、総リンク+800。追加決済−2,100後合計−1,300、1勝1敗。Astra6.2独立査読→旧版実行のsuperseded-mark・遵守未判定、short/JST日境界、同時刻順/過剰/二重決済・費用未照合等を拒否。Node合成合格、UI/PWA・実データ未統合。実SBI数量/時刻/ID/費用など確認が必要、実績含め自動結合なし。
@@ -698,3 +698,5 @@ RC39凍結保全。独立QA bulk ledger 833d44ae35d2ff9fe420ecaf333a2074df2bf043
 ## RC40候補凍結（正式公開なし）
 app/test f87c36bd832a9b68b2b76a8dd46f06acd4b442fb、独立review合格。390×844同一200/500合成実Chrome・旧全mobile320/390合格。severityを下げずA/A→A/Bの代表2警告、200件54警告中最優先38件4口座/残36、500件114警告中98件4口座/残96。全警告の元順序・各件文言/口座を保持、初期2警告と注文口座/銘柄が画面内、4鍵/他口座保持。既存合成の元値・注意文等変更なし。比較証拠・合成PNG: qa/rc40-bulk-mobile 197ba5bb9c0cadad365d1b08f7a50f7442330487（候補本体や公開資産へ追加しない）。root画像確認も合格。500の実UI初期DOM10754、起動271.8ms/詳細202.7ms（単発クラウド測定、速度改善断定不可、人間/iPhone未評価）。
 [専用CI52100587025](https://github.com/primalscream75/trade-risk/actions/runs/52100587025)、trigger18aa0b936d49ef81aa7d55b7609423a7a333f883、verify161100354479/mobile161100354305両success。一回のみ起動。直接ログ: Chromium/WebKit openingと実320/390全4、PWA旧公開版→RC40 48資産exact/失敗install保全/全tabs close/raw維持/offline、真2tabs/期間/縮小/履歴両engine全合格、artifact17972741501。全既存テスト弱化なし、main74e835d33129230a714ee59e4a78895e9c2036d9・Pages未変更。実iPhone/SBI・資料入力許諾/全件照合・60/20/60秒・実用の誤読/商用公開は未確認。安全/実用の残Sは実CSV形式・本人入力負担/実機受入の根拠が必要。大量警告（500件114件）全展開は長く、初見人の60秒検証と優先表示の理解を受入で評価する。現段階で重大新規欠陥なし、根拠なく機能やテストを増やさずRC40を保全。正式採用/デプロイなし。
+
+2027-01-01 20:15 JST：RC57 R2コード23c6389728f3c61c0d8e7a4ad0ce1cbdde5128c2のCI53128732084 verify/mobile_smoke両成功。統合枝は当該コードに対し文書8・画像3のみ変更。現用main/Pages不変、正式版・実SBI/iPhone/収益改善ではない。
