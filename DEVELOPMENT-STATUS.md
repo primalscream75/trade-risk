@@ -1,5 +1,9 @@
 # 株トレード防衛｜開発状況・再開チェックポイント
 
+## RC69 統合PC限定試用ZIP（未公開、実ZIP合成検証済）
+- 正本 b61f649112f810485a326463f4b0bee490d2e15b。ZIP 776762 bytes、SHA256 3b12f3b0a1c443a00b5a8fb48fa3c0186ae604d8fab969bd51329b9bd361ec39、77 app資産+4起動/manifest+固定架空fixture1=82entries。71旧RC67正本資産・6最新Git blob確認、fixture原本Git blob be348fd82e9cba1c1b527838e6d24c8f20ff2a12/1518bytes・HTTP不可。独立フォルダ同梱、JSON編集不要。
+- CRC/全blob/SHA/HTTP、再現bytes、改変・余計資産/fixture拒否、固定48769・競合/override拒否。RC61/65/67/Pagesからorigin隔離、旧3ZIP SHA不変。実Chromium390の展開済ZIPで正確76種類precache・オフライン再読込、同梱元履歴→RC68→RC69参照比較、既存4鍵・旧3origin各4合成鍵不変、外部0、全4ポート停止。アプリコード無変更、CI53194017619両成功のまま。実SBI/Windows/iPhone/Muse双方/実収益・実大量明細性能は未評価、既存Python3.8+前提、実データ禁止。再現/証拠は [LOCAL-TRIAL-RC69.md](LOCAL-TRIAL-RC69.md)。
+
 ## RC69 元計画と架空新規約定の参照（未公開・CI両成功）
 - RC68 R2 final b5ab523親。照合済架空台帳の口座・単一新規注文ID・提供全fill→元計画版を本人選択、コード/現物信用/方向・元登録時点≤全fill<期限、後続改訂が最後のfillまでなら保留、後の改訂/期限切れは歴史参照のみ。実取引・元注文数量・遵守・MFE/MAE・損益・全件性不明。RC65再演・RC68精密照合を再利用。登録値・注文・予算・保有・実績変更なし。
 - 固定架空履歴（0001、元候補1000円、元登録9:00/期限10:00 JST）を実UI復元し、ord1 2fill/300株/代金300262.500円、加重平均1000.8750円、買の不利差+0.8750円、明示費用30円別表示。Nodeで方向買売/現物、裂けた時点・後続改訂境界、異口座・返済・不正照合・端数1000.6667円、日跨ぎ・改変保留。実Chromium320/390/400、明示確認・差要約クリック直後viewport内・費用不一致/タブ/模擬非表示失効、4鍵/外部0/JSエラー0。RC68 UI回帰。画面 evidence/rc69 と[参照仕様](EXECUTION-PLAN-REFERENCE.md)。[CI53194017619](https://github.com/primalscream75/trade-risk/actions/runs/53194017619) verify164725712155/mobile164725711581両成功（Chromium/WebKit・旧回帰）。独立コード・試験・390実画査読は限定合成試用支持、重大なし。5000注文の選択肢生成は現在全行反復、実大量明細・iPhone性能未評価で次工程に線形集計/絞込を検討。実SBI/iPhone/実収益/Muse双方往復未確認、公開main/Pages・RC67 ZIP不変。
