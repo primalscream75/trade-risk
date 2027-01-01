@@ -117,4 +117,5 @@
  document.addEventListener('visibilitychange',()=>{clearHistory();readVersion++;clearApproval();refreshApply();});
  window.addEventListener('pageshow',e=>{if(e.persisted){clearHistory();readVersion++;clearApproval();refreshApply();}});
  refreshRecords('');
+ CandidateLogUI.init(panel,()=>records);
 })();

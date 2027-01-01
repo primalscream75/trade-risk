@@ -227,6 +227,6 @@ const TradePlanCore=(()=>{
   const anchor=Date.parse(p.analysisAt)+60000;if(!Number.isFinite(anchor))return false;
   try{return JSON.stringify(p)===JSON.stringify(JSON.parse(interopDemo(anchor)));}catch{return false;}
  }
- return {SCHEMA,LIMIT,ARCHIVE_LIMIT,INTEROP_ID,preview,register,toPretrade,snapshot,previewArchive,restoreArchive,demo,interopDemo,isInteropPlan,identity,parseStrict:raw=>parseText(raw)};
+ return {SCHEMA,LIMIT,ARCHIVE_LIMIT,INTEROP_ID,preview,register,toPretrade,snapshot,previewArchive,restoreArchive,demo,interopDemo,isInteropPlan,identity,parseStrict:raw=>parseText(raw),parseStrictArchive:raw=>parseText(raw,true)};
 })();
 if(typeof module!=='undefined')module.exports=TradePlanCore;

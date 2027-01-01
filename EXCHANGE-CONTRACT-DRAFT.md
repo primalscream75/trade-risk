@@ -56,3 +56,7 @@ RC59の書式レポート schema=trade-risk-csv-header-report-v0.1 は連携取�
 
 ## RC65 端末内計画履歴アーカイブ（連携wireとは別）
 従来の `trade-risk-plan-session-v0.1`（scope `unverified-local-plan-records-only`）は計画履歴の端末内復元専用。`records`は元計画・元登録日時（申告）・executionStatus=unverified/fills=null/settlements=null のみ、1–100版。過去の原登録時点で妥当な構造・完全な改訂チェーンを再演、保存時点≤現在、各版元登録時点≤保存時点。現在の期限・最新版は注文前転記時に再評価する。元登録日時・以前の承認・分析の真偽は証明せず、署名なしの妥当な内容改変は検出不能。既存同ID版の内容+元登録日時同一のみ冪等、衝突・欠落・実績欄等は全件保留。Muse共通仕様に追加するものではなく、実分析の相互往復は未成立。
+
+
+## RC66 事前候補意思（実績分類と非同義・暫定ローカル）
+`trade-risk-candidate-log-v0.1` は本人端末内の独立履歴。決定ID、現在の確認操作時刻、元計画の完全改訂chain（既存v0.1 archive）、choice adopt-candidate/skip-candidate/hold、固定理由enum、任意匿名メモ、実績欄null/unverified、訂正priorIdイベント列。元判断不変。署名無し申告なので過去の真正性/本人承認は証明せず、復元は現確認・全件atomic/同版登録時刻照合。A/B候補意思を実A/B/C/D・取引損益へ混ぜない。`trade-risk-candidate-intent-summary-v0.1` は合成当初意思の集計件数だけ（任意ID・時刻・元価格/原文/自由文・外部未確認候補を含めず、actualA/B/C/D/realizedPnl/opportunityOutcome/winRateはnull）。本人プレビュー/確認/手動copy/保存のみ、相互計画相関やMuse実仕様を証明せず、実A/B/C/Dの結果出力は未実装。
