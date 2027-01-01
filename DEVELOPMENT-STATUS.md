@@ -1,5 +1,9 @@
 # 株トレード防衛｜開発状況・再開チェックポイント
 
+## RC70 約定大量明細の検索・表示改善（未公開・CI確認待ち）
+- RC69 app b61f649・統合PC docs0040ff親。架空5000行4999注文の同条件Chrome390模擬を交互3回。注文列挙core中央値229.7→17.1ms、照合クリック465.6→135.7ms、候補option5000→101、panel DOM10207→416、結果DOM5020→125。機械操作・負荷変動あり、実端末/human時短ではない。
+- Mapで注文group化、表示のみID/コード検索・完全一致ID優先・先頭100件、明細全件は100件ページ化、元台帳/選択注文の全提供fill不変、検索変更で選択・計画・確認解除。末尾対象2fill300株/1000.8750円/明示費用30円同値。Node5000単一group/完全ID衝突、実ブラウザ検索・ページ送り・照合不一致・4鍵/通信0/横溢れなし、既存RC68/69 Chromium320/390/400回帰。[仕様/前後生計時・実画](EXECUTION-SCALE-RC70.md)。比較クリック時間差は未改善、実人間初見/実端末/実SBI/実収益/Muse実往復未確認。CI・独立査読待ち、RC69既存PC ZIP・公開版保全。
+
 ## RC69 統合PC限定試用ZIP（未公開、実ZIP合成検証済）
 - 正本 b61f649112f810485a326463f4b0bee490d2e15b。ZIP 776762 bytes、SHA256 3b12f3b0a1c443a00b5a8fb48fa3c0186ae604d8fab969bd51329b9bd361ec39、77 app資産+4起動/manifest+固定架空fixture1=82entries。71旧RC67正本資産・6最新Git blob確認、fixture原本Git blob be348fd82e9cba1c1b527838e6d24c8f20ff2a12/1518bytes・HTTP不可。独立フォルダ同梱、JSON編集不要。
 - CRC/全blob/SHA/HTTP、再現bytes、改変・余計資産/fixture拒否、固定48769・競合/override拒否。RC61/65/67/Pagesからorigin隔離、旧3ZIP SHA不変。実Chromium390の展開済ZIPで正確76種類precache・オフライン再読込、同梱元履歴→RC68→RC69参照比較、既存4鍵・旧3origin各4合成鍵不変、外部0、全4ポート停止。アプリコード無変更、CI53194017619両成功のまま。独立配布査読完了、固定接続先・旧origin隔離・全実行資産・別架空fixture・限定試用支持、重大指摘なし。実SBI/Windows/iPhone/Muse双方/実収益・実大量明細性能は未評価、既存Python3.8+前提、実データ禁止。再現/証拠は [LOCAL-TRIAL-RC69.md](LOCAL-TRIAL-RC69.md)。

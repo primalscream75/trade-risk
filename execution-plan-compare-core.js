@@ -16,7 +16,10 @@ const ExecutionPlanCompare=(()=>{
  function order(ledger,accountId,orderId,now=Date.now()){
   if(!good(ledger)||ledger.account!==accountId||!Number.isFinite(now))return fail('一致した架空口座台帳を明示選択してください。');
   if(typeof orderId!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(orderId))return fail('単一注文IDを明示選択してください。');
-  const rows=ledger.rows.filter(r=>r.orderId===orderId);if(!rows.length)return fail('選択注文がありません。');
+  const rows=ledger.rows.filter(r=>r.orderId===orderId);return summarize(accountId,orderId,rows,now);
+ }
+ function summarize(accountId,orderId,rows,now){
+  if(!rows.length)return fail('選択注文がありません。');
   const first=rows[0], fills=new Set();let quantity=0n,amount=0n,fee=0n,minTime=Infinity,maxTime=-Infinity;
   try{
    if(!pattern.test(first.code)||first.code==='0000'||first.action!=='open'||!Object.values(types).includes(first.product)||first.side!==(first.product==='margin-short'?'sell':'buy'))throw Error('新規注文・銘柄・売買方向を確認してください。返済は比較対象外です。');
@@ -32,7 +35,22 @@ const ExecutionPlanCompare=(()=>{
  }
  function orders(ledger,now=Date.now()){
   if(!good(ledger))return [];
-  return [...new Set(ledger.rows.map(r=>r.orderId))].map(id=>order(ledger,ledger.account,id,now)).filter(o=>o.valid);
+  if(!Number.isFinite(now))return [];
+  const groups=new Map();
+  for(const r of ledger.rows){
+   if(typeof r.orderId!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(r.orderId))continue;
+   if(!groups.has(r.orderId))groups.set(r.orderId,[]);
+   groups.get(r.orderId).push(r);
+  }
+  // Search and display never change these full-group inputs.
+  return [...groups].map(([id,rows])=>summarize(ledger.account,id,rows,now)).filter(o=>o.valid);
+ }
+ function searchOrders(orders,query=''){
+  if(!Array.isArray(orders)||typeof query!=='string')return {total:0,items:[]};
+  const filter=query.trim();
+  const matches=filter?orders.filter(o=>o.orderId.includes(filter)||o.code.includes(filter.toUpperCase())):orders.slice();
+  if(filter){const exact=matches.findIndex(o=>o.orderId===filter);if(exact>0)matches.unshift(...matches.splice(exact,1));}
+  return {total:matches.length,items:matches.slice(0,100)};
  }
  function candidates(records,o){
   if(!o?.valid||!Array.isArray(records)||records.length>100)return [];
@@ -58,6 +76,6 @@ const ExecutionPlanCompare=(()=>{
   return {valid:true,out,fingerprint:JSON.stringify([ledger,chain,matches,ids,out,dayKey]),nextCheck:Math.min(...deadlines)};
  }
  function remainsCurrent(previous,ledger,records,ids,confirmed,now=Date.now()){if(!previous?.valid)return false;const next=compare(ledger,records,ids,confirmed,now);return next.valid&&next.fingerprint===previous.fingerprint;}
- return {order,orders,candidates,compare,remainsCurrent};
+ return {order,orders,searchOrders,candidates,compare,remainsCurrent};
 })();
 if(typeof module==='object'&&module.exports)module.exports=ExecutionPlanCompare;

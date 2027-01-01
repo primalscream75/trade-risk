@@ -2,13 +2,22 @@
 const ExecutionLedgerUI=(()=>{
  function init(currentPlans){
  const wrap=document.querySelector('[data-execution-ledger]'),q=k=>wrap.querySelector('[data-el="'+k+'"]'),E=ExecutionLedger;
- if(!wrap)return;let input=null,generation=0,preview=null,comparison=null,timer=null;
+ if(!wrap)return;let input=null,generation=0,preview=null,comparison=null,timer=null,orderCache=[];
  const C=ExecutionPlanCompare;
  const labels={orderId:'注文ID',executionId:'約定ID',time:'約定日時（UTC/JST）',code:'銘柄コード',product:'商品区分',action:'取引区分',side:'売買',qty:'株数',price:'約定単価（円）',fee:'明示費用（円）'};
  function row(l,v){const d=document.createElement('div'),s=document.createElement('span'),b=document.createElement('b');d.className='metric';s.textContent=l;b.textContent=v;d.append(s,b);return d;}
- function clearComparison(message='元計画版を選び、改めて架空資料を確認してください。',reset=false){clearTimeout(timer);comparison=null;q('comparisonResult').replaceChildren();q('comparisonStatus').textContent=message;q('planConfirm').checked=false;if(reset){q('comparison').hidden=true;q('order').replaceChildren(new Option('選択してください',''));q('plan').replaceChildren(new Option('選択してください',''));}}
+ function clearComparison(message='元計画版を選び、改めて架空資料を確認してください。',reset=false){clearTimeout(timer);comparison=null;q('comparisonResult').replaceChildren();q('comparisonStatus').textContent=message;q('planConfirm').checked=false;if(reset){orderCache=[];q('orderFilter').value='';q('orderInfo').textContent='';q('comparison').hidden=true;q('order').replaceChildren(new Option('選択してください',''));q('plan').replaceChildren(new Option('選択してください',''));}}
  function selectPlans(){clearComparison();const o=C.order(preview,q('account').value,q('order').value);q('plan').replaceChildren(new Option('選択してください',''));const matches=C.candidates(currentPlans(),o);for(const r of matches)q('plan').append(new Option(r.plan.planId+' / 改訂'+r.plan.revision+' / '+r.plan.security.code,TradePlanCore.identity(r.plan)));q('planInfo').textContent=o.valid?matches.length+'版の同コード・区分候補。元登録日時と全約定を比較時に確認。自動紐付けなし。':'新規注文IDを選択してください。';}
- function prepareComparison(){clearComparison('',true);if(!preview?.arithmeticMatches)return;q('comparison').hidden=false;for(const o of C.orders(preview))q('order').append(new Option(o.orderId+' / '+o.code+' / '+o.product+' / '+o.fillCount+'約定',o.orderId));selectPlans();}
+ function renderOrders(){
+  q('order').replaceChildren(new Option('選択してください',''));
+  const filter=q('orderFilter').value.trim();
+  const {total,items}=C.searchOrders(orderCache,filter);
+  for(const o of items)q('order').append(new Option(o.orderId+' / '+o.code+' / '+o.product+' / '+o.fillCount+'約定',o.orderId));
+  q('orderInfo').textContent='新規候補 '+total+'件 / 提供範囲 '+orderCache.length+'件。'+(total>100?'先頭100件のみ。注文ID・銘柄コードで絞ってください。':'全候補を表示。')+' 絞込は表示だけ。選んだ注文の資料内全約定で比較（全件性未確認）。';
+  selectPlans();
+ }
+ function prepareComparison(){clearComparison('',true);if(!preview?.arithmeticMatches)return;q('comparison').hidden=false;orderCache=C.orders(preview);renderOrders();}
+ q('orderFilter').addEventListener('input',renderOrders);
  const ids=()=>({account:q('account').value,order:q('order').value,plan:q('plan').value});
  function checkComparison(){if(!comparison)return;if(!C.remainsCurrent(comparison,preview,currentPlans(),ids(),q('planConfirm').checked,Date.now())){clearComparison('時刻・日付・元計画・台帳が変わりました。再比較してください。');return;}const delay=comparison.nextCheck-Date.now();if(delay<=0){clearComparison('期限または日付が変わりました。再比較してください。');return;}timer=setTimeout(checkComparison,Math.min(2147483647,delay+1));}
  q('order').onchange=selectPlans;q('plan').onchange=()=>clearComparison();q('planConfirm').onchange=()=>{if(comparison)clearComparison();};
@@ -49,7 +58,12 @@ const ExecutionLedgerUI=(()=>{
    p.append(row('架空口座・件数',r.account+' / '+r.readCount),row('元資料との件数／数量／代金／明示費用', [r.countMatches,r.qtyMatches,r.amountMatches,r.feeMatches].map(x=>x?'一致':'保留').join(' / ')));
    if(r.arithmeticMatches){prepareComparison();p.append(row('注文ID数／約定ID数',r.orderCount+' / '+r.readCount),row('約定株数合計',r.qty+' 株'),row('数量×約定単価の合計（費用別）',r.grossYen+' 円'),row('明示費用合計（総費用未確認）',r.declaredFeeYen+' 円'));
     const d=document.createElement('details'),s=document.createElement('summary');s.textContent='全件照合候補の明細（'+r.rows.length+'件）';d.append(s);
-    for(const rec of r.rows){const n=document.createElement('p');n.className='note';n.textContent=rec.orderId+' / '+rec.executionId+' / '+rec.code+' '+rec.product+' '+rec.action+' '+rec.side+' / '+rec.sourceTime+' / '+rec.qty+'株 × '+rec.priceYen+'円 = '+rec.grossYen+'円 / 明示費用 '+rec.declaredFeeYen+'円';d.append(n);}p.append(d);
+    let pageIndex=0;const pageSize=100,list=document.createElement('div'),note=document.createElement('p'),buttons=document.createElement('div'),prev=document.createElement('button'),next=document.createElement('button');
+    note.className='note';note.dataset.executionDetailRange='yes';buttons.className='pair';prev.type=next.type='button';prev.textContent='前の100件';next.textContent='次の100件';prev.dataset.executionPrev='yes';next.dataset.executionNext='yes';buttons.append(prev,next);d.append(note,buttons,list);
+    function renderPage(){const start=pageIndex*pageSize,end=Math.min(start+pageSize,r.rows.length);list.replaceChildren();note.textContent=(start+1)+'〜'+end+'件 / '+r.rows.length+'件（提供範囲の表示のみ）';prev.disabled=pageIndex===0;next.disabled=end===r.rows.length;buttons.hidden=r.rows.length<=pageSize;
+     for(const rec of r.rows.slice(start,end)){const n=document.createElement('p');n.className='note';n.textContent=rec.orderId+' / '+rec.executionId+' / '+rec.code+' '+rec.product+' '+rec.action+' '+rec.side+' / '+rec.sourceTime+' / '+rec.qty+'株 × '+rec.priceYen+'円 = '+rec.grossYen+'円 / 明示費用 '+rec.declaredFeeYen+'円';list.append(n);}
+    }
+    prev.onclick=()=>{if(pageIndex>0){pageIndex--;renderPage();}};next.onclick=()=>{if((pageIndex+1)*pageSize<r.rows.length){pageIndex++;renderPage();}};renderPage();p.append(d);
    }else {for(const e of r.errors.slice(0,20))p.append(row('論理行 '+e.row,e.reason));if(r.errors.length>20)p.append(row('その他保留',String(r.errors.length-20)));}
    q('status').textContent=r.arithmeticMatches?'算術照合一致（架空の候補のみ）。全件性・真正性・費用完全性・同時刻順序は未確認。実損益・計画・建玉へ結合しません。':'全件保留：不一致または不正な資料です。台帳候補は作成しません。';
   }catch(e){q('status').textContent='全件保留：'+e.message;}

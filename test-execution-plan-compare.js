@@ -16,3 +16,18 @@ const fractional=s.split('\n').slice(0,3).join('\n').replace(',100,1000.125,10',
 A.ok(C.remainsCurrent(r,ledger(),records,ids,true,now+1000));A.equal(C.remainsCurrent(r,ledger(),records,ids,true,now+86400000),false);A.equal(C.remainsCurrent(r,ledger(),records,ids,false,now),false);
 const corrupt=JSON.parse(JSON.stringify(ledger()));corrupt.rows[1].grossYen='1.000';A.equal(C.compare(corrupt,records,ids,true,now).valid,false);
 console.log('PASS execution-plan compare: exact weighted reference, timing, later revisions, direction, provided fills, zero writes');
+{
+ const h='order,fill,time,code,product,action,side,qty,price,fee';
+ const rows=Array.from({length:5000},(_,i)=>'scope-'+i+',single-'+i+',2026-12-01T09:01:00+09:00,0001,margin-long,open,buy,1,1000,0');
+ const all=ledger([h,...rows].join('\n'),{count:'5000',qty:'5000',amount:'5000000',fee:'0'});
+ const groups=C.orders(all,now);A.equal(groups.length,5000);A.deepEqual(groups[4999],C.order(all,'A','scope-4999',now));A.equal(groups[4999].quantity,'1');
+ const existing=C.orders(ledger(),now);A.deepEqual(existing[0],C.order(ledger(),'A','ord1',now));A.equal(existing[0].fillCount,2);A.equal(existing[0].quantity,'300');
+ console.log('PASS 5000 singleton groups and exact multi-fill group parity');
+}
+
+{
+ const rows=Array.from({length:101},(_,i)=>({orderId:'target-order-extra-'+i,code:'0002'}));rows.push({orderId:'target-order',code:'0001'});
+ const a=C.searchOrders(rows,'target-order');A.equal(a.total,102);A.equal(a.items.length,100);A.equal(a.items[0].orderId,'target-order');A.equal(rows[0].orderId,'target-order-extra-0');
+ A.deepEqual(C.searchOrders(rows,'0001').items,[rows[101]]);A.deepEqual(C.searchOrders(rows,'nothing'),{total:0,items:[]});
+ console.log('PASS exact ID is reachable beyond 100 partial matches, code and no-match filtering');
+}
