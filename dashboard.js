@@ -35,8 +35,42 @@
   }
   note(box,'登録済み明細のみの参考表示です。未登録・照合不足の保有や価格変動は反映しません。');
  }
- function renderOverview(model,box,compact=false){
-  const warningsOpen=box.querySelector('details[data-warning-list]')?.open===true,accountsOpen=box.querySelector('details[data-account-list]')?.open===true;box.replaceChildren();const r=model.result;
+ function renderTodaySummary(box,model,now,budgetOpen){
+  const pane=el('div','','today-summary');pane.dataset.todaySummary='yes';
+  const v=TodaySummary.project(model,now),num=x=>Number.isSafeInteger(x)?x.toLocaleString('ja-JP')+'円':'未判定';
+  const date=t=>t===null?'時点不明':new Date(t).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+  const route=(tab,detail,where,label)=>{
+   const b=el('button',label);b.type='button';b.dataset.todayAction=tab;
+   b.addEventListener('click',()=>{
+    const dest=document.querySelector('[data-tab="'+tab+'"]');if(!dest||dest.disabled||dest.hidden)return;
+    dest.click();const section=get(tab);if(!section||section.hidden)return;
+    const panel=detail?document.querySelector(detail):null;if(panel)panel.open=true;
+    const target=where?document.querySelector(where):panel;if(target&&target.getClientRects().length)target.scrollIntoView({block:'start'});
+   });return b;
+  };
+  const net=el('div','','today-net');net.append(el('span','今日の純実現損益（JST）'),el('b','未連携・未確定','warn'));pane.append(net);
+  const budget=el('details'),headline=el('summary','日週の確定損失予算残り（保有分は別）');budget.dataset.todayBudget='yes';budget.open=budgetOpen;budget.append(headline);
+  note(budget,'本日：'+PeriodLossCore.dateJST(now)+' / 今週：'+(PeriodLossCore.weekDates(now)[0]||'未確認')+'〜'+PeriodLossCore.dateJST(now)+'（JST、確認時点）');
+  const status=(x)=>x.kind==='unconfigured'?'未設定':x.kind==='unknown'?'未判定':x.kind==='exceeded'?(x.remaining===null?'既知分超過／残り未判定':num(x.remaining)+'（超過）'):num(x.remaining)+'（確認時点）';
+  const table=el('table','','today-budget-table'),header=el('tr');for(const name of ['登録口座','本日','今週'])header.append(el('th',name));const head=el('thead');head.append(header);table.append(head);
+  const body=el('tbody');for(const a of v.accounts){const tr=el('tr');tr.append(el('th',a.name),el('td',status(a.day),a.day.kind==='as-of'?'':'warn'),el('td',status(a.week),a.week.kind==='as-of'?'':'warn'));body.append(tr);}table.append(body);
+  if(v.accounts.length)budget.append(table);else note(budget,'登録口座なし。損失なしとは判定できません。');
+  note(budget,'確定損失の確認時点のみ。利益と相殺した純損益や保有中の想定損失との合算、今の残り許容額ではありません。');
+  const statusLine=el('p','本日 '+v.day.remainingKnown+'/'+v.registeredAccounts+'・今週 '+v.week.remainingKnown+'/'+v.registeredAccounts+' 登録口座の残額（確認時点）'+(v.day.exceeded||v.week.exceeded?'（既知分超過 本日'+v.day.exceeded+'・今週'+v.week.exceeded+'口座）':'')+'。未登録口座は対象外。全件性未確認。','note'+(v.day.exceeded||v.week.exceeded?' warn':''));
+  pane.append(statusLine,budget);
+  const t=el('div','','today-times');
+  const timeLine=(label,x,unit)=>{
+   const row=el('div');const name=el('span',label+' ');name.append(el('small',x.recordedCount===null?'件数未確認':x.recordedCount+'/'+x.registeredCount+unit+'の記録'+(x.registeredCount>x.recordedCount?'・不明'+(x.registeredCount-x.recordedCount):'')));row.append(name,el('b',x.oldest===null?'時点不明':date(x.oldest)));
+   t.append(row);
+  };
+  timeLine('価格観測 最古',v.price,'件');timeLine('建玉編集 最古',v.holding,'口座');timeLine('保証金入力 最古',v.margin,'口座');
+  pane.append(t);note(pane,'建玉・保証金は口座別最終記録の最古。実保有・現在価格・保証金・全件性未確認（JST）。');
+  const actions=el('div','','today-actions');
+  actions.append(route('tradeReview','[data-local-settlement]',null,'決済CSV確認'),route('pretrade',null,'#pretradeForm','日週予算・口座選択'),route('portfolio','#bulkPricePanel',null,'保有・価格確認'));
+  pane.append(actions);box.append(pane);
+ }
+ function renderOverview(model,box,compact=false,now=Date.now()){
+  const warningsOpen=box.querySelector('details[data-warning-list]')?.open===true,accountsOpen=box.querySelector('details[data-account-list]')?.open===true,budgetOpen=box.querySelector('details[data-today-budget]')?.open===true;box.replaceChildren();const r=model.result;
   box.dataset.kind=model.issues.some(i=>i.rank<=1)?'danger':model.issues.length?'unknown':'neutral';
   if(compact){
    get('openingRiskTitle').textContent='全口座の優先確認｜'+model.issues.length+'項目';
@@ -58,6 +92,7 @@
   box.append(el('h3',model.issues.length?'まず確認：'+model.issues.length+'項目':'登録値による参考（実口座未確認）'));
   // Today starts here: place the highest ranked existing issue above figures.
   const firstIssue=model.issues[0];if(firstIssue)box.append(el('p',firstIssue.account+'：'+firstIssue.label,firstIssue.rank<=1?'warn':'note'));
+  renderTodaySummary(box,model,now,budgetOpen);
   metric(box,'全口座（登録） / 建玉',r.byAccount.length+'口座 / '+r.positionCount+'件');
   metric(box,'撤退損失の参考合計',fmt(r.totalRisk)+(model.allRegisteredComplete?'（登録値）':'（未確認あり）'),!model.allRegisteredComplete);
   metric(box,r.shock+'%同時逆行の参考損失',fmt(r.totalStress)+(model.allRegisteredComplete?'（登録値）':'（未確認あり）'),true);
@@ -72,15 +107,13 @@
    metric(box,'信用建玉時価（登録値）',fmt(r.totalCredit)+(model.allRegisteredComplete?'':'（未確認あり）'));
    if(model.credit)metric(box,'信用時価が最大の登録口座',model.credit.name+' / '+fmt(model.credit.credit));
    if(model.theme)metric(box,'時価が最大の登録テーマ',model.theme.name+' / '+fmt(model.theme.gross));
-   const accounts=el('details'),summary=el('summary','口座別：撤退・信用・通常/日週予算の残り');accounts.dataset.accountList='yes';accounts.open=accountsOpen;accounts.append(summary);
+   const accounts=el('details'),summary=el('summary','口座別：撤退・信用・通常損失予算の残り');accounts.dataset.accountList='yes';accounts.open=accountsOpen;accounts.append(summary);
    for(const a of r.byAccount){
     accounts.append(el('h4',a.name));
     metric(accounts,'撤退/信用時価（登録値）',fmt(a.risk)+' / '+fmt(a.credit)+(a.riskComplete?'':'（未確認あり）'));
     metric(accounts,'通常損失予算の残り',a.budgetRemaining===null?'未判定':fmt(a.budgetRemaining),a.budgetRemaining===null);
-    const period=model.periodRows.find(p=>p.id===a.id);
-    for(const s of period?.slots||[])metric(accounts,s.label+' 確定損失の予算残り',s.remaining===null?(s.status==='unconfigured'?'未設定':'未確認'):fmt(s.remaining),s.status==='exceeded'||s.status==='unverified'||s.status==='invalid-limit');
    }
-   note(accounts,'日週は本人が確認した確定損失の範囲のみ。保有の想定損失との合算には注文前画面で別確認が必要です。');box.append(accounts);
+   note(accounts,'日週の確定損失予算は上部の別欄に表示します。');box.append(accounts);
   }
   box.append(el('p','現在価格・予算判定は未確認です。登録価格 '+model.marketEvidence.count+'件、同一予定ザラ場・5分未満 '+model.marketEvidence.recent+'件（最新・遅延なしは未確認）。','note warn'));
   note(box,model.market.label+'。'+model.market.note);
@@ -163,7 +196,7 @@
  const validStress=shockRaw.trim()!==''&&collRaw.trim()!==''&&Number.isFinite(modelSettings.shock)&&modelSettings.shock>=0&&modelSettings.shock<=99&&Number.isFinite(modelSettings.collateralShock)&&modelSettings.collateralShock>=0&&modelSettings.collateralShock<=100;
  const settings=validStress?modelSettings:{shock:10,collateralShock:10,threshold:modelSettings.threshold};
  let overview;
- try{overview=RiskDashboard.overview(state,settings,now);renderOverview(overview,overviewBoxes[0],true);renderOverview(overview,overviewBoxes[1]);renderHoldingReview(state,overview,scopeId);if(!validStress)for(const box of overviewBoxes)note(box,'入力中の逆行率/担保下落率は不正です。上は別の仮定10%/10%の参考で、入力した試算ではありません。');}
+ try{overview=RiskDashboard.overview(state,settings,now);renderOverview(overview,overviewBoxes[0],true,now);renderOverview(overview,overviewBoxes[1],false,now);renderHoldingReview(state,overview,scopeId);if(!validStress)for(const box of overviewBoxes)note(box,'入力中の逆行率/担保下落率は不正です。上は別の仮定10%/10%の参考で、入力した試算ではありません。');}
  catch(e){get('holdingReviewContents').replaceChildren(el('p','保有見直しは未確認です。','note warn'));get('openingRiskTitle').textContent='全口座の優先確認｜未判定';for(const box of overviewBoxes){box.replaceChildren();box.dataset.kind='unknown';note(box,'登録データの全口座リスクを確認できません。口座・建玉を確認してください。');}}
  if(!validStress){note(alerts,'逆行率・代用担保下落率を入力してください。未入力は0%とみなしません。');return;}
  let result;try{result=RiskDashboard.calculate(selected,allScope?state.positions:state.positions.filter(p=>selected.some(a=>a.id===p.account)),Number(shockRaw),Number(collRaw),Date.now(),state.positions);}

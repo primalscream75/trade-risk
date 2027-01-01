@@ -1,0 +1,28 @@
+'use strict';
+const A=require('node:assert/strict'),D=require('./dashboard-core'),P=require('./period-loss-core'),T=require('./today-summary-core');
+const now=Date.parse('2027-01-06T01:00:00.000Z'),stamp=new Date(now).toISOString(),old='2027-01-01T01:00:00.000Z';
+const ids=['A','B','C','D'],accounts=ids.map(id=>({id,name:'架空'+id,equity:1000000,limit:2,themeLimit:1,...(id==='A'?{marginUpdatedAt:stamp}:{})}));
+const positions=[{id:'a',account:'A',name:'架空1',code:'0001',kind:'cash',entry:1000,current:900,qty:100,stop:950,theme:'検証',updatedAt:stamp,quoteObservedAt:stamp,quoteSource:'manual-confirmation'},{id:'b',account:'B',name:'架空2',code:'0002',kind:'cash',entry:1000,current:1100,qty:100,stop:1050,theme:'検証',updatedAt:old,quoteObservedAt:old,quoteSource:'manual-confirmation'},{id:'c',account:'C',name:'架空3',kind:'cash',entry:1000,current:1000,qty:100,theme:'検証',updatedAt:'INVALID',quoteObservedAt:'INVALID'}];
+let ledger=P.empty();
+for(const id of ['A','B','D']){const r=P.setLimits(ledger,ids,id,{day:10000,week:id==='B'?10000:50000,themes:{}});A.equal(r.valid,true);ledger=r.state;}
+const put=(id,date,observedAt,loss,scope)=>{const r=P.upsert(ledger,ids,{accountId:id,dateJST:date,observedAt,loss,scope,basis:'gross-loss',themesComplete:false,themeLosses:{}},now);A.equal(r.valid,true);ledger=r.state;};
+put('A','2027-01-04','2027-01-05T01:00:00.000Z',1000,'closed');put('A','2027-01-05','2027-01-06T00:00:00.000Z',2000,'closed');put('A','2027-01-06',stamp,7000,'through');
+put('B','2027-01-06',stamp,12000,'incomplete');
+const snapshot={accounts,positions,periodLossBudget:ledger};
+const model=D.overview(snapshot,{},now),r=T.project(model,now);
+A.deepEqual(r.netRealized,{status:'not-linked-unconfirmed',yen:null});
+A.deepEqual(r.accounts[0].day,{kind:'as-of',remaining:3000});A.deepEqual(r.accounts[0].week,{kind:'as-of',remaining:40000});
+A.deepEqual(r.accounts[1].day,{kind:'exceeded',remaining:null});A.deepEqual(r.accounts[1].week,{kind:'exceeded',remaining:null});
+A.equal(r.accounts[2].day.kind,'unconfigured');A.equal(r.accounts[3].day.kind,'unknown');
+A.deepEqual(r.day,{remainingKnown:1,exceeded:1});A.deepEqual(r.week,{remainingKnown:1,exceeded:1});
+A.deepEqual(r.price,{registeredCount:3,recordedCount:2,oldest:Date.parse(old)});
+A.deepEqual(r.holding,{registeredCount:4,recordedCount:2,oldest:Date.parse(old)});
+A.deepEqual(r.margin,{registeredCount:4,recordedCount:1,oldest:now});
+A.equal(r.neverLive,true);A.equal(r.openRiskCombined,false);
+const empty=T.project(D.overview({accounts:[],positions:[]},{},now),now);A.equal(empty.netRealized.yen,null);A.equal(empty.price.oldest,null);A.equal(empty.holding.oldest,null);
+const later={...snapshot,positions:snapshot.positions.map(p=>p.id==='a'?{...p,updatedAt:new Date(now+1000).toISOString()}:p)};
+const invalidated=T.project(D.overview(later,{},now+2000),now+2000);A.equal(invalidated.accounts[0].day.kind,'unknown');A.equal(invalidated.accounts[0].week.kind,'unknown');
+const malformed={...model,periodRows:[]};A.equal(T.project(malformed,now).accounts[0].day.kind,'unknown');
+const duplicate={...model,result:{...model.result,byAccount:model.result.byAccount.concat(model.result.byAccount[0])}};A.equal(T.project(duplicate,now).accounts[0].day.kind,'unknown');
+console.log('PASS today projection from actual overview: no net P/L inference, no missing=0, confirmed/partial/exceeded/unknown, dates and coverage');
+module.exports={fixture:snapshot,now:stamp};
