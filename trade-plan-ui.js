@@ -37,12 +37,13 @@
   catch(e){if(version===readVersion)status(e.message);}
  });
  q('demo').addEventListener('click',()=>{resetInput();q('raw').value=TradePlanCore.demo();status('架空の合成例です。実取引の情報ではありません。');});
+ q('interop').addEventListener('click',()=>{resetInput();q('raw').value=TradePlanCore.interopDemo();status('相互試験用の固定架空計画です。予約ID interop-test-001・改訂1、期限は生成から1時間。同じセッションに別時点の固定例を登録した場合は再読込してから試してください。Museの実分析ではありません。');});
  q('clear').addEventListener('click',resetInput);
  q('makePreview').addEventListener('click',()=>{
   clearApproval();
   try{previewRaw=q('raw').value;current=TradePlanCore.preview(previewRaw,records);const p=current.plan;
    q('preview').value=JSON.stringify(p,null,2);
-   q('summary').textContent=(p.classification==='synthetic'?'合成例':'外部分析・真正性未確認')+'｜'+p.security.code+' '+p.security.name+'｜'+({long:'信用買い',short:'信用売り',cash:'現物買い'}[p.direction])+'｜建値候補 '+p.entry.price+'円 / 撤退候補 '+p.exit.stop+'円｜'+(current.status==='duplicate'?'同版登録済み':'未登録');
+   q('summary').textContent=(TradePlanCore.isInteropPlan(p)?'相互試験の固定架空例':p.classification==='synthetic'?'合成例':'外部分析・真正性未確認')+'｜'+p.security.code+' '+p.security.name+'｜'+({long:'信用買い',short:'信用売り',cash:'現物買い'}[p.direction])+'｜建値候補 '+p.entry.price+'円 / 撤退候補 '+p.exit.stop+'円｜'+(current.status==='duplicate'?'同版登録済み':'未登録');
    q('confirm').disabled=false;status('有効期限・分析元は申告値です。価格・成立条件・イベント・信頼性は検証していません。');
   }catch(e){clearApproval();status(e.message);}
  });

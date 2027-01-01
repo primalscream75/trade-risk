@@ -1,0 +1,41 @@
+{
+  "schema": "trade-risk-plan-v0.1",
+  "classification": "synthetic",
+  "planId": "interop-test-001",
+  "revision": 1,
+  "previousRevision": null,
+  "source": {
+    "kind": "muse-security",
+    "modelVersion": "interop-fixture-v1"
+  },
+  "analysisAt": "2027-01-03T23:59:00.000Z",
+  "dataAsOf": "2027-01-03T23:58:00.000Z",
+  "expiresAt": "2027-01-04T01:00:00.000Z",
+  "currency": "JPY",
+  "security": {
+    "code": "0000",
+    "name": "架空銘柄"
+  },
+  "direction": "long",
+  "style": "day",
+  "theme": [
+    "検証"
+  ],
+  "method": "相互試験合成例",
+  "market": null,
+  "entry": {
+    "price": "1000",
+    "condition": "架空の条件が成立した場合のみ"
+  },
+  "exit": {
+    "stop": "950",
+    "targets": [
+      "1100"
+    ]
+  },
+  "rationale": "固定架空例。Muse実分析・実取引ではない。",
+  "holdingPeriod": "当日",
+  "invalidation": "架空の撤退条件",
+  "events": null,
+  "confidence": null
+}

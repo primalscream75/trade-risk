@@ -24,7 +24,7 @@
    const key=selected(),mode=q('mode').value,now=Date.now(),data=EpisodeDemo.build(refs(),key,mode,now);
    draft={key,mode,now,data,expiresAt:refs().find(x=>TradePlanCore.identity(x.plan)===key).plan.expiresAt};
    q('preview').value=JSON.stringify(data,null,2);
-   q('linkConfirm').disabled=false;status('架空のA/B口座・約定ID・決済ID・CSV内訳を確認してください。数量はCSVに含まれず、合成約定の提示値にすぎません。');
+   q('linkConfirm').disabled=false;status((data.conformance==='reserved-fixture-v1'?'相互試験の予約ID interop-test-001・改訂1を戻す合成結果です。':'通常の匿名合成結果です。')+'架空のA/B口座・約定ID・決済ID・CSV内訳を確認してください。数量はCSVに含まれず、合成約定の提示値にすぎません。');
   }catch(e){status(e.message);}
  });
  q('linkConfirm').addEventListener('change',()=>{q('link').disabled=!draft||!q('linkConfirm').checked;});
@@ -33,7 +33,7 @@
   try{
    validate();if(!q('linkConfirm').checked)throw Error('明示確認が必要です。');
    const {result:r}=draft.data;approved=draft.data;
-   q('result').textContent=r.details.map(x=>'架空'+x.account+'口座：'+(x.completed?'完了':'未完了')+'／残'+x.remaining+'株／部分を含む費用後実現 '+yen(x.realizedNetYen)).join('\n')+'\n完了 '+r.completed+'件、未完了 '+r.open+'件／完了取引損益 '+yen(r.completedNetYen)+'／全リンク済み決済損益 '+yen(r.realizedLinkedNetYen)+'／未リンク明細 '+r.settlementRowsUnlinked+'件。完了取引の勝率 '+(r.winRate===null?'未確認':(r.winRate*100).toFixed(1)+'%（'+r.wins+'勝 / 完了'+r.completed+'件）')+'。';
+   q('result').textContent=(draft.data.conformance==='reserved-fixture-v1'?'相互試験 interop-test-001 / 改訂1（合成のみ）\n':'')+r.details.map(x=>'架空'+x.account+'口座：'+(x.completed?'完了':'未完了')+'／残'+x.remaining+'株／部分を含む費用後実現 '+yen(x.realizedNetYen)).join('\n')+'\n完了 '+r.completed+'件、未完了 '+r.open+'件／完了取引損益 '+yen(r.completedNetYen)+'／全リンク済み決済損益 '+yen(r.realizedLinkedNetYen)+'／未リンク明細 '+r.settlementRowsUnlinked+'件。完了取引の勝率 '+(r.winRate===null?'未確認':(r.winRate*100).toFixed(1)+'%（'+r.wins+'勝 / 完了'+r.completed+'件）')+'。';
    q('linkConfirm').checked=false;q('link').disabled=true;q('exportConfirm').disabled=false;status('合成結果のみ。取引成績・実際の残高・計画遵守・現在の口座は更新していません。');
   }catch(e){invalidate(e.message);}
  });

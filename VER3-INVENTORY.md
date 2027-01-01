@@ -52,3 +52,7 @@ code4e23a5c0ab7e6f0925e8606d289dd6ee2961e575、CI53139940535 verify/mobile_smoke
 
 ## RC62 注文前の期間予算比較（CI両成功・限定合成試用）
 code `97c3193fbb7816002c5bf7d42d7d16c7c239bd7b` / [CI 53145274430](https://github.com/primalscream75/trade-risk/actions/runs/53145274430) verify 164571967156・mobile_smoke 164571966927 両成功。独立査読は限定試用支持。Ver.3 §6：各期間の確定損失と既存通常撤退想定を一回だけ控除する条件付き通常/急落上限、独立制約の参考最小、未設定/確認不足/既知超過の表示を実装。決済後保有の本人確認、同一口座/日付/期間記録/保有の確認が必要。合成Node・Chromium/WebKit模擬で検証、実口座・実価格・実信用余力・実発注可否ではない。計画転記直後に既存株数欄へfocus/scroll（本人確認手順維持）、未確定期間保有承認の保存/復元対象除外を確認。四鍵の無変更、外部通信0。個別許容損失は単体試算のみで口座/日週/テーマとの総合min未実装、総合参考上限再計算ボタン未実装。実SBI受入、外部分析元との正式仕様合意、実iPhone操作時間、実収益改善は未検証。RC61のローカルPC試用ZIPはRC61固定でRC62へ未更新（実iPhone用途ではない）。現用main/Pagesは変更しない。
+
+
+## RC63 相互適合テストキット（防衛側限定・CI確認待ち）
+[MUSE-CONFORMANCE-KIT](MUSE-CONFORMANCE-KIT.md)。実wire v0.1・固定ID/版・合成タイプを揃え、固定計画と期待結果・異常例・機械checkerを整備。固定合成専用v0.3-interop結果は同一予約IDを返し、一般plan任意IDは従来匿名化。固定clock/実動的合成例分離、本人確認UIから出力した結果byteと期待値一致（Chromium320/390/400）、4鍵不変、通信0。Muse側報告の24項目原本と双方同一ファイル往復は未確認、checker bilateralVerified=false。実データ・実口座・実iPhone・収益効果未検証、正式運用や共通仕様固定ではない。

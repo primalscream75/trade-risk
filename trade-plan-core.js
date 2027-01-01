@@ -3,7 +3,7 @@
    analysis provider, quote, plan profitability, or real orders. */
 const TradePlanMoney=typeof module!=='undefined'?require('./risk').money:Risk.money;
 const TradePlanCore=(()=>{
- const SCHEMA='trade-risk-plan-v0.1',LIMIT=32768,MAX_RECORDS=100;
+ const SCHEMA='trade-risk-plan-v0.1',LIMIT=32768,MAX_RECORDS=100,INTEROP_ID='interop-test-001';
  const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
  const fail=m=>{throw Error(m);};
  function shape(o,required,optional=[],label='項目'){
@@ -120,6 +120,7 @@ const TradePlanCore=(()=>{
   const confidence=string(p.confidence,160,'分析元の信頼性',{nullable:true});
   const out={schema:SCHEMA,classification,planId,revision,previousRevision:p.previousRevision,source,analysisAt:new Date(analysisAt).toISOString(),dataAsOf:new Date(dataAsOf).toISOString(),expiresAt:new Date(expiresAt).toISOString(),currency:'JPY',security,direction,style,theme,method,market,entry,exit:{stop,targets},rationale,holdingPeriod,invalidation,events,confidence};
   if(own(p,'journalRecordId'))out.journalRecordId=p.journalRecordId===null?null:id(p.journalRecordId,'参照元分析記録ID');
+  if(planId===INTEROP_ID&&!isInteropPlan(out))fail('相互試験用の予約IDは固定合成例・改訂1以外に使用できません。');
   return out;
  }
  function identity(plan){return plan.planId+'#'+plan.revision;}
@@ -162,6 +163,17 @@ const TradePlanCore=(()=>{
   const dt=x=>new Date(x).toISOString();
   return JSON.stringify({schema:SCHEMA,classification:'synthetic',planId:'demo-'+Math.trunc(now),revision:1,previousRevision:null,source:{kind:'chatgpt',modelVersion:'demo-v1'},analysisAt:dt(now-60000),dataAsOf:dt(now-120000),expiresAt:dt(now+3600000),currency:'JPY',security:{code:'0000',name:'架空銘柄'},direction:'long',style:'day',theme:['検証'],method:'合成デモ',market:null,entry:{price:'1000',condition:'架空の条件が成立した場合のみ'},exit:{stop:'950',targets:['1100']},rationale:'合成例。実取引・分析結果ではない。',holdingPeriod:'当日',invalidation:'架空の撤退条件',events:null,confidence:null},null,2);
  }
- return {SCHEMA,LIMIT,preview,register,toPretrade,snapshot,demo,identity};
+ // Only the fixed, non-personal synthetic fixture may use this public
+ // correlation ID.  The normal plan validator still enforces actual expiry.
+ function interopDemo(now=Date.now()){
+  const p=JSON.parse(demo(now));p.planId=INTEROP_ID;p.source={kind:'muse-security',modelVersion:'interop-fixture-v1'};p.method='相互試験合成例';p.rationale='固定架空例。Muse実分析・実取引ではない。';
+  return JSON.stringify(p,null,2);
+ }
+ function isInteropPlan(p){
+  if(!p||p.planId!==INTEROP_ID||p.classification!=='synthetic'||p.revision!==1)return false;
+  const anchor=Date.parse(p.analysisAt)+60000;if(!Number.isFinite(anchor))return false;
+  try{return JSON.stringify(p)===JSON.stringify(JSON.parse(interopDemo(anchor)));}catch{return false;}
+ }
+ return {SCHEMA,LIMIT,INTEROP_ID,preview,register,toPretrade,snapshot,demo,interopDemo,isInteropPlan,identity,parseStrict:parseText};
 })();
 if(typeof module!=='undefined')module.exports=TradePlanCore;

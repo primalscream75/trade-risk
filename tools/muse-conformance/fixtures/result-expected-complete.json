@@ -1,0 +1,173 @@
+{
+  "schema": "trade-risk-episode-demo-v0.3-interop",
+  "conformance": "reserved-fixture-v1",
+  "classification": "synthetic-only",
+  "mode": "complete",
+  "generatedAt": "2027-01-04T00:01:00.000Z",
+  "plan": {
+    "planId": "interop-test-001",
+    "revision": 1,
+    "classification": "synthetic",
+    "direction": "long",
+    "security": {
+      "code": "0000"
+    }
+  },
+  "sourceCsv": {
+    "A": "ID,日,銘柄,方向,費用前,手数料,金利,その他,費用後\ns1,2027-01-04,0000,買,5000,100,0,0,4900\ns2,2027-01-04,0000,買,-2000,100,0,0,-2100",
+    "B": "ID,日,銘柄,方向,費用前,手数料,金利,その他,費用後\ns1,2027-01-04,0000,買,-4000,100,0,0,-4100"
+  },
+  "episodes": [
+    {
+      "account": "A",
+      "episodeId": "demo-A",
+      "classification": "synthetic",
+      "basis": "explicit-synthetic-links-not-broker-verified",
+      "planId": "interop-test-001",
+      "revision": 1,
+      "security": "0000",
+      "direction": "long",
+      "events": [
+        {
+          "account": "A",
+          "security": "0000",
+          "direction": "long",
+          "fillId": "a1",
+          "type": "open",
+          "quantity": 100,
+          "price": "1000",
+          "at": "2027-01-04T00:01:01.000Z",
+          "settlementId": null
+        },
+        {
+          "account": "A",
+          "security": "0000",
+          "direction": "long",
+          "fillId": "a2",
+          "type": "open",
+          "quantity": 100,
+          "price": "1000",
+          "at": "2027-01-04T00:01:02.000Z",
+          "settlementId": null
+        },
+        {
+          "account": "A",
+          "security": "0000",
+          "direction": "long",
+          "fillId": "a3",
+          "type": "close",
+          "quantity": 100,
+          "price": "1050",
+          "at": "2027-01-04T00:01:03.000Z",
+          "settlementId": "s1"
+        },
+        {
+          "account": "A",
+          "security": "0000",
+          "direction": "long",
+          "fillId": "a4",
+          "type": "close",
+          "quantity": 100,
+          "price": "980",
+          "at": "2027-01-04T00:01:05.000Z",
+          "settlementId": "s2"
+        }
+      ]
+    },
+    {
+      "account": "B",
+      "episodeId": "demo-B",
+      "classification": "synthetic",
+      "basis": "explicit-synthetic-links-not-broker-verified",
+      "planId": "interop-test-001",
+      "revision": 1,
+      "security": "0000",
+      "direction": "long",
+      "events": [
+        {
+          "account": "B",
+          "security": "0000",
+          "direction": "long",
+          "fillId": "b1",
+          "type": "open",
+          "quantity": 100,
+          "price": "1000",
+          "at": "2027-01-04T00:01:01.000Z",
+          "settlementId": null
+        },
+        {
+          "account": "B",
+          "security": "0000",
+          "direction": "long",
+          "fillId": "b2",
+          "type": "close",
+          "quantity": 100,
+          "price": "960",
+          "at": "2027-01-04T00:01:04.000Z",
+          "settlementId": "s1"
+        }
+      ]
+    }
+  ],
+  "result": {
+    "classification": "synthetic-only",
+    "unit": "explicit-trade-episode",
+    "sourceComplete": false,
+    "brokerVerified": false,
+    "completed": 2,
+    "open": 0,
+    "wins": 1,
+    "losses": 1,
+    "flat": 0,
+    "winRate": 0.5,
+    "realizedLinkedNetYen": "-1300",
+    "completedNetYen": "-1300",
+    "settlementRowsLinked": 3,
+    "settlementRowsUnlinked": 0,
+    "details": [
+      {
+        "episodeId": "demo-A",
+        "planId": "interop-test-001",
+        "revision": 1,
+        "account": "A",
+        "security": "0000",
+        "direction": "long",
+        "opened": 200,
+        "closed": 200,
+        "remaining": 0,
+        "realizedNetYen": "2800",
+        "completed": true,
+        "revisionAtOpen": "latest-known-at-opens",
+        "planAdherence": "unverified",
+        "quantityBasis": "synthetic-fixture-not-on-settlement-row",
+        "brokerVerified": false
+      },
+      {
+        "episodeId": "demo-B",
+        "planId": "interop-test-001",
+        "revision": 1,
+        "account": "B",
+        "security": "0000",
+        "direction": "long",
+        "opened": 100,
+        "closed": 100,
+        "remaining": 0,
+        "realizedNetYen": "-4100",
+        "completed": true,
+        "revisionAtOpen": "latest-known-at-opens",
+        "planAdherence": "unverified",
+        "quantityBasis": "synthetic-fixture-not-on-settlement-row",
+        "brokerVerified": false
+      }
+    ],
+    "limitations": [
+      "合成明示リンクのみ。決済明細の費用後実績を再計算しない。",
+      "部分決済の実現損益と未完了取引を区別。未完了の勝敗は未計上。",
+      "数量は合成約定の提示値。元の決済CSVには数量・時刻が必須でないため実データ紐付け済みとはしない。"
+    ]
+  },
+  "notVerified": [
+    "実データ・約定可能性・決済数量照合・計画遵守・MFE/MAE・手法成績・実収益効果",
+    "架空時系列の数秒後は実際に起きた取引ではない。CSVは固定合成例、未リンク行は集計外。"
+  ]
+}

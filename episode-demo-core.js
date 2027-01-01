@@ -27,10 +27,11 @@ const EpisodeDemo=(()=>{
   const episodes=[e('A',a),e('B',b)],result=E.analyze([source('A','2','2800'),source('B','1','-4100')],episodes,planRefs);
   // Do not export free text, user-entered IDs, analysis metadata, or
   // candidate prices. Mapping is local to this single generated demo.
-  const alias='demo-plan';
+  const interop=P.isInteropPlan(p);if(p.planId===P.INTEROP_ID&&!interop)throw Error('相互試験の固定合成計画を確認してください。');
+  const alias=interop?P.INTEROP_ID:'demo-plan';
   const safeEpisodes=episodes.map(x=>({...x,planId:alias}));
   const safeResult={...result,details:result.details.map(x=>({...x,planId:alias}))};
-  return {schema:'trade-risk-episode-demo-v0.2',classification:'synthetic-only',mode,generatedAt:at(0),plan:{planId:alias,revision:p.revision,classification:'synthetic',direction:p.direction,security:{code:'0000'}},sourceCsv:raw,episodes:safeEpisodes,result:safeResult,notVerified:['実データ・約定可能性・決済数量照合・計画遵守・MFE/MAE・手法成績・実収益効果','架空時系列の数秒後は実際に起きた取引ではない。CSVは固定合成例、未リンク行は集計外。']};
+  return {schema:interop?'trade-risk-episode-demo-v0.3-interop':'trade-risk-episode-demo-v0.2',...(interop?{conformance:'reserved-fixture-v1'}:{}),classification:'synthetic-only',mode,generatedAt:at(0),plan:{planId:alias,revision:p.revision,classification:'synthetic',direction:p.direction,security:{code:'0000'}},sourceCsv:raw,episodes:safeEpisodes,result:safeResult,notVerified:['実データ・約定可能性・決済数量照合・計画遵守・MFE/MAE・手法成績・実収益効果','架空時系列の数秒後は実際に起きた取引ではない。CSVは固定合成例、未リンク行は集計外。']};
  }
  return {build};
 })();

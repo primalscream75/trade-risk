@@ -1,5 +1,12 @@
 # 株トレード防衛｜開発状況・再開チェックポイント
 
+## RC63 Muse相互適合用テストキット（未公開・CI確認待ち）
+- RC62最終文書 `b4b6e56186702998087d739186c34b06d143a3ce`（CI53145274430両成功、独立査読支持）を継承。別ChatGPT投資PJレビューでMuse側24項目仕様と合成62項目試験済との報告あり。原本実フィールドと双方で同じファイルを往復した実績は未確認。正式仕様を推測せず、防衛実wire v0.1に沿った相互適合用実物キットを優先。[詳細/手順](MUSE-CONFORMANCE-KIT.md)。
+- 固定予約合成ID interop-test-001#1だけ、全固定計画完全一致を既存受信validatorで要求。既存登録/注文前/合成episodeで同固定ID/版を返す結果schema trade-risk-episode-demo-v0.3-interop。一般合成planは従来demo-plan匿名参照、任意ID・自由文・元価格・分析メタデータを出力しない。固定fixtureは検証指定UTC時点のみ、実UIは現在clockで期限拒否、動的合成例は固定ID・版/1時間期限で生成（新規UTF8出力は上書きなし）。
+- [fixtureと機械checker](tools/muse-conformance/README.md)：固定plan SHA f6a6e72eb25d635ef8863e7576f70157023e319e845f6e48629eaa359ce67450、partial期待SHA 810496f9f931024a620c2e9b62d72d8045b58b7cd3c6862e59d78526bcdf211b、complete期待SHA 4ecc22bf15e11cb6d52dbaf06b80fdc75c18fa25aff51f22c9667e3328c3c1。異常plan/result、重複キー、破損/別ID/版、同版衝突、期限失効、一般匿名結果の区別。固定部分A残100/+4,900、B完了-4,100、全リンク+800、完了-4,100、未リンク1。完了両口座-1,300、1勝1敗。実データなし。checkerの bilateralVerified は常にfalse。
+- 実Chromium320/390/400: 固定clockの同一planファイル取込→本人承認→明示転記100株/架空許容額→5,000円参考損失→部分/完了プレビュー→別本人確認→copy/JSON保存の**期待ファイルとbyte同一**、固定partial 810496...211b、動的例も検証、期限切れ拒否、4鍵不変・通信0。合成Node/既存plan/episode/期間cap/5nav回帰pass。[390実画](evidence/rc63/rc63-interop-390.png)。受け渡しZIP（fixture/checker・必要純JS core・短いREADMEのみ）Muse-Handoff-Conformance-Kit-RC63.zip 91,203bytes SHA256 5e27d4612403c7f059d64b24dbb53989a1d3b8d61283196ffbac158ff529c918、展開後Node固定/動的・期限・SHA検証済。本人が手動で同じファイルを送受し、Muse側実アプリで戻り結果の読込を確認すること。外部自動送信なし。
+- Muse側実schemaのフィールド対応（24項目原本）・実同一ファイル往復/実取引・実SBI/実iPhone・実収益効果は未確認。防衛の実装キー23必須top-level/任意journalRecordIdの対応表を文書化、Muse名を推測しない。主公開版/RC61ローカルPC試用ZIP無変更。CI/WebKit・独立査読結果は未確定。次はMuse双方の原本と合成1往復、実SBI匿名仕様受入。期間追加予算の残課題はRC62記載通り。
+
 ## RC62 注文前の期間予算別上限（未公開・CI両成功）
 - code `97c3193fbb7816002c5bf7d42d7d16c7c239bd7b` [CI 53145274430](https://github.com/primalscream75/trade-risk/actions/runs/53145274430) verify 164571967156・mobile_smoke 164571966927 両 success。独立査読は限定合成試用を支持、重大残存指摘なし。実データ・実iPhone・実収益効果は未検証。
 - RC61確定 `41b52dba9f0819dae497f3fbf009aaec856ed735` を継承。独立設計レビュー支持。期間 model（既存PeriodLossCore.assess）と既存PretradeCore.exactRisk / Risk.money.capRationalを再利用する表示/条件付き比較だけ。期間の純実現損益と確定損失のgross lossを区別（利益相殺なし）。同口座の決済反映後保有明細の本人確認・時点・登録値完全性を満たす場合のみ、各独立制約からその期の確定損失額と既存通常撤退リスクtickを各1回控除。futureExact/combinedExactを元の既存+今回、確定損失+それぞれと厳密照合するため今回の注文が既存に二重加算されない。テーマ別と口座別、日次と週次を加算せず最小値のみ。急落は今回の注文だけの追加逆行の既存仮定、費用/実価格/余力/信用維持率・発注可否は別。未設定/未確認は総合上限未判定・安全の上限とはしない、部分の既知超過/確認済超過/未設定を区別。従来capと比較表は従来予算のまま保持し、合成参考は現在入力株数の判断、追加上限は理論値と区別する。
