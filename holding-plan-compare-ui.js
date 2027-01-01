@@ -25,6 +25,9 @@ const HoldingPlanCompareUI=(()=>{
    const yen=x=>x===null?'未確認':String(x).replace(/^(\d+)/,z=>z.replace(/\B(?=(\d{3})+(?!\d))/g,','))+'円';
    const dt=x=>x===null?'未確認':new Date(x).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'})+' JST';
    container.append(el('h3','登録値の参照比較'));
+   const relation=({adverse:'不利方向',favorable:'有利方向',equal:'同値',unknown:'差は未判定'}[o.stopRelation]||'未判定');
+   const delta=el('p','撤退：元計画'+(o.expired?'（期限切れ・参照）':o.oldRevision?'（旧版・参照）':'')+' '+yen(o.plannedStop)+' → 登録 '+yen(o.registeredStop)+' ／ '+relation+'（数値参照のみ）。変更履歴や実際の逆指値は未確認。',o.stopRelation==='adverse'||o.stopRelation==='unknown'?'warn':'note');
+   delta.dataset.holdingPlanDelta='yes';container.append(delta);
    container.append(el('p','この比較は本人が選択した候補と登録明細の並列表示のみ。実約定・取得日・計画遵守・証券会社の撤退注文は未確認。安全判定・現在到達判定・予測・注文変更なし。','warn'));
    row('口座・登録明細',o.accountLabel+'｜'+o.code+' '+o.positionName+'／'+o.kindLabel);
    row('登録上の建日・明細ID',o.lotKey||'集約・明細IDなし（内訳未確認）');
@@ -38,7 +41,7 @@ const HoldingPlanCompareUI=(()=>{
     ['撤退価格',yen(o.plannedStop),yen(o.registeredStop)],
     ['利確候補',o.planTargets.length?o.planTargets.map(yen).join(' / '):'未設定・未確認','登録値なし・実決済未確認']
    ]);
-   container.append(el('p',({adverse:'元計画候補より不利方向の撤退価格（数値参照のみ）。',favorable:'元計画候補より有利方向の撤退価格（数値参照のみ）。',equal:'元計画候補と現在の登録撤退価格が同値（注文・遵守未確認）。',unknown:'登録撤退価格が未設定・不明。差は未判定。'}[o.stopRelation])+' 変更履歴や実際の逆指値を示すものではありません。',o.stopRelation==='adverse'||o.stopRelation==='unknown'?'warn':'note'));
+
    row('登録価格（実現在値未確認）',yen(o.registeredPrice),o.registeredPrice===null||o.priceEvidence!=='recent-session');
    row('価格観測時点（登録申告）',dt(o.priceTime),o.priceEvidence!=='recent-session'||o.registeredPrice===null);
    container.append(el('p',o.marketLabel+'｜'+(o.registeredPrice===null?'価格の登録値は未確認。':'' )+o.priceDetail+' 現在価格・到達判定は行いません。',o.priceEvidence==='recent-session'&&o.registeredPrice!==null?'note':'warn'));
