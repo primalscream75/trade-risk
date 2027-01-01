@@ -26,10 +26,10 @@
 |既存銘柄買増|統合A/0001現物の同コード合算|実約定/信用買増|
 |含み損ナンピン|別合成 `test-pretrade-view.js` adverse/買売・加重平均|実約定前後と理由照合|
 |テーマ集中追加|別合成 `test-multi-theme.js` 複数テーマ重複、上限200株例、統合予算参考上限|実保有テーマ分類・実資産|
-|損切り突破|別合成 `test-mobile-local-only.cjs` 鮮度/突破/欠落、`test-today-summary*`、`test-stop-history-browser.cjs`|現在値監視/通知・実機、登録価格比較のみ|
+|損切り突破|別合成 `test-mobile-browser.cjs` 撤退突破相当・既存ローカル合成鮮度/欠落試験、`test-today-summary*`、`test-stop-history-browser.cjs`|現在値監視/通知・実機、登録価格比較のみ|
 |利益確定後の残り建玉|統合別予約0000部分決済A残100、B完了|実約定/保有の紐付け・原価/費用|
 |決算持ち越し|別合成 `test-pretrade-view.js`, `test-mobile-browser.cjs` 手動確認、元計画申告表示|実イベント・実ギャップ、Muse市場情報照合|
-|急落建玉縮小|別合成 `test-holding-reduction-core.js/browser` 70万→40万円建玉、6万→3万円想定リスク例|実売却なし・実価格/保証金|
+|急落建玉縮小|別合成 `test-holding-reduction-core.js` / `test-holding-reduction-browser.cjs` 70万→40万円建玉、6万→3万円想定リスク例|実売却なし・実価格/保証金|
 |候補見送り|統合スイング意思（発注未確認）、別合成RC43 `test-opportunity-replay.js` 機会損失比較|実見送り結果、同時資金拘束、意思と損益の結合なし|
 |分割売買|統合別0000固定数量と部分/完了区別、RC58/63|SBI約定/決済ID/数量/原価の実資料不足|
 |複数口座同一銘柄|統合A/B同0001、Aの個別参照・出力、`test-four-accounts.js` 4口座別合成|4口座実照合・現物担保等|
