@@ -1,0 +1,20 @@
+'use strict';
+const A=require('node:assert/strict'),P=require('./trade-plan-core'),D=require('./episode-demo-core');
+const t=Date.parse('2027-01-01T14:59:57.000Z');
+function register(raw,refs=[],now=t){const p=P.preview(raw,refs,now);return P.register(raw,refs,p.canonical,true,now);}
+const r=register(P.demo(t)),key=P.identity(r.record.plan);
+const a=D.build(r.records,key,'partial',t),b=D.build(r.records,key,'complete',t);
+A.equal(a.result.details[0].remaining,100);A.equal(a.result.realizedLinkedNetYen,'800');A.equal(a.result.completedNetYen,'-4100');A.equal(a.result.settlementRowsUnlinked,1);
+A.equal(b.result.completed,2);A.equal(b.result.realizedLinkedNetYen,'-1300');A.equal(b.result.winRate,.5);
+A.equal(a.sourceCsv.A.includes('2027-01-02'),true);
+A.throws(()=>D.build(r.records,key,'partial',t+7200000),/期限/);
+A.throws(()=>D.build(r.records,key,'partial',t-1),/時刻/);
+A.throws(()=>D.build(r.records,key,'bogus',t),/シナリオ/);
+const rev=register(JSON.stringify({...r.record.plan,revision:2,previousRevision:1}),r.records,t+1000);
+A.throws(()=>D.build(rev.records,key,'partial',t+1000),/旧改訂/);
+const external=register(JSON.stringify({...r.record.plan,planId:'outside',classification:'external-unverified',security:{code:'0123',name:'匿名例'}}));
+A.throws(()=>D.build(external.records,P.identity(external.record.plan),'partial',t),/合成計画のみ/);
+const short=register(JSON.stringify({...r.record.plan,planId:'short',direction:'short',exit:{stop:'1050',targets:['900']}}));
+A.equal(D.build(short.records,P.identity(short.record.plan),'complete',t).result.completedNetYen,'-1300');
+A.deepEqual(r.record.fills,null);A.deepEqual(r.record.settlements,null);
+console.log('PASS fixed synthetic demo boundary, selected plan, dates/JST, revisions, external exclusion, short and immutable plan');

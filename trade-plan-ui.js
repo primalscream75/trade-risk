@@ -4,6 +4,7 @@
  const q=n=>panel.querySelector('[data-plan="'+n+'"]'),status=t=>q('status').textContent=t;
  const account=()=>document.querySelector('#pretradeForm [name="account"]')?.value||'';
  let records=[],current=null,previewRaw=null,readVersion=0;
+ window.TradeRiskSyntheticPlanRecords=()=>JSON.parse(JSON.stringify(records.filter(r=>r.plan.classification==='synthetic')));
  const clearApproval=()=>{previewRaw=null;current=null;q('preview').value='';q('summary').textContent='';q('confirm').checked=false;q('confirm').disabled=true;q('register').disabled=true;};
  const clearApply=()=>{q('applyConfirm').checked=false;q('apply').disabled=true;};
  function resetInput(){readVersion++;q('raw').value='';q('file').value='';clearApproval();status('未登録の入力だけ消去しました。登録済みの計画は残ります。');}
@@ -25,6 +26,7 @@
   for(const r of records){const p=r.plan;q('record').append(new Option(p.planId+' / 改訂'+p.revision+' / '+p.security.code+' '+p.security.name,TradePlanCore.identity(p)));}
   q('record').value=selected||'';q('download').disabled=!records.length;refreshApply();
   q('count').textContent=records.length+'版をこのセッションに保持（再読込で消去）。';
+  window.dispatchEvent(new Event('trade-risk-plan-records-changed'));
  }
  q('raw').addEventListener('input',()=>{readVersion++;clearApproval();status('入力内容が変わりました。プレビューを作成してください。');});
  q('file').addEventListener('change',async()=>{
