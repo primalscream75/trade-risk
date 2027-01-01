@@ -3,7 +3,7 @@
    analysis provider, quote, plan profitability, or real orders. */
 const TradePlanMoney=typeof module!=='undefined'?require('./risk').money:Risk.money;
 const TradePlanCore=(()=>{
- const SCHEMA='trade-risk-plan-v0.1',LIMIT=32768,MAX_RECORDS=100,INTEROP_ID='interop-test-001';
+ const SCHEMA='trade-risk-plan-v0.1',LIMIT=32768,MAX_RECORDS=100,ARCHIVE_LIMIT=1048576,INTEROP_ID='interop-test-001';
  const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
  const fail=m=>{throw Error(m);};
  function shape(o,required,optional=[],label='項目'){
@@ -43,8 +43,8 @@ const TradePlanCore=(()=>{
  }
  // JSON.parse silently discards duplicate keys. Check all object token names
  // before parsing, including escapes; a bounded scanner rejects deep input.
- function parseText(raw){
-  if(typeof raw!=='string'||raw.length>LIMIT||!raw.trim())fail('JSONは32,768文字以内で入力してください。');
+ function parseText(raw,archive=false){
+  if(typeof raw!=='string'||raw.length>(archive===true?ARCHIVE_LIMIT:LIMIT)||!raw.trim())fail(archive===true?'履歴JSONは1,048,576文字以内です。':'JSONは32,768文字以内で入力してください。');
   let p=0;
   function ws(){while(/[ \t\r\n]/.test(raw[p]||'')&&p<raw.length)p++;}
   function str(){
@@ -159,6 +159,59 @@ const TradePlanCore=(()=>{
  function snapshot(records,now=Date.now()){
   return JSON.stringify({schema:'trade-risk-plan-session-v0.1',exportedAt:new Date(now).toISOString(),scope:'unverified-local-plan-records-only',records},null,2)+'\n';
  }
+ // Existing v0.1 snapshots are a local, unsigned record archive. Validate
+ // each claimed registration at that historical timestamp, never on an
+ // artificial clock for current transfer. Approval is NOT restored.
+ function previewArchive(raw,existing=[],now=Date.now()){
+  if(!Number.isFinite(now))fail('端末時刻を確認してください。');
+  if(!Array.isArray(existing)||existing.length>MAX_RECORDS)fail('現セッションの件数が不正です。');
+  const archive=parseText(raw,true);
+  shape(archive,['schema','exportedAt','scope','records'],[],'履歴');
+  enumValue(archive.schema,['trade-risk-plan-session-v0.1'],'履歴仕様');
+  enumValue(archive.scope,['unverified-local-plan-records-only'],'履歴範囲');
+  const exportedAt=timestamp(archive.exportedAt,'履歴保存日時');
+  if(exportedAt>now)fail('履歴保存日時が未来です。');
+  if(!Array.isArray(archive.records)||archive.records.length<1||archive.records.length>MAX_RECORDS)fail('履歴は1〜100版までです。');
+  let replay=[],lastAt=new Map();
+  const seen=new Set();
+  for(const r of archive.records){
+   shape(r,['plan','registeredAt','executionStatus','fills','settlements'],[],'履歴レコード');
+   if(r.executionStatus!=='unverified'||r.fills!==null||r.settlements!==null)fail('確認済の実績・約定・決済は復元できません。');
+   const at=timestamp(r.registeredAt,'元登録日時（申告値）');
+   if(at>exportedAt)fail('元登録日時が履歴保存日時より未来です。');
+   const planRaw=JSON.stringify(r.plan),p=preview(planRaw,replay,at),key=identity(p.plan);
+   if(seen.has(key)||p.status!=='new')fail('履歴内の同一ID・改訂重複は復元できません。');
+   if(lastAt.has(p.plan.planId)&&at<lastAt.get(p.plan.planId))fail('改訂の元登録日時が前版より古いです。');
+   seen.add(key);lastAt.set(p.plan.planId,at);
+   // This only reuses structural/chain validation. The file's reported
+   // registration time does not prove any previous human consent.
+   replay=register(planRaw,replay,p.canonical,true,at).records;
+  }
+  let merged=[...existing],added=[];
+  for(const r of replay){
+   const key=identity(r.plan),same=merged.find(x=>identity(x.plan)===key);
+   if(same){
+    if(canonical(same.plan)!==canonical(r.plan)||same.registeredAt!==r.registeredAt||same.executionStatus!==r.executionStatus||same.fills!==null||same.settlements!==null)fail('現セッションとの同一ID・改訂内容または元登録日時が衝突しました。全件保留します。');
+    continue;
+   }
+   if(classify(r.plan,merged)!=='new')fail('計画の改訂連鎖を確認できません。');
+   const prev=merged.filter(x=>x.plan.planId===r.plan.planId).at(-1);
+   if(prev&&Date.parse(r.registeredAt)<Date.parse(prev.registeredAt))fail('現セッションの前版より元登録日時が古いです。全件保留します。');
+   merged.push(r);added.push(r);
+  }
+  const states=replay.map(r=>({id:identity(r.plan),historical:merged.some(x=>x.plan.planId===r.plan.planId&&x.plan.revision>r.plan.revision)||now>=Date.parse(r.plan.expiresAt),expired:now>=Date.parse(r.plan.expiresAt)}));
+  const normalized={schema:archive.schema,exportedAt:new Date(exportedAt).toISOString(),scope:archive.scope,records:replay};
+  // Bind confirmation to exact normalized contents, prior session, latest
+  // revision and current expiry classification and JST day. No persistence.
+  const day=new Date(now+9*3600000).toISOString().slice(0,10);
+  return {archive:normalized,preview:JSON.stringify(normalized,null,2)+'\n',token:JSON.stringify([normalized,existing,states,day]),states,added,records:merged,duplicates:replay.length-added.length};
+ }
+ function restoreArchive(raw,existing,token,confirmed,now=Date.now()){
+  if(confirmed!==true)fail('今回の明示確認が必要です。');
+  const p=previewArchive(raw,existing,now);
+  if(p.token!==token)fail('履歴・現セッション・日付または有効期限が変化しました。再プレビューしてください。');
+  return p;
+ }
  function demo(now=Date.now()){
   const dt=x=>new Date(x).toISOString();
   return JSON.stringify({schema:SCHEMA,classification:'synthetic',planId:'demo-'+Math.trunc(now),revision:1,previousRevision:null,source:{kind:'chatgpt',modelVersion:'demo-v1'},analysisAt:dt(now-60000),dataAsOf:dt(now-120000),expiresAt:dt(now+3600000),currency:'JPY',security:{code:'0000',name:'架空銘柄'},direction:'long',style:'day',theme:['検証'],method:'合成デモ',market:null,entry:{price:'1000',condition:'架空の条件が成立した場合のみ'},exit:{stop:'950',targets:['1100']},rationale:'合成例。実取引・分析結果ではない。',holdingPeriod:'当日',invalidation:'架空の撤退条件',events:null,confidence:null},null,2);
@@ -174,6 +227,6 @@ const TradePlanCore=(()=>{
   const anchor=Date.parse(p.analysisAt)+60000;if(!Number.isFinite(anchor))return false;
   try{return JSON.stringify(p)===JSON.stringify(JSON.parse(interopDemo(anchor)));}catch{return false;}
  }
- return {SCHEMA,LIMIT,INTEROP_ID,preview,register,toPretrade,snapshot,demo,interopDemo,isInteropPlan,identity,parseStrict:parseText};
+ return {SCHEMA,LIMIT,ARCHIVE_LIMIT,INTEROP_ID,preview,register,toPretrade,snapshot,previewArchive,restoreArchive,demo,interopDemo,isInteropPlan,identity,parseStrict:raw=>parseText(raw)};
 })();
 if(typeof module!=='undefined')module.exports=TradePlanCore;
