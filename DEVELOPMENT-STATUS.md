@@ -1,5 +1,15 @@
 # 株トレード防衛｜開発状況・再開チェックポイント
 
+## RC57 R2 Ver.3 初期連携統合候補（CI最終確認中）
+- RC57 R2 code `23c6389728f3c61c0d8e7a4ad0ce1cbdde5128c2`、[CI 53128732084](https://github.com/primalscream75/trade-risk/actions/runs/53128732084) verify success、mobile_smoke進行中（結果未確定）。RC56 main/Pages保護。分析元暫定JSONの受信→厳格preview→明示登録→明示注文前転記（数量/口座は端末側で選択）、既存計算を流用、セッション記録を独立JSONとして書出し。JSONに口座/数量/予算/未知キー・重複キー拒否。外部未確認は真正性、価格鮮度、成立、実績未確認。実注文、自動送信、実保存4鍵変更なし。
+- 独立Astra6.2設計・品質査読で rev1転記後rev2登録の旧値残留、価格の基準日時表示不足を検出→R2で同計画改訂時の一時欄解除、旧版再適用不可、新版は本人操作でのみ転記、データ基準/分析時点/期限・未検証を明示。実ブラウザChromium320/390で改訂/口座変更/期限失効/合成口座拒否、架空信用売の5,000円注文単体参考、登録済架空口座0件を保有なしと断定しない、4鍵不変、外部通信なしの実操作を確認。実iPhone未確認。既存一般保存の一時注文欄除外修正、現設定は保持。
+- 実画（全て架空データ、実取引ではない）：[入口](evidence/rc57/plan-collapsed-390.png)、[暫定計画](evidence/rc57/plan-preview-390.png)、[参考計算](evidence/rc57/plan-pretrade-390.png)。UIは縦に長く、10秒/60秒実用目標・5画面再構成未達。
+- [RC58 R2独立合成proof](https://github.com/primalscream75/trade-risk/blob/development/rc58-episode-link-proof/RC58-EPISODE-PROOF.md) commit ddf11539445def872a0d249bccecaba8977b67a5。実際RC57 demo registerとRC56照合済合成決済を明示リンク。部分決済+4,900（残100）を完了勝率に含めず、別口座同ID、完了−4,100、総リンク+800。追加決済−2,100後合計−1,300、1勝1敗。Astra6.2独立査読→旧版実行のsuperseded-mark・遵守未判定、short/JST日境界、同時刻順/過剰/二重決済・費用未照合等を拒否。Node合成合格、UI/PWA・実データ未統合。実SBI数量/時刻/ID/費用など確認が必要、実績含め自動結合なし。
+- 次：合成一連計画→保有→逐次決済→分析元フィードバックの確認付き連携、アプリ5画面を簡素化。既存Driveに原本フォルダだけ確認、4口座の該当rawは見つからず、[匿名受入資料](VER3-INVENTORY.md)。Muse両アプリの実出力仕様との合意・実SBI・実iPhone、収益改善損失抑制は未検証。正式2.0・実運用合格とは扱わない。
+
+## Ver.3 2027-01-01 19:47（最優先の新指示）
+- RC56検証済候補・公開main/Pagesは変えない。従来の「実SBI資料が来るまで独立追加は行わない」は改訂。実SBI受入を最優先としながら、Muse/ChatGPTとの計画取込→注文前→保有→実績→出力の縦断スライスを合成で実装する。最新の[方針](PRODUCT-DIRECTION.md)、[棚卸・SBI受入](VER3-INVENTORY.md)、[暫定連携仕様案](EXCHANGE-CONTRACT-DRAFT.md)。仕様はMuseと照合するまで暫定。コード担当は独立RC57枝、実データや本番保存/外部送信なし。未実装と実機未検証を区別。
+
 ## 現行の独立統合試用候補：RC56（CI結果確定・公開前）
 - ソース [RC56 `00c916235267c71354fea8737cd2089c475fb391`](https://github.com/primalscream75/trade-risk/commit/00c916235267c71354fea8737cd2089c475fb391)／[Actions 52961931945](https://github.com/primalscream75/trade-risk/actions/runs/52961931945): verify（job 163976620638）：success、mobile_smoke（job 163976621068）：success。静的・Nodeの既存全回帰、Chromium/WebKitの320・390幅で指定日−7,900円と全資料＋9,400円の分離、対象なしでコピー不可、週/月選択・5分期限・合成口座の保存不変と外部リクエストなしを含めて確認（実端末ではない）。RC55の口座別金額照合・PWAのオフライン更新保全も同じCIで回帰確認。
 - 現用mainの確認時SHA `74e835d33129230a714ee59e4a78895e9c2036d9`。main/Pagesに変更なし。この記録枝はRC56と同じアプリファイルで、開発状況と試験目標の文書だけを更新。現在の改善は金額/期間の取り違え防止であり、実SBI様式・実iPhone・実操作時間・実際の損失防止／収益改善はすべて未検証。正式2.0ではない。
