@@ -31,7 +31,7 @@ const ExecutionLedger=(()=>{
     if(!id(orderId)||!id(executionId)||ids.has(executionId))throw Error('約定ID欠落・不正・口座内重複');ids.add(executionId);
     const t=timestamp(time),d=jst(t);
     if(t>now||d<c.from||d>c.to)throw Error('未来または対象期間外の約定');
-    if(!/^[0-9A-Z]{4}$/.test(code)||code==='0000')throw Error('銘柄コード不正（予約0000不可）');
+    if(!/^(?:[0-9]{4}|[0-9]{3}[A-Z])$/.test(code)||code==='0000')throw Error('銘柄コード不正（予約0000不可）');
     if(!K.includes(product)||!E.includes(action)||!S.includes(side))throw Error('未対応の種別・取引区分・売買方向（現引・現渡等不可）');
     if(product==='cash'&&action!=='open')throw Error('現物売は未対応');
     if(side!==((product==='margin-short')===(action==='open')?'sell':'buy'))throw Error('商品・新規決済・売買方向の矛盾');

@@ -9,7 +9,7 @@ for(const v of [s.replace('fill2','fill1'),s.replace('fill2',''),s.replace('2026
 A.throws(()=>p(s,{fee:''}));A.throws(()=>p(s,{sourceKind:'real'}));A.throws(()=>p(s,{confirm:false}));A.throws(()=>p(s,{account:''}));A.throws(()=>p(s,{mapping:{...c.mapping,fee:8}}));A.throws(()=>p(s,{to:'2026-12-02'}));
 const short=s.replaceAll('margin-long','margin-short').replaceAll('open,buy','open,sell').replaceAll('close,sell','close,buy');A.equal(p(short).arithmeticMatches,true);A.equal(p(s.replace('2026-12-01T09:02:00+09:00','2026-12-01T09:01:00+09:00')).arithmeticMatches,true);
 const jst=s.replace('2026-12-01T09:01:00+09:00','2026-11-30T15:01:00Z');A.equal(p(jst).arithmeticMatches,true);
-const alpha=s.replaceAll('0001','01A2');A.equal(p(alpha).rows[0].code,'01A2');
+const alpha=s.replaceAll('0001','001A');A.equal(p(alpha).rows[0].code,'001A');A.equal(p(s.replaceAll('0001','ABCD')).arithmeticMatches,false);A.equal(p(s.replaceAll('0001','01A2')).arithmeticMatches,false);
 A.equal(E.decode(new Uint8Array(Buffer.concat([Buffer.from([239,187,191]),Buffer.from(s)])),'utf-8'),s);A.throws(()=>E.decode(new Uint8Array([239,187,191,65]),'shift_jis'));
 A.equal(E.decode(new Uint8Array([0x96,0xbc]),'shift_jis'),'名');A.throws(()=>E.decode(new Uint8Array([0x96]),'shift_jis'));
 A.throws(()=>E.inspect('id,id\na,b'));A.throws(()=>E.inspect('id,a\nx'));
