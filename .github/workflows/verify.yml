@@ -1,7 +1,7 @@
 name: Verify trade-risk
 on:
   push:
-    branches: [main, development/rc42-settlement-review, development/rc43-opportunity-replay, development/rc45-integrated-export, development/rc46-local-csv-export, development/rc47-analysis-feedback-draft, development/rc49-local-settlement-import, development/rc49-local-settlement-import-r2, development/rc50-integrated-local-workflows, development/rc51-settlement-performance-handoff, development/rc52-local-holdings-preview, development/rc53-journal-continuity, development/rc54-holdings-format-reuse, development/rc55-holdings-value-reconcile, development/rc56-review-period-scope, development/rc57-ver3-plan-workflow, development/rc58-ver3-episode-workflow, development/rc59-csv-header-format, development/rc60-five-screen-navigation, development/rc61-today-action-summary, development/rc62-pretrade-budget-decision, development/rc63-muse-conformance-kit, development/rc64-order-decision-flow, development/rc65-plan-history-restore, development/rc66-candidate-decision-log, development/rc67-holding-plan-reference]
+    branches: [main, development/rc42-settlement-review, development/rc43-opportunity-replay, development/rc45-integrated-export, development/rc46-local-csv-export, development/rc47-analysis-feedback-draft, development/rc49-local-settlement-import, development/rc49-local-settlement-import-r2, development/rc50-integrated-local-workflows, development/rc51-settlement-performance-handoff, development/rc52-local-holdings-preview, development/rc53-journal-continuity, development/rc54-holdings-format-reuse, development/rc55-holdings-value-reconcile, development/rc56-review-period-scope, development/rc57-ver3-plan-workflow, development/rc58-ver3-episode-workflow, development/rc59-csv-header-format, development/rc60-five-screen-navigation, development/rc61-today-action-summary, development/rc62-pretrade-budget-decision, development/rc63-muse-conformance-kit, development/rc64-order-decision-flow, development/rc65-plan-history-restore, development/rc66-candidate-decision-log, development/rc67-holding-plan-reference, development/rc68-execution-ledger-preview]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -23,7 +23,7 @@ jobs:
       - name: Core regression tests
         run: |
           set -e
-          for file in test-sbi-parser.js test-sbi-price.js test-sbi-roi.js test-import.js test-backup.js test-backup-candidate.js test-backup-restore.js test-v13.js test-v14.js test-v16.js test-cash.js test-draft.js test-four-accounts.js test-margin-gate.js test-home.js test-pretrade.js test-pretrade-view.js test-pretrade-adjust.js test-pretrade-quick.js test-pretrade-margin.js test-pretrade-stress.js test-sbi-compare.js test-sbi-reconcile.js test-ocr-freshness.js test-price-update.js test-quote-provenance.js test-credit-coverage.js test-storage-guard.js test-storage-isolation.js test-multi-theme.js test-period-loss-core.js test-period-loss-integration.js test-holding-reduction-core.js test-stop-history-core.js test-stop-history-integration.js test-settlement-review.js test-opportunity-replay.js test-chatgpt-export.js test-local-settlement-import.js test-settlement-workflow.js test-local-holdings.js test-analysis-journal.js test-trade-plan.js test-episode-link.js test-episode-demo.js test-csv-format.js test-today-summary.js test-pretrade-period-cap.js test-muse-conformance.js test-order-decision.js test-plan-history.js test-candidate-log.js test-holding-plan-compare.js test-integrity.js; do
+          for file in test-sbi-parser.js test-sbi-price.js test-sbi-roi.js test-import.js test-backup.js test-backup-candidate.js test-backup-restore.js test-v13.js test-v14.js test-v16.js test-cash.js test-draft.js test-four-accounts.js test-margin-gate.js test-home.js test-pretrade.js test-pretrade-view.js test-pretrade-adjust.js test-pretrade-quick.js test-pretrade-margin.js test-pretrade-stress.js test-sbi-compare.js test-sbi-reconcile.js test-ocr-freshness.js test-price-update.js test-quote-provenance.js test-credit-coverage.js test-storage-guard.js test-storage-isolation.js test-multi-theme.js test-period-loss-core.js test-period-loss-integration.js test-holding-reduction-core.js test-stop-history-core.js test-stop-history-integration.js test-settlement-review.js test-opportunity-replay.js test-chatgpt-export.js test-local-settlement-import.js test-settlement-workflow.js test-local-holdings.js test-analysis-journal.js test-trade-plan.js test-episode-link.js test-episode-demo.js test-csv-format.js test-today-summary.js test-pretrade-period-cap.js test-muse-conformance.js test-order-decision.js test-plan-history.js test-candidate-log.js test-holding-plan-compare.js test-execution-ledger.js test-integrity.js; do
             if [ -f "$file" ]; then node "$file"; fi
           done
 
@@ -129,6 +129,10 @@ jobs:
         run: |
           node test-holding-plan-compare-browser.cjs
           ENGINE=webkit node test-holding-plan-compare-browser.cjs
+      - name: Synthetic execution ledger preview and isolation
+        run: |
+          node test-execution-ledger-browser.cjs
+          ENGINE=webkit node test-execution-ledger-browser.cjs
       - name: Upload synthetic mobile screenshots
         if: always()
         uses: actions/upload-artifact@v4

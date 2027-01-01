@@ -83,3 +83,6 @@ code `97c3193fbb7816002c5bf7d42d7d16c7c239bd7b` / [CI 53145274430](https://githu
 
 ## RC67 R2 統合受入（2027-01-02 JST）
 [14代表ケースの段階別受入表](INTEGRATED-ACCEPTANCE-RC67.md)・[PC限定ZIP手順](LOCAL-TRIAL-RC67.md)を追加。実配布版で計画/予算/意思/履歴/保有参照/別合成部分決済/匿名分析出力の導線を再確認。実履歴紐付け・実績A/B/C/D・MFE/MAE・実SBI・iPhone/Windows・Muse実双方往復・収益効果は未確認。合成成績の実利益化は不可。既存アプリ/公開版/4鍵不変。RC67の実試用時間は未評価。
+
+## RC68 約定入口試作
+注文IDと約定IDを区別する架空CSV照合、既存決済CSV/episodeから独立。Node/実Chromium合成検証済。実SBIのID/時刻/取引種別/費用原資料、実約定・決済/保有リンク、実成績は未検証。参照のみ、実保有・予算・実績・4鍵不変更。RC67 PC ZIPを維持。
