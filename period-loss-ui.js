@@ -19,17 +19,20 @@ const PeriodLossUI=(()=>{
   if(!alertBox.hidden){alertBox.dataset.kind=kind;const h=document.createElement('h3');h.textContent=title;alertBox.append(h);for(const issue of issues){const p=document.createElement('p');p.className=kind==='danger'?'warn':'note';p.textContent=issue;alertBox.append(p);}}
   return {active,kind,title,issues};
  }
+ function makeProof(state,accountId,today,ledger,now){const days=PeriodLossCore.weekDates(now);return JSON.stringify([accountId,today,PeriodLossIntegration.requiredObservedAt(state,accountId),state.accounts.find(a=>a.id===accountId),state.positions.filter(p=>p.account===accountId),ledger.limits[accountId],...days.map(d=>ledger.snapshots[PeriodLossCore.key(accountId,d)])]);}
  function render(){
   if(!view)return attention('none',[],false);const {state,accountId,result}=view;
   summary.replaceChildren();if(!accountId)return attention('none',[],false);
   const check=PeriodLossIntegration.check(state);
   if(!check.valid){summary.textContent=check.reason+'。期間予算は未確認です。';return attention('unknown',[check.reason]);}
   const now=Date.now(),today=PeriodLossCore.dateJST(now),record=check.ledger.snapshots[PeriodLossCore.key(accountId,today)];
-  const proof=JSON.stringify([accountId,today,record?.observedAt,record?.scope]);
+  const proof=makeProof(state,accountId,today,check.ledger,now);
   if(confirmKey!==proof)confirm.checked=false;
   const requiredObservedAt=PeriodLossIntegration.requiredObservedAt(state,accountId);
   const currentEnough=requiredObservedAt===null||(Number.isFinite(Date.parse(requiredObservedAt))&&Date.parse(requiredObservedAt)<=now&&Date.parse(record?.observedAt)>=Date.parse(requiredObservedAt));
-  const model=PeriodLossCore.assess({requiredObservedAt,ledger:check.ledger,accountIds:state.accounts.map(a=>a.id),accountId,now,openRisk:{...result,accountId},positionsAfterRealizedConfirmed:confirm.checked&&!!record&&record.scope!=='incomplete'&&currentEnough});
+  const approved=confirm.checked&&!!record&&record.scope!=='incomplete'&&currentEnough;
+  const model=PeriodLossCore.assess({requiredObservedAt,ledger:check.ledger,accountIds:state.accounts.map(a=>a.id),accountId,now,openRisk:{...result,accountId},positionsAfterRealizedConfirmed:approved});
+  const withModel=x=>({...x,model,positionsAfterRealizedConfirmed:approved});
   if(!model.valid){summary.textContent='期間予算未確認：'+model.reason;return attention('unknown',[model.reason]);}
   const line=(parent,label,text,warning)=>{const d=document.createElement('div');d.className='metric';const l=document.createElement('span'),b=document.createElement('b');l.textContent=label;b.textContent=text;if(warning)b.className='warn';d.append(l,b);parent.append(d);};
   function show(parent,m,label){
@@ -41,7 +44,7 @@ const PeriodLossUI=(()=>{
    }
    if(m.missingDates.length){const p=document.createElement('p');p.className='note';p.textContent='未確認日：'+m.missingDates.map(d=>d.slice(5)).join('、');parent.append(p);}
   }
-  if(!Object.keys(check.ledger.limits).includes(accountId)&&!Object.values(check.ledger.snapshots).some(s=>s.accountId===accountId)){summary.textContent='未設定。必要な場合だけ設定してください。';return attention('none',[],false);}
+  if(!Object.keys(check.ledger.limits).includes(accountId)&&!Object.values(check.ledger.snapshots).some(s=>s.accountId===accountId)){summary.textContent='未設定。必要な場合だけ設定してください。';return withModel(attention('none',[],false));}
   show(summary,model.account.day,'本日');show(summary,model.account.week,'今週');
   if(record){const p=document.createElement('p');p.className='note';p.textContent='本日の確認時点：'+new Date(record.observedAt).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'});summary.append(p);}
   if(model.themes.length){const details=document.createElement('details'),head=document.createElement('summary');head.textContent='テーマ別内訳';details.append(head);for(const t of model.themes){const h=document.createElement('h4');h.textContent=t.theme;details.append(h);show(details,t.day,'本日');show(details,t.week,'今週');}summary.append(details);}
@@ -52,7 +55,7 @@ const PeriodLossUI=(()=>{
    if(s.combinedExceeded)danger.push(label+' 合成参考が上限を仮定超過');
    if(s.realizedStatus==='unverified'||s.realizedStatus==='invalid-limit'||s.combinedStatus==='unverified')unknown.push(label+' 期間予算の確認不足');
   }
-  return attention(danger.length?'danger':unknown.length?'unknown':'none',[...danger,...unknown],configured);
+  return withModel(attention(danger.length?'danger':unknown.length?'unknown':'none',[...danger,...unknown],configured));
 
  }
  function loadSnapshot(){
@@ -74,8 +77,12 @@ const PeriodLossUI=(()=>{
   return render();
  }
  async function submit(action){if(saving||!view)return;saving=true;const selected=key;try{const r=await TradeRiskPortfolio.updatePeriod(selected,action);if(selected===key)status.textContent=r.valid?'保存しました。':'未保存：'+r.reason;}catch(e){status.textContent='未保存：'+e.message;}finally{saving=false;}}
- confirm.addEventListener('change',()=>{if(!view)return;const now=Date.now(),today=PeriodLossCore.dateJST(now),c=PeriodLossIntegration.check(view.state),s=c.valid?c.ledger.snapshots[PeriodLossCore.key(key,today)]:null;confirmKey=confirm.checked?JSON.stringify([key,today,s?.observedAt,s?.scope]):null;document.dispatchEvent(new Event('trade-risk-period-change'));});
+ confirm.addEventListener('change',()=>{if(!view)return;const now=Date.now(),today=PeriodLossCore.dateJST(now),c=PeriodLossIntegration.check(view.state),s=c.valid?c.ledger.snapshots[PeriodLossCore.key(key,today)]:null;confirmKey=confirm.checked&&c.valid&&s?makeProof(view.state,key,today,c.ledger,now):null;document.dispatchEvent(new Event('trade-risk-period-change'));});
  document.addEventListener('trade-risk-portfolio-change',()=>{confirmKey=null;confirm.checked=false;});
+ function revokeConfirmation(){const had=confirmKey!==null||confirm.checked;confirmKey=null;confirm.checked=false;if(had)document.dispatchEvent(new Event('trade-risk-period-change'));}
+ for(const tab of document.querySelectorAll('[data-tab]'))tab.addEventListener('click',()=>{if(tab.dataset.tab!=='pretrade')revokeConfirmation();});
+ document.addEventListener('visibilitychange',revokeConfirmation);
+ window.addEventListener('pageshow',e=>{if(e.persisted)revokeConfirmation();});
  limits.onsubmit=e=>{e.preventDefault();try{const themes=Object.fromEntries(rows(field(limits,'themes').value,3).map(([t,d,w])=>[t,{day:val(d),week:val(w)}]));submit({kind:'limits',value:{day:val(field(limits,'day').value),week:val(field(limits,'week').value),themes}});}catch(err){status.textContent=err.message;}};
  snapshot.onsubmit=e=>{e.preventDefault();try{
   const raw=field(snapshot,'observed').value,time=Date.parse(raw+'+09:00');
@@ -86,3 +93,4 @@ const PeriodLossUI=(()=>{
  }catch(err){status.textContent=err.message;}};
  return {update};
 })();
+

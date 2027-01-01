@@ -25,6 +25,7 @@ check(pausedOCR.includes("$('importScan').onclick=()=>p(OCR_PAUSED)"),'programma
 check(pausedOCR.includes("$('importParse').onclick")&&pausedOCR.includes("$('importAddRow').onclick")&&pausedOCR.includes('BatchCore.checkDrafts'),'local text/manual candidate and validation retained');
 
 check(fs.readFileSync('app.js','utf8').includes("!['importFiles','backupFile','dashboardStopDistance','bulkPriceTime'].includes(e.id)"),'temporary stop distance and candidate price observation time excluded from generic settings hydration and persistence');
+check(fs.readFileSync('app.js','utf8').includes("e.id!=='periodHoldingsConfirm'"),'ephemeral period holdings confirmation excluded from saved settings');
 check(html.includes('id="qualityReport"'),'quality report panel exists');
 check(service.includes("CACHE='trade-risk-v"+version.slice(1,4).join('')+'rc'+version[4]+"'"),'PWA cache version agrees with UI');
 check(service.includes("new Request(f,{cache:'reload'})"),'precache bypasses stale browser HTTP cache on app-shell updates');

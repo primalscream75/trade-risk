@@ -40,6 +40,7 @@
   if(d.target!==null){targetField.value=d.target;targetRecord={price:Number(d.target),identity:targetIdentity(Object.fromEntries(new FormData(form)))};}
   activePlan=d;setPlanStatus((d.classification==='synthetic'?'合成例：':'外部候補・未確認：')+d.identity+'　基準 '+d.dataAsOf+' ／ 分析 '+d.analysisAt+' ／ 期限 '+d.expiresAt+'（UTC）。期限内でも価格の鮮度・真正性・成立条件・約定・決済は未確認。株数と許容損失を本人が入力してください。');
   inputStarted=stamp();calculate();
+  const quantity=byId('pretradeQtyPicker');if(quantity){quantity.focus({preventScroll:true});quantity.scrollIntoView({block:'center'});}
  };
  // A newly confirmed revision never applies itself. If an older revision
  // is still linked, discard that one temporary draft, preserving the chosen
@@ -202,6 +203,7 @@
   if(ready&&inputStarted!==null){lastMeasured=PretradeQuick.elapsedSeconds(inputStarted,stamp());inputStarted=null;if(measured)measured.textContent='基本入力の初回計算：'+lastMeasured+'秒（SBI照合別）';}
   const focus=byId('pretradeFocus');
   if(focus){
+   const periodCapOpen=focus.querySelector('[data-period-cap] details')?.open===true;
    focus.replaceChildren();
    delete focus.dataset.kind;
    const valid=Number.isFinite(result.newRisk)&&result.status!=='invalid';
@@ -251,6 +253,24 @@
     if(data.direction!=='cash')row(focus,'信用維持率（参考）',margin.valid?margin.after.toFixed(2)+'%':'未判定',!margin.valid||margin.warningLevel!=='hypothetical-only');
     for(const issue of model.issues.slice(1)){const item=document.createElement('p');item.className='note';item.dataset.kind=issue.kind;item.textContent='追加確認：'+issue.title+' ／ '+issue.next;focus.append(item);}
     const cap=PretradeAdjust.gapCap(result,data.qty,gap);
+    const pv=PretradePeriodCap.assess(result,period,gap,cap,data.account),decision=document.createElement('div');decision.dataset.periodCap='yes';decision.className='period-cap-box';
+    const heading=document.createElement('h4');heading.textContent='日次・週次予算を含む追加上限（登録条件の参考）';decision.append(heading);
+    const periodNotice=document.createElement('p');periodNotice.className='note warn';periodNotice.textContent=pv.allBudgetGatesKnown?'入力した全対象予算の数値上限（確認時点）。実保有・現在価格・費用・信用余力・注文可否は未確認。':'総合上限は未判定。未設定・確認不足は無制限ではありません。参考最小は確認できた登録入力のみで、安全上限ではありません。';decision.append(periodNotice);
+    const share=q=>q===null?'未判定':q.toLocaleString('ja-JP')+'株';
+    if(pv.knownCount>0){
+     row(decision,'確認済み予算の参考最小：通常',share(pv.referenceNormal),pv.referenceNormal!==null&&pv.referenceNormal<Number(data.qty));
+     row(decision,'確認済み予算の参考最小：急落',share(pv.referenceGap),pv.referenceGap!==null&&pv.referenceGap<Number(data.qty));
+     if(pv.referenceNormal===0||pv.referenceGap===0){const p=document.createElement('p');p.className='note warn';p.textContent='この仮定では追加余地0株。見送る場合との比較用で、売買を推奨する表示ではありません。';decision.append(p);}
+    }
+    const detail=document.createElement('details'),title=document.createElement('summary');title.textContent='日週予算・確認時点・残額の内訳';detail.open=periodCapOpen;detail.append(title);
+    for(const item of pv.rows){const part=document.createElement('div');part.className='period-cap-row';const name=document.createElement('b');name.textContent=item.label;part.append(name);
+     const stateName=item.kind==='unconfigured'?'未設定':item.kind==='known-exceeded'?'既知分超過／合算未判定':item.kind==='unknown'?'確認不足・未判定':item.kind==='confirmed-exceeded'?'確定損失超過（確認時点）':'登録確認時点での参考';
+     const text=document.createElement('p');text.className=item.kind==='as-of'?'note':'note warn';text.textContent=stateName+'｜確定損失のみ残額 '+money(item.realizedRemaining)+'｜既存撤退想定を除いた追加余地 '+(item.addedRemaining===null?'未判定':String(item.addedRemaining).replace(/^(\d+)/,x=>x.replace(/\B(?=(\d{3})+(?!\d))/g,','))+'円')+'｜通常 '+share(item.normal)+'／急落 '+share(item.gap);part.append(text);detail.append(part);
+    }
+    if(!pv.rows.length){const p=document.createElement('p');p.className='note warn';p.textContent='口座・期間予算の根拠未確認。';detail.append(p);}
+    const help=document.createElement('p');help.className='note';help.textContent='口座と選択テーマ、日次と週次は個別制約。確定損失確認後の保有明細である本人確認がある場合だけ、各制約から確定損失と既存通常撤退分を各1回差し引きます。急落は新規注文のみの仮定。既存の『合成参考』は現在入力株数の予算比較、この上限は新規株数を変えた理論値。費用・約定・現在性・実口座は未確認。';detail.append(help);decision.append(detail);
+    if(!pv.allBudgetGatesKnown){const check=document.createElement('button');check.type='button';check.textContent='日週損失・保有明細の照合へ';check.addEventListener('click',()=>{const panel=byId('periodDetails');if(panel){panel.open=true;panel.scrollIntoView({block:'start'});} });decision.append(check);}
+    losses.insertAdjacentElement('afterend',decision);
     if(period.active){const caution=document.createElement('p');caution.className='note warn';caution.textContent='以下の上限株数・比較案は従来予算のみで計算し、期間予算を考慮していません。';focus.append(caution);}
     row(focus,'登録値での通常撤退予算上限株数'+(period.active?'（従来予算のみ）':''),result.complete&&Number.isFinite(result.upperQty)?result.upperQty.toLocaleString('ja-JP')+'株':'未判定',result.complete&&Number.isFinite(result.upperQty)&&result.upperQty<Number(data.qty));
     if(result.complete&&result.upperQty===0){const p=document.createElement('p');p.className='note warn';p.textContent='登録値の仮定では通常撤退の追加余地0株（損失予算のみ）';focus.append(p);}
