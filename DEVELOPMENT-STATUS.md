@@ -1,8 +1,8 @@
 # 株トレード防衛｜開発状況・再開チェックポイント
 
-## RC68 約定CSVの独立台帳候補（未公開・CI確認待ち）
+## RC68 R2 約定CSVの独立台帳候補（未公開・CI両成功）
 - RC67 R2 app eb058832 と統合受入文書 b489dcd 親。既存決済CSV/固定合成episodeと別の架空約定入力。既存decode/inspect、10列明示、匿名A–D、注文ID複数約定・約定ID一意、現物買/信用買売新規・返済限定、固定語彙、JST期間・UTC/JST・未来拒否、数量/代金/明示費用を整数ミリ円精密照合、全件保留。実SBI仕様未確認、実約定/決済/保有/計画・損益の紐付け無し。
-- Node合成正常/異常、実Chromium320/390/400で画面操作（明示確認、同注文3約定、A/B同ID、費用不一致、Shift_JIS明示列、タブ失効）、4鍵不変、外部0、JSエラー0。画面 evidence/rc68。CI・独立査読待ち。RC67 ZIP保持、公開main/Pages不変。実SBI/iPhone/収益・Muse双方未確認。
+- Node合成正常/異常、実Chromium320/390/400で画面操作（明示確認、同注文3約定、A/B同ID、費用不一致、Shift_JIS明示列、タブ失効）、4鍵不変、外部0、JSエラー0。画面 evidence/rc68。R2 銘柄コードを計画/保有参照と統一（4数字/数字3+末尾英字、先頭0保持、ABCD等拒否。日本の全形式未確認）。R2 Node・実Chromium320/390/400再成功。独立R1/R2査読限定合成試用支持、重大指摘なし。[CI53186951659](https://github.com/primalscream75/trade-risk/actions/runs/53186951659) verify164703289509/mobile164703289977両成功（既存回帰、Chromium/WebKit、新規約定試験）。RC67 ZIP保持、公開main/Pages不変。実SBI/iPhone/収益・Muse双方未確認。
 
 ## RC67 R2 統合受入・PC限定（未公開）
 - アプリ正本 eb05883211559f064141f5d59d6cdd40e64b0bfc・既存CI53172948282 verify/mobile両成功のまま。別ドキュメント枝で配布・再現手順のみ、main/Pages・アプリ資産無変更。
