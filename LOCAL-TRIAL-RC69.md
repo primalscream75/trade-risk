@@ -26,3 +26,5 @@ python /path/to/repo/tools/local-trial-rc69/run_local_acceptance.py \
 
 実際はCloud上でRC67の正本照合済み71資産と、RC68/69の最新コミット6更新/追加資産のGit blob照合を再利用して生成。fixtureも固定Git blobに一致。全ZIP CRC・Git blob/SHA256/size・byte再現、全77HTTP資産・exact allowlist/Host/Origin/GET HEAD/CSP/port collision/override拒否、資産/manifest/fixture変更・任意追加拒否を検証。HTTPでfixture・manifest・任意path取得不可。PWA precache集合76種類（index.htmlとルートを同一実資産として正規化。sw.jsはHTTP配信照合のみ）に一致、オフライン再読込後に同梱架空履歴→比較の実操作、4既存保存鍵および旧3originの各4合成鍵不変、外部通信0、JSエラー0。終了後全4ポート閉鎖。初回の試験はサービスワーカー制御前待機とキャッシュ数の解釈を修正（アプリ/ZIP変更なし）。[実画390](evidence/rc69-local-trial/execution-plan-compare-390.png)。
 既存RC67の[統合14受入](INTEGRATED-ACCEPTANCE-RC67.md)も参照。実SBI、実収益、実iPhone/Windows、Muse両アプリ同一ファイル往復、実大量明細性能は未検証。CI成功・架空算術を収益改善と扱わない。公開main/Pages不変。
+
+独立配布査読（RC69最終ZIP）：固定接続先・旧版保存領域分離・全実行資産照合・架空元計画ファイル分離を確認、限定試用支持。Windows/iPhone実機・SBI実データ・Muse相互連携・実収益改善は未検証。
