@@ -25,7 +25,7 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
   await page.locator('[data-trade-plan] > summary').click();
   const q=n=>page.locator('[data-plan="'+n+'"]'),f=n=>page.locator('#pretradeForm [name="'+n+'"]');
   A.equal(await q('register').isDisabled(),true);A.equal(await q('apply').isDisabled(),true);
-  await q('demo').click();const raw=await q('raw').inputValue();await q('makePreview').click();
+  await q('demo').click();const custom=JSON.parse(await q('raw').inputValue());custom.planId='anonymous-test-private-id';custom.rationale='PRIVATE-TEXT-DO-NOT-EXPORT';const raw=JSON.stringify(custom);await q('raw').fill(raw);await q('makePreview').click();
   A.match(await q('summary').innerText(),/合成例/);A.equal(await q('register').isDisabled(),true);
   await q('confirm').check();await q('raw').fill(raw.replace('架空銘柄','別の架空銘柄'));A.equal(await q('register').isDisabled(),true);
   await q('raw').fill(raw);await q('makePreview').click();await q('confirm').check();await q('register').click();
@@ -44,11 +44,12 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,'.'+new URL
   A.equal(await e('download').isDisabled(),true);await e('exportConfirm').check();
   if(process.env.ENGINE!=='webkit'){
    await context.grantPermissions(['clipboard-read','clipboard-write']);await e('copy').click();
-   A.equal(JSON.parse(await page.evaluate(()=>navigator.clipboard.readText())).result.realizedLinkedNetYen,'800');
+   const copied=await page.evaluate(()=>navigator.clipboard.readText());A.equal(JSON.parse(copied).result.realizedLinkedNetYen,'800');A.equal(copied,await e('preview').inputValue());
   }
   if(process.env.EVIDENCE_DIR&&width===390){await e('result').scrollIntoViewIfNeeded();await page.screenshot({path:path.join(process.env.EVIDENCE_DIR,'episode-partial-390.png')});}
   const dl=page.waitForEvent('download');await e('download').click();
-  const d=await dl,exported=JSON.parse(fs.readFileSync(await d.path(),'utf8'));A.equal(exported.plan.planId,JSON.parse(raw).planId);A.equal(exported.result.brokerVerified,false);A.equal(exported.result.completed,1);
+  const d=await dl,exported=JSON.parse(fs.readFileSync(await d.path(),'utf8'));A.equal(exported.plan.planId,'demo-plan');A.equal(JSON.stringify(exported,null,2),await e('preview').inputValue());A.ok(!JSON.stringify(exported).includes(JSON.parse(raw).planId));A.ok(!JSON.stringify(exported).includes('PRIVATE-TEXT-DO-NOT-EXPORT'));A.equal(exported.result.brokerVerified,false);A.equal(exported.result.completed,1);A.match(await e('result').innerText(),/0.0%（0勝 \/ 完了1件）/);
+  await e('preview').evaluate(x=>x.value+='tampered');await e('copy').click();A.match(await e('status').innerText(),/再プレビュー/);
   await e('mode').selectOption('complete');A.equal(await e('download').isDisabled(),true);await e('previewButton').click();await e('linkConfirm').check();await e('link').click();
   A.match(await e('result').innerText(),/完了 2件、未完了 0件/);
   A.match(await e('result').innerText(),/完了取引損益 -1,300円/);

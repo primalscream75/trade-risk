@@ -25,7 +25,12 @@ const EpisodeDemo=(()=>{
   const raw={A:csv(['s1,'+day(3)+',0000,'+side+',5000,100,0,0,4900','s2,'+day(5)+',0000,'+side+',-2000,100,0,0,-2100']),B:csv(['s1,'+day(4)+',0000,'+side+',-4000,100,0,0,-4100'])};
   const source=(account,count,total)=>I.preview(I.inspect(raw[account]),{account,confirm:true,sourceKind:'demo',mode:'separate',from:day(3),to:day(5),asOf:day(5),mapping:{id:0,date:1,security:2,side:3,gross:4,commission:5,financing:6,other:7,net:8},long:'買',short:'売',count,total});
   const episodes=[e('A',a),e('B',b)],result=E.analyze([source('A','2','2800'),source('B','1','-4100')],episodes,planRefs);
-  return {schema:'trade-risk-episode-demo-v0.1',classification:'synthetic-only',mode,generatedAt:at(0),plan:p,planRegisteredAt:record.registeredAt,sourceCsv:raw,episodes,result,notVerified:['実データ・約定可能性・決済数量照合・計画遵守・MFE/MAE・手法成績・実収益効果','架空時系列の数秒後は実際に起きた取引ではない。CSVは固定合成例、未リンク行は集計外。']};
+  // Do not export free text, user-entered IDs, analysis metadata, or
+  // candidate prices. Mapping is local to this single generated demo.
+  const alias='demo-plan';
+  const safeEpisodes=episodes.map(x=>({...x,planId:alias}));
+  const safeResult={...result,details:result.details.map(x=>({...x,planId:alias}))};
+  return {schema:'trade-risk-episode-demo-v0.2',classification:'synthetic-only',mode,generatedAt:at(0),plan:{planId:alias,revision:p.revision,classification:'synthetic',direction:p.direction,security:{code:'0000'}},sourceCsv:raw,episodes:safeEpisodes,result:safeResult,notVerified:['実データ・約定可能性・決済数量照合・計画遵守・MFE/MAE・手法成績・実収益効果','架空時系列の数秒後は実際に起きた取引ではない。CSVは固定合成例、未リンク行は集計外。']};
  }
  return {build};
 })();

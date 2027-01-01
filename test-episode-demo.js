@@ -7,6 +7,12 @@ const a=D.build(r.records,key,'partial',t),b=D.build(r.records,key,'complete',t)
 A.equal(a.result.details[0].remaining,100);A.equal(a.result.realizedLinkedNetYen,'800');A.equal(a.result.completedNetYen,'-4100');A.equal(a.result.settlementRowsUnlinked,1);
 A.equal(b.result.completed,2);A.equal(b.result.realizedLinkedNetYen,'-1300');A.equal(b.result.winRate,.5);
 A.equal(a.sourceCsv.A.includes('2027-01-02'),true);
+const entered=register(JSON.stringify({...r.record.plan,planId:'private-user-id',rationale:'DO-NOT-EXPORT-SECRET',entry:{...r.record.plan.entry,price:'1001'}}));
+const safe=D.build(entered.records,P.identity(entered.record.plan),'partial',t),serialized=JSON.stringify(safe);
+A.ok(!serialized.includes('private-user-id'));A.ok(!serialized.includes('DO-NOT-EXPORT-SECRET'));
+A.deepEqual(safe.plan,{planId:'demo-plan',revision:1,classification:'synthetic',direction:'long',security:{code:'0000'}});
+A.ok(safe.episodes.every(x=>x.planId==='demo-plan'));A.ok(safe.result.details.every(x=>x.planId==='demo-plan'));
+A.equal(Object.hasOwn(safe.plan,'entry'),false);
 A.throws(()=>D.build(r.records,key,'partial',t+7200000),/期限/);
 A.throws(()=>D.build(r.records,key,'partial',t-1),/時刻/);
 A.throws(()=>D.build(r.records,key,'bogus',t),/シナリオ/);

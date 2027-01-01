@@ -42,10 +42,10 @@
 <button type="button" data-plan="download" disabled>登録した計画を独立JSONで保存</button>
 <p class="note" data-plan="status" role="status"></p><p class="note">本試作のメモリ登録は画面を再読込みすると消去されます。独立JSONの再取込・実約定ID・実決済IDとの紐付けは未実装です。</p>
 <details data-episode-demo class="pretrade-details"><summary>合成計画から部分決済・結果確認を試す</summary>
-<p class="note warn">架空銘柄0000・架空A/B口座のみ。実約定・決済に一切接続しません。見かけ上の時刻・価格はすべて架空です。保存済み口座・予算・建玉は不変です。</p>
+<p class="note warn">固定架空値・計画遵守未確認。登録済み合成計画の価格とは対応しません。架空銘柄0000・架空A/B口座のみ。元の計画ID・自由文・候補価格は出力せず、匿名参照 demo-plan と版・方向のみ使用します。保存済み口座・予算・建玉は不変です。</p>
 <label>合成シナリオ<select data-episode="mode"><option value="partial">Aは100株残・Bは完了</option><option value="complete">A/Bともに完了</option></select></label>
 <button type="button" data-episode="previewButton">合成リンクのプレビュー</button>
-<label>確認する明細・約定ID<textarea data-episode="preview" readonly rows="5" style="width:100%;box-sizing:border-box;font:13px ui-monospace,monospace"></textarea></label>
+<label>確認する全出力JSON（コピー・保存内容と同一）<textarea data-episode="preview" readonly rows="5" style="width:100%;box-sizing:border-box;font:13px ui-monospace,monospace"></textarea></label>
 <label class="confirm-check"><input type="checkbox" data-episode="linkConfirm" disabled>架空約定と決済IDの対応を確認して集計する</label>
 <button type="button" data-episode="link" disabled>合成取引単位の結果を集計</button>
 <p data-episode="result" class="note" style="white-space:pre-line" aria-live="polite"></p>
