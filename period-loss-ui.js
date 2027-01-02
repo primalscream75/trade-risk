@@ -65,7 +65,7 @@ const PeriodLossUI=(()=>{
  }
  field(snapshot,'date').addEventListener('change',loadSnapshot);
  function update(state,accountId,result){
-  panel.hidden=!state.accounts.some(a=>a.id===accountId);
+  panel.hidden=!state.accounts.some(a=>a.id===accountId);const inline=$('pretradePeriodConfirmInline');if(inline)inline.hidden=panel.hidden;
   if(panel.hidden){view=null;key=null;confirmKey=null;confirm.checked=false;return attention('none',[],false);}
   view={state,accountId,result};
   if(key!==accountId){
