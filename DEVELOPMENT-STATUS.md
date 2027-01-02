@@ -2,7 +2,7 @@
 
 ## RC72 最新PC統合試用ZIP（未公開・実ZIP合成確認済）
 - app bd2b76ffea14b057b7b8a0e0021dd3f45e198759／開発確定0f1956bb／CI53235462665両success。ZIP 787022 bytes、SHA256 59ac4326fe7eaa74731449d7601e9e2ed7b2234a7300d4be7fcc640948869d78、77app資産（旧RC69既照合70同一/更新7のGit blob一致）+4起動/manifest+固定架空履歴1=82entries。旧版保存保持、固定48772 loopback/既存Python3.8+のみ、Windows/iPhone未実証。
-- CRC/全hash/再現bytes/改変・余計資産とfixture拒否、全HTTP77/Host/Origin/GET HEAD/CSP/競合override拒否、固定fixture HTTP/PWA不可。実展開390 Chromium PWA exact76+sw別HTTP・offline・同梱履歴→約定参照。別RC72実ZIPで同架空口座先行→700→通常300/急落100→明示300、10/17 control・6978px、4鍵/外部0・旧4origin各4合成鍵保持・旧ZIP SHA不変・全5ポート閉。再現/証拠 [LOCAL-TRIAL-RC72.md](LOCAL-TRIAL-RC72.md)。独立配布差分査読待ち。実SBI/実Windows/iPhone/実収益/Muse双方未検証、公開main/Pages不変。
+- CRC/全hash/再現bytes/改変・余計資産とfixture拒否、全HTTP77/Host/Origin/GET HEAD/CSP/競合override拒否、固定fixture HTTP/PWA不可。実展開390 Chromium PWA exact76+sw別HTTP・offline・同梱履歴→約定参照。別RC72実ZIPで同架空口座先行→700→通常300/急落100→明示300、10/17 control・6978px、4鍵/外部0・旧4origin各4合成鍵保持・旧ZIP SHA不変・全5ポート閉。再現/証拠 [LOCAL-TRIAL-RC72.md](LOCAL-TRIAL-RC72.md)。独立配布差分査読完了（実ZIP SHA/82entries/77app/独立fixture・固定48772/旧origin・資産照合・HTTP拒否・README/試験定義を確認）、限定架空試用支持、重大残存なし。実SBI/実Windows/iPhone/実収益/Muse双方未検証、公開main/Pages不変。
 
 ## RC72 注文前口座順・直接参照導線（未公開・CI両成功）
 - RC71開発ログ7eeaf1c親、独立UXの問題を受けた統合変更。唯一のaccount selector/name/form所属を維持し計画取込より先。planのgeneric form入力/クリック分離とnative submit防止、既存口座変更/期限/改訂/本人確認消去維持。総合未判定・確認済範囲超過/通常急落参考先、既存個別/期間詳細維持。急落詳細と単一期間保有checkboxを結果直前に移動、明示ジャンプ/戻るで入力・承認をいじらず。遠方ジャンプ初案はスクロール増のため自己棄却。期間proof・署名・計算core無変更。

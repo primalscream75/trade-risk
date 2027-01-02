@@ -19,3 +19,5 @@ SOURCE_ROOT=/path/to/repo python /path/to/repo/tools/local-trial-rc72/run_local_
 ```
 実Cloud生成はRC69正本照合済70資産と更新7のGit blob・固定fixtureを正本と照合。CRC/82entries/全SHA256・Git blob・size・byte再現性、余計/改変app資産・manifest・fixture拒否、HTTP77 exact allowlist/Host/Origin/GET HEAD/CSP/外部禁止、ポート衝突/override拒否。実展開Chromium390でPWA76種類precache集合（ルート/同index正規化、sw別HTTP）・オフライン再読込後 同梱履歴→RC68/69価格参照・4鍵不変、旧4origin各4合成鍵そのまま、HTTP/CSP/JSエラー/外部通信0。別の実展開RC72架空UXで口座先行→本人計画転記→700株/個別3000→急落1%・本人期間保有確認→通常300/急落100参考→明示300再試算、10/17控え・6978px、旧口座変更で一時値/承認解除、4鍵/通信/JSエラー0・横溢れなし。全5ポート閉鎖。旧61/65/67/69ZIPは元SHA同一。スクショ [架空約定参照](evidence/rc72-local-trial/execution-plan-compare-390.png) [口座先行](evidence/rc72-local-trial/pretrade-account-first-390.png) [参照上限](evidence/rc72-local-trial/pretrade-decision-390.png) [未確認](evidence/rc72-local-trial/pretrade-decision-unconfirmed-390.png)。
 実SBI・実収益・人間操作時間/誤操作率・実iPhone/Windows・Muse実相互往復は未評価。公開main/Pages保全、RC69の本人受領ZIPは残す。
+
+独立配布差分査読完了：実ZIP SHAと82entries/77app・固定fixture、固定48772と旧origin分離、資産照合、fixture別/HTTP拒否、READMEと試験定義を確認。限定架空試用支持、重大残存なし。実端末・実データ・実利益の確認ではない。
