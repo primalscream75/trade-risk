@@ -1,5 +1,9 @@
 # 株トレード防衛｜開発状況・再開チェックポイント
 
+## RC73 観測点含み損益・悪化幅の限定架空検証（未公開・CI進行）
+- 現行portfolio.js/price-update-core.js/GuardedStorage/backupを確認。成功汎用eventのみ・元revision/操作種別なし、既存2キー原子的整合性と新観測DB分離/消去・復元安全未証明。自動・永続蓄積をHOLD、未公開純粋演算＋固定架空UIのみ。Risk.money exact費用前。明示価格更新成功を模す前後照合・口座明細/区分/ロット/数量建値不変、同時点同値冪等、欠損・非価格変更等で中断。同一ID新区間/各2点以上のみ最大・最小・縮小、連続MFE/MAE実全期間不明。実保有へ接続・予算・注文・4鍵変更・外部通信なし。
+- Node合成とChromium320/390/400実UI通過（観測3点の3000/7000/1000円、縮小4000円、売り反転、同時点冪等、中断後1点、リロード初期化、4鍵/IndexedDB一覧不変・外部0）。[仕様/受入契約](OBSERVATION-HISTORY-RC73.md)、証跡 evidence/rc73/observation-demo-390.png。CI・独立査読完了前。実SBI/実iPhone・Windows、実MFE/MAE、実収益、Muse同一file往復未確認。RC72 PC ZIP/公開版維持、追加合成機能は増やさず実資料・保存安全契約を優先。
+
 ## RC72 最新PC統合試用ZIP（未公開・実ZIP合成確認済）
 - app bd2b76ffea14b057b7b8a0e0021dd3f45e198759／開発確定0f1956bb／CI53235462665両success。ZIP 787022 bytes、SHA256 59ac4326fe7eaa74731449d7601e9e2ed7b2234a7300d4be7fcc640948869d78、77app資産（旧RC69既照合70同一/更新7のGit blob一致）+4起動/manifest+固定架空履歴1=82entries。旧版保存保持、固定48772 loopback/既存Python3.8+のみ、Windows/iPhone未実証。
 - CRC/全hash/再現bytes/改変・余計資産とfixture拒否、全HTTP77/Host/Origin/GET HEAD/CSP/競合override拒否、固定fixture HTTP/PWA不可。実展開390 Chromium PWA exact76+sw別HTTP・offline・同梱履歴→約定参照。別RC72実ZIPで同架空口座先行→700→通常300/急落100→明示300、10/17 control・6978px、4鍵/外部0・旧4origin各4合成鍵保持・旧ZIP SHA不変・全5ポート閉。再現/証拠 [LOCAL-TRIAL-RC72.md](LOCAL-TRIAL-RC72.md)。独立配布差分査読完了（実ZIP SHA/82entries/77app/独立fixture・固定48772/旧origin・資産照合・HTTP拒否・README/試験定義を確認）、限定架空試用支持、重大残存なし。実SBI/実Windows/iPhone/実収益/Muse双方未検証、公開main/Pages不変。
