@@ -1,5 +1,9 @@
 # 株トレード防衛｜開発状況・再開チェックポイント
 
+## RC72 最新PC統合試用ZIP（未公開・実ZIP合成確認済）
+- app bd2b76ffea14b057b7b8a0e0021dd3f45e198759／開発確定0f1956bb／CI53235462665両success。ZIP 787022 bytes、SHA256 59ac4326fe7eaa74731449d7601e9e2ed7b2234a7300d4be7fcc640948869d78、77app資産（旧RC69既照合70同一/更新7のGit blob一致）+4起動/manifest+固定架空履歴1=82entries。旧版保存保持、固定48772 loopback/既存Python3.8+のみ、Windows/iPhone未実証。
+- CRC/全hash/再現bytes/改変・余計資産とfixture拒否、全HTTP77/Host/Origin/GET HEAD/CSP/競合override拒否、固定fixture HTTP/PWA不可。実展開390 Chromium PWA exact76+sw別HTTP・offline・同梱履歴→約定参照。別RC72実ZIPで同架空口座先行→700→通常300/急落100→明示300、10/17 control・6978px、4鍵/外部0・旧4origin各4合成鍵保持・旧ZIP SHA不変・全5ポート閉。再現/証拠 [LOCAL-TRIAL-RC72.md](LOCAL-TRIAL-RC72.md)。独立配布差分査読待ち。実SBI/実Windows/iPhone/実収益/Muse双方未検証、公開main/Pages不変。
+
 ## RC72 注文前口座順・直接参照導線（未公開・CI両成功）
 - RC71開発ログ7eeaf1c親、独立UXの問題を受けた統合変更。唯一のaccount selector/name/form所属を維持し計画取込より先。planのgeneric form入力/クリック分離とnative submit防止、既存口座変更/期限/改訂/本人確認消去維持。総合未判定・確認済範囲超過/通常急落参考先、既存個別/期間詳細維持。急落詳細と単一期間保有checkboxを結果直前に移動、明示ジャンプ/戻るで入力・承認をいじらず。遠方ジャンプ初案はスクロール増のため自己棄却。期間proof・署名・計算core無変更。
 - 同一架空A/0001固定時点実Chromium390正順RC71/72で10転記/17全操作は同じ（誤順13は別の独立実測）。スクロール変位合計9304→6978px（25%減、明示scrollIntoView含む）、口座初期y781→682/取込675→749、急落詳細操作対象y3470→1969、急落入力後の期間チェック同viewport。人間の時間/誤操作率・実端末は未測定。320/390/400で予定700・個別3000、未判定参考通常300/急落0→既存急落1%/本人照合後300/100→明示300株。4鍵/通信0/横溢れなし、口座変更と本人未確認は旧ゲート維持、旧注文/期間/計画/履歴/候補意思回帰実Chromium成功。画像・座標ログ [PRETRADE-UX-RC72.md](PRETRADE-UX-RC72.md)。[CI53235462665](https://github.com/primalscream75/trade-risk/actions/runs/53235462665) verify164858291556/mobile164858292004両success、実CI Chromium/WebKit各320/390/400同17/10コントロールと全旧回帰。独立Astra6.2差分・画像・実装側同fixture証跡査読限定支持、重大なし（独自実操作なし）。判定カード縦長/人間誤操作率/実機時間は次実機評価、追加の小変更なし。実SBI/iPhone/Muse実往復/実利益未評価、公開main/Pages・RC69 ZIP保全。
