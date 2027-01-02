@@ -1,8 +1,8 @@
 # 株トレード防衛｜開発状況・再開チェックポイント
 
-## RC73 観測点含み損益・悪化幅の限定架空検証（未公開・CI進行）
+## RC73 観測点含み損益・悪化幅の限定架空検証（未公開、CI両成功・実接続HOLD）
 - 現行portfolio.js/price-update-core.js/GuardedStorage/backupを確認。成功汎用eventのみ・元revision/操作種別なし、既存2キー原子的整合性と新観測DB分離/消去・復元安全未証明。自動・永続蓄積をHOLD、未公開純粋演算＋固定架空UIのみ。Risk.money exact費用前。明示価格更新成功を模す前後照合・口座明細/区分/ロット/数量建値不変、同時点同値冪等、欠損・非価格変更等で中断。同一ID新区間/各2点以上のみ最大・最小・縮小、連続MFE/MAE実全期間不明。実保有へ接続・予算・注文・4鍵変更・外部通信なし。
-- Node合成とChromium320/390/400実UI通過（観測3点の3000/7000/1000円、縮小4000円、売り反転、同時点冪等、中断後1点、リロード初期化、4鍵/IndexedDB一覧不変・外部0）。[仕様/受入契約](OBSERVATION-HISTORY-RC73.md)、証跡 evidence/rc73/observation-demo-390.png。CI・独立査読完了前。実SBI/実iPhone・Windows、実MFE/MAE、実収益、Muse同一file往復未確認。RC72 PC ZIP/公開版維持、追加合成機能は増やさず実資料・保存安全契約を優先。
+- Node合成とChromium320/390/400実UI通過（観測3点の3000/7000/1000円、縮小4000円、売り反転、同時点冪等、中断後1点、リロード初期化、4鍵/IndexedDB一覧不変・外部0）。[仕様/受入契約](OBSERVATION-HISTORY-RC73.md)、証跡 evidence/rc73/observation-demo-390.png。コード 5677852428afa692ac5bc2da14ddf2f68ff1031c／CI53241319226 verify164877031317、mobile164877031634 両success（Chromium/WebKit）。既存price-update・quote-provenance・backup-restore・静的integrity340・holding-plan 320/390/400ローカル回帰もPASS。独立Astra6.2コード/画像/合成証跡・保存安全契約査読支持（独立ブラウザ実行なし、重大残存なし）。P1実接続条件: 現select peer直接x.code一致のみ、名称[]由来コードや明示コード矛盾・集約/曖昧peerを見落としうるためRC67の共通identity gateとして保守拒否を導入するまで実データ接続不可。実SBI/実iPhone・Windows、実MFE/MAE、実収益、Muse同一file往復未確認。RC72 PC ZIP/公開版維持、追加合成機能は増やさず実資料・保存安全契約を優先。
 
 ## RC72 最新PC統合試用ZIP（未公開・実ZIP合成確認済）
 - app bd2b76ffea14b057b7b8a0e0021dd3f45e198759／開発確定0f1956bb／CI53235462665両success。ZIP 787022 bytes、SHA256 59ac4326fe7eaa74731449d7601e9e2ed7b2234a7300d4be7fcc640948869d78、77app資産（旧RC69既照合70同一/更新7のGit blob一致）+4起動/manifest+固定架空履歴1=82entries。旧版保存保持、固定48772 loopback/既存Python3.8+のみ、Windows/iPhone未実証。
