@@ -17,3 +17,6 @@ RC71の[独立UX](evidence/rc71/INDEPENDENT-UX-0102.md)では、計画登録と�
 |期間照合checkbox（急落入力後）|554px（期間詳細へ移動後）|652px（移動不要）|
 以前の誤順13操作は別の独立実測であり、正順10→10のため3クリック減を実証したとは言わない。正順の自然な配置とスクロール探索削減を確認。新画面で同一fixture 320/390/400全操作、初期700株・個別3000円、総合未判定／通常参考300・急落0、急落1%入力と期間確認後300/100、明示再試算で300株。急落/期間の直接リンク・戻るボタンは状態変更なしと実UIで別確認。口座変更で元値消去、4保存鍵・外部通信・JSエラーなし、横溢れなし。人間の時間/誤操作率・実iPhone速度は未測定。実SBI、実Muse同一往復、実収益、Windows実機、公式注文可否は未確認。
 実画 [口座先行](evidence/rc72/pretrade-account-first-390.png) ／ [確認後の参考値](evidence/rc72/pretrade-decision-390.png) ／ [未確認状態](evidence/rc72/pretrade-decision-unconfirmed-390.png)。既存注文/期間cap署名/期限/履歴/候補意思/期間損失のローカル回帰成功。公開main/Pages、RC69配布済ZIP、既存現用データ保持。CI/独立査読確定は開発ログへ追記する。
+
+## CI・独立査読確定
+[CI53235462665](https://github.com/primalscream75/trade-risk/actions/runs/53235462665) verify/mobile_smoke両success、RC72のChromium/WebKit各320/390/400で転記10・全17コントロールと安全性を再確認、全旧回帰成功。CI390スクロールChromium6834px/WebKit6534pxは別環境のRC72のみ（RC71前後比較・実iPhone測定に使用しない）。独立Astra6.2査読は差分・画像・実装側同fixture証跡から限定試用支持、重大なし（独自実操作なし）。カードの縦長、初見の理解度、実端末/人間所要時間・実収益は未検証。実機レビューを待ち過剰な小変更は避ける。
